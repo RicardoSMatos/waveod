@@ -64,9 +64,19 @@ int latency_poll(void);
 void latency_get(struct latency_result *out);
 const char *latency_route_name(int route);      /* "Out L » input" */
 
+/* ---- a long recording through FX SEND -> FX RETURN (the capture of a device, capture/capture.h): sent[0..n)
+   (the chain's scale) goes out of FX SEND after LAT_REC_SETTLE silent blocks, the FX return's words are recorded
+   into ret[0..n) (the chain's scale, before the input filter and the return's volume) from its first frame; the
+   outputs are silent meanwhile. Main loop: start (0 when a latency test runs), done (1 when the whole of it was
+   recorded; peak: the return's largest word, magnitude), cancel. */
+#define LAT_REC_SETTLE  32
+int latency_record_start(const float *sent, float *ret, uint32_t n);
+int latency_record_done(uint32_t *peak);
+void latency_record_cancel(void);
+
 /* ---- audio interrupt (engine_audio) */
 
-/* 1 while a test runs: the outputs fade to silence (the test then writes them, engine_audio's words) */
+/* 1 while a test or a recording runs: the outputs fade to silence (the test then writes them, engine_audio's words) */
 int latency_quiet(void);
 
 /* PRESET route: the chain's input (io, stereo interleaved) replaced, its output recorded */

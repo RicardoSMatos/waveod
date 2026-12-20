@@ -831,6 +831,8 @@ void msg_waveod(const struct msg *m){
     case CMD_WV_FW_DATA:
     case CMD_WV_FW_COMMIT:
     case CMD_WV_FW_STATUS: msg_waveod_fw(m); break;
+    case CMD_WV_CAPTURE_TEST: msg_waveod_capture(m); break;
+    case CMD_WV_CAPTURE_REC: msg_waveod_capture_rec(m); break;
     case CMD_WV_BENCH_ELF:
     case CMD_WV_BENCH:
     case CMD_WV_PROFILE: msg_waveod_bench(m); break;

@@ -266,8 +266,16 @@ __attribute__((naked, noreturn)) void fault_entry(void)
 }
 
 /* SysTick, every millisecond (time.c) */
+static volatile uint32_t busy_until;           /* safety_busy: the tick feeds until then (0 = not busy) */
+
 void safety_tick(const uint32_t *frame, uint32_t now)
 {
+    if (busy_until && (int32_t)(now - busy_until) < 0) {
+        fed_at = now;
+        if (wd_hz)
+            R32(WD_CNT) = WD_REFRESH;
+        return;
+    }
     if (armed && now - fed_at > SAFETY_FEED_MS)
         crash(CRASH_WATCHDOG, frame, 0);
 }
@@ -334,6 +342,12 @@ void safety_feed(void)
     fed_at = time_ms();
     if (wd_hz)
         R32(WD_CNT) = WD_REFRESH;
+}
+
+void safety_busy(uint32_t ms)
+{
+    busy_until = ms ? (time_ms() + ms) | 1u : 0;
+    safety_feed();
 }
 
 void safety_disarm(void)

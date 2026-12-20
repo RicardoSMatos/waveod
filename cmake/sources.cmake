@@ -23,6 +23,7 @@ set(WAVEOD_APP_SOURCES
     editor/wv_bench_msgs.c
     editor/wv_fav_msgs.c
     editor/wv_fw_msgs.c
+    editor/wv_capture_msgs.c
     editor/global_msgs.c
     editor/link.c
     editor/lzo.c
@@ -186,6 +187,7 @@ set(WAVEOD_BOARD_SOURCES
     board/qme200/libm.c
     board/qme200/usb_dcd.c
     board/qme200/midi_hw.c
+    capture/capture.c                   # 32-bit addresses: the firmware only (the simulator: host/host_capture.c)
 )
 
 # the simulator only
@@ -197,6 +199,7 @@ set(WAVEOD_HOST_SOURCES
     host/host_flash.c
     host/host_midi.c
     host/host_safety.c
+    host/host_capture.c
     host/host_system.c
     host/host_touch.c
     host/host_usb.c

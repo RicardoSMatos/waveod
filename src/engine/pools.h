@@ -21,6 +21,10 @@
 
 #define POOL_COUNT 4
 
+/* On the pedal the SDRAM after the buffer pool is free up to the frame buffers (board/qme200/qme200.ld): the
+   capture heap takes it with the pool (editor/wv_capture_msgs.c). */
+#define POOL_BUFFER_FREE_END 0x81F00000u
+
 enum pool_id { POOL_CODE, POOL_CONST, POOL_STATE, POOL_BUFFER };
 
 struct pool {

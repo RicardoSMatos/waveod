@@ -22,6 +22,7 @@ int safety_last_crash(struct crash_info *out)
 
 void safety_arm(void) {}
 void safety_feed(void) {}
+void safety_busy(uint32_t ms) { (void)ms; }
 void safety_disarm(void) {}
 void safety_note_preset(int index) { (void)index; }
 void safety_note_clock(int choice) { (void)choice; }

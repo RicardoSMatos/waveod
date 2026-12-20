@@ -35,6 +35,13 @@ static struct {
     struct latency_result res;
 } lat;
 
+static struct {
+    volatile uint8_t on, done;                  /* main loop -> interrupt / interrupt -> main loop */
+    uint32_t hold, gap, pos, n, peak;
+    const float *sent;
+    float *ret;
+} rec;
+
 static float stim[LAT_STIMULUS] SDRAM_BSS;
 static float cap[2][LAT_CAPTURE] SDRAM_BSS;
 static float corr[LAT_CAPTURE] SDRAM_BSS;
@@ -262,7 +269,40 @@ const char *latency_route_name(int route)
 
 /* ---------------------------------------------------------------- audio interrupt */
 
-int latency_quiet(void) { return lat.phase != P_IDLE; }
+int latency_record_start(const float *sent, float *ret, uint32_t n)
+{
+    if (lat.phase != P_IDLE || rec.on)
+        return 0;
+    rec.sent = sent;
+    rec.ret = ret;
+    rec.n = n;
+    rec.pos = 0;
+    rec.peak = 0;
+    rec.hold = 0;
+    rec.gap = LAT_REC_SETTLE;
+    rec.done = 0;
+    barrier();
+    rec.on = 1;
+    return 1;
+}
+
+int latency_record_done(uint32_t *peak)
+{
+    if (!rec.done)
+        return 0;
+    *peak = rec.peak;
+    return 1;
+}
+
+void latency_record_cancel(void)
+{
+    rec.on = 0;
+    barrier();
+}
+
+/* ---------------------------------------------------------------- audio interrupt */
+
+int latency_quiet(void) { return lat.phase != P_IDLE || rec.on; }
 int latency_preset(void) { return lat.phase != P_IDLE && lat.route == LAT_PRESET; }
 
 void latency_chain_in(float *io, int frames)
@@ -297,8 +337,38 @@ static inline int32_t to_word(float v)
     return (int32_t)s & ~0xff;                  /* 24-bit data, left justified */
 }
 
+#define CHAIN_WORD      980586112.0f            /* a chain sample of 1.0 in a converter word (audio_engine.c) */
+
+static void record_io(const int32_t *in, int32_t *out, int frames)
+{
+    if (rec.hold++ > 0)                         /* the first block fades the engine's outputs out */
+        for (int i = 0; i < frames * AUDIO_OUT_WORDS; i++)
+            out[i] = 0;
+    if (rec.gap) {
+        rec.gap--;
+        return;
+    }
+    for (int f = 0; f < frames && rec.pos < rec.n; f++, rec.pos++) {
+        out[f * AUDIO_OUT_WORDS + 1] = to_word(rec.sent[rec.pos] * (CHAIN_WORD / RAW));
+        const int32_t *p = in + f * AUDIO_IN_WORDS;     /* FX return: ADC1 R - L (words 4, 1), as engine_audio */
+        rec.ret[rec.pos] = (float)(p[4] / 2 - p[1] / 2) * (1.0f / CHAIN_WORD);
+        uint32_t ma = p[4] < 0 ? 0u - (uint32_t)p[4] : (uint32_t)p[4];
+        uint32_t mb = p[1] < 0 ? 0u - (uint32_t)p[1] : (uint32_t)p[1];
+        ma = ma > mb ? ma : mb;
+        rec.peak = ma > rec.peak ? ma : rec.peak;
+    }
+    if (rec.pos >= rec.n) {
+        rec.done = 1;
+        rec.on = 0;
+    }
+}
+
 void latency_io(const int32_t *in, int32_t *out, int frames)
 {
+    if (rec.on) {
+        record_io(in, out, frames);
+        return;
+    }
     int phase = lat.phase;
     if (phase == P_IDLE)
         return;

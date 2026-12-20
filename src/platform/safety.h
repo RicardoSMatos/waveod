@@ -56,6 +56,11 @@ void safety_arm(void);
 /* The main loop is alive. */
 void safety_feed(void);
 
+/* One long computation of the main loop that cannot feed on the way (a capture's analysis, capture/capture.h):
+   for at most `ms` the 1 ms tick feeds both watchdogs itself, so a main loop stuck past that still resets the
+   pedal. 0 = done, back to the main loop's feeding (and fed now). */
+void safety_busy(uint32_t ms);
+
 /* Before a deliberate reset into the bootloader: the watchdogs off. */
 void safety_disarm(void);
 
