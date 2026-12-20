@@ -29,7 +29,9 @@ the names):
    - a last correction of IR 2 from the averaged spectra of the model and the output over the music (50 - 70 s),
      then its energy matched and x 4 (the pedal's level).
 3. The IRs are resampled to 44.1 kHz and the capture written: "VTSI", 0x2288 bytes, CRC-16 (Modbus) big-endian at 8;
-   a Clone slot keeps its first 0x2000 bytes (the original's file system does the same).
+   a Clone slot keeps its first 0x2000 bytes (the original's file system does the same). The original's Clone plays
+   IR 2's first 1024 taps; a `.clo` written by the command line can go into a slot for the long IR 2 Clone instead
+   (docs/clone_import.md).
 
 ### The reference DI
 

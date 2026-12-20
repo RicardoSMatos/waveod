@@ -343,7 +343,7 @@ captures: pick a slot with the user first (and keep a copy: the PC editor export
    pedal lists it), the original's 10 read as before; after a restart slot 16 is still there.
 
 1. Install the firmware; the Clone slots that were not written play as before, on the original's module.
-2. Studio › NAM: the slots as the pedal has them; select one, "Write a .nam capture…" (a .nam with the A2-Lite
+2. Studio › NAM: the slots as the pedal has them; select one, "Write a capture…" (a .nam with the A2-Lite
    network, or a full A2 holding one; or `python -m waveod_studio nam amp.nam --slot N`); the chain reloads. On
    the pedal: CLONE › NAM lists it under its name, "48k" with the resampler's icon (or "44.1k"). A preset with that Clone slot: the amp's sound at the level of the others, Gain / Volume / Bass /
    Middle / Treble working, no clicks while turning them.
@@ -357,6 +357,23 @@ captures: pick a slot with the user first (and keep a copy: the PC editor export
    about 26 KB of stock modules' code in the slots before it keeps them in the OCRAM (the second case to time).
 5. A preset change from a NAM preset to another NAM preset with Spillover on: the tail is cut (they do not fit
    side by side), no overload, no stale sound.
+
+## Clone capture files (the long IR 2 Clone)
+
+Not run on the pedal yet (docs/clone_import.md; in the emulator `tools/check_clone_long.py`). Writing one replaces
+a Clone slot: use an empty one (Studio › NAM shows which; slots 11..20 start empty on a new pedal).
+
+1. Studio › NAM: select an empty slot from 11 to 20, "Write a capture…", a `.tone` or `.clo` file. The sheet shows
+   the filters' taps and how many the slot keeps. After writing it, the slot reads "Clone capture, long IR".
+2. A preset with that Clone slot: the capture's sound, Gain / Volume / Bass / Middle / Treble working, no clicks
+   while turning them. A capture with a cabinet against the same file written by the original editor's route
+   (an original slot, IR 2 cut at 1024): a longer, fuller cabinet tail.
+3. The cost: GLOBAL › DIAGNOSTICS, "DSP: block ... us", with the long Clone, with the same capture on the
+   original's module, and with no block. The long Clone's code runs from the SDRAM (cached): in the emulator it
+   counts fewer instructions than the original's module (115 k against 156 k a block); what the SDRAM fetches
+   add is what this step finds out.
+4. A capture made on another unit ("levels brought over"): Gain 50 should drive it about as that unit did; if it
+   is clearly more or less distorted than expected, the level assumption (docs/clone_import.md) is off.
 ## Spectrum analyser on the pedal
 
 Steps 1-4 passed on the pedal (9883847). Nothing is written to the flash.

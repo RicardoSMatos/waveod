@@ -4,6 +4,14 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 ## Unreleased
 
+- waveod Studio's NAM screen also takes Clone capture files (`.tone`, `.clo`): the filter, saturation, filter model
+  the Clone block plays. They are stored for a Clone that keeps the whole second filter, up to 1920 taps (43 ms),
+  where the original Clone keeps 1024: a capture that includes a cabinet keeps its cabinet's tail. A capture that
+  fits the original's room sounds the same on both. A capture made on another unit has its levels brought to the
+  pedal's, so `Gain` 50 should drive it about as that unit did (an assumption about the two units' inputs, not
+  measured yet). The slot reads "Clone capture, long IR"; on the original firmware it plays as an ordinary Clone
+  capture. See [docs/clone_import.md](docs/clone_import.md).
+
 - A `PRESET` meter shows how loud the preset is, apart from MASTER. The top bar's strip now has three level meters
   as wide as each other: `IN`, `PRESET` and `OUT`. `PRESET` is the preset's average level (RMS over 300 ms), with
   its volume and its delay and reverb tails, before the Output EQ and MASTER, so presets can be levelled against

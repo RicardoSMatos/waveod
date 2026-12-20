@@ -935,7 +935,7 @@ static void refresh_models(struct ui_ctx *ui)
                                                              : CLONE_ORIGINAL;
         uint32_t ink = on ? col : C_SECOND;
         show(r->rs, kind == CLONE_NAM_48K);
-        if (kind == CLONE_ORIGINAL) {
+        if (kind == CLONE_ORIGINAL || kind == CLONE_LONG) {
             show(r->tag, 0);
         } else {
             int tw = row_tag(r, w, 40, kind == CLONE_NAM_48K ? "48k" : "44.1k", ink);

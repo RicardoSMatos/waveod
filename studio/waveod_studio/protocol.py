@@ -22,9 +22,9 @@ ORIGINAL_CLONE_SLOTS = 10       # the names message (CLONE_NAMES) is the origina
 CLONE_SLOTS = 20                # waveod's (src/fw/ir_store.h IR_CLONE_SLOTS); CLONES says how many a pedal has
 IR_NAMES, IR_DATA, IR_RENAME, IR_ACK = 0x14000000, 0x14000001, 0x14000002, 0x14000003   # user IRs (irs.py)
 CLONES = 0x1F000010                                                 # protocol 6: what each Clone slot holds
-CLONE_EMPTY, CLONE_ORIGINAL, CLONE_NAM, CLONE_NAM_48K, CLONE_NAM_BROKEN = range(5)
+CLONE_EMPTY, CLONE_ORIGINAL, CLONE_NAM, CLONE_NAM_48K, CLONE_NAM_BROKEN, CLONE_LONG = range(6)   # LONG: protocol 27
 CLONE_KINDS = Texts({CLONE_EMPTY: 'py.empty', CLONE_ORIGINAL: 'py.clone_original', CLONE_NAM: 'py.clone_nam',
-                     CLONE_NAM_48K: 'py.clone_nam48', CLONE_NAM_BROKEN: 'py.clone_broken'})
+                     CLONE_NAM_48K: 'py.clone_nam48', CLONE_NAM_BROKEN: 'py.clone_broken', CLONE_LONG: 'py.clone_long'})
 DRUMS, DRUM_GET, DRUM_PUT, DRUM_PLAY = range(0x1F000011, 0x1F000015)   # protocol 7: MEUS RITMOS (drums.py)
 DRUM_BANK = 0xFFFFFFFF
 RIG, BLOCK, CATALOG, EDIT = range(0x1F000015, 0x1F000019)          # protocol 8: the chain screen (wv_rig_msgs.c)

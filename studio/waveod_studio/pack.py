@@ -39,7 +39,9 @@ SPECIAL = (MENU_CAB, MENU_IR, MENU_CLONE)
 KNOB_B_SOURCE, B_FIRST = 12, 2                      # src/engine/cabir.h CABIR_KNOB_B_SOURCE, CABIR_B_FIRST
 NAM_BYTES = nam.HEADER + nam.NUM_WEIGHTS * 4
 MAX_PRESET, MAX_MANIFEST, MAX_ELF = 0x1000, 0x40000, 0x100000
-CLONE_KINDS = {P.CLONE_ORIGINAL: 'original', P.CLONE_NAM: 'nam', P.CLONE_NAM_48K: 'nam', P.CLONE_NAM_BROKEN: 'broken'}
+CLONE_KINDS = {P.CLONE_ORIGINAL: 'original', P.CLONE_NAM: 'nam', P.CLONE_NAM_48K: 'nam', P.CLONE_NAM_BROKEN: 'broken',
+               P.CLONE_LONG: 'original'}       # a long IR 2 capture travels as its bytes, as the original's do
+BYTE_KINDS = (P.CLONE_ORIGINAL, P.CLONE_LONG)   # slots compared by their bytes
 # the actions of plan(): what happens to each thing the preset uses
 OK_ACTIONS = ('reuse', 'write', 'replace', 'factory', 'changed', 'empty', 'skip', 'firmware', 'installed', 'keep',
               'install', 'missing')
@@ -314,7 +316,7 @@ def survey(pedal, pk, library=None):
     # an entry (clone_data holds the slots read that have one)
     want = {c['slot'] for c in man['clones'] if c['kind'] == 'factory'}
     if any(c.get('file') and c.get('kind') != 'nam' for c in man['clones']):
-        want |= {e['slot'] for e in t['clones'] if e['kind'] == P.CLONE_ORIGINAL}
+        want |= {e['slot'] for e in t['clones'] if e['kind'] in BYTE_KINDS}
     if want:
         got = irs.clone_slots(_clone_reader(pedal), sorted(want))
         t['clone_data'] = {n: g['data'] for n, g in got.items() if g}
@@ -344,7 +346,7 @@ def _same_clone(item, data, e, t):
         return (e.get('crc'), e.get('flags')) == (crc, flags) and abs(e.get('sample_rate', 0) - rate) < 0.5 and \
             abs(e.get('loudness', 0) - loud) < 1e-4
     have = t['clone_data'].get(e['slot'])
-    return have is not None and e['kind'] == P.CLONE_ORIGINAL and have[:len(data)] == data and \
+    return have is not None and e['kind'] in BYTE_KINDS and have[:len(data)] == data and \
         all(b == 0xFF for b in have[len(data):])
 
 

@@ -84,6 +84,7 @@ export interface Backend {
   pickNam(): Promise<NamFile | null>;
   writeNam(slot: number, path: string, name: string, native: boolean): Promise<CloneSlot[]>;
   writeCloneFit(slot: number, path: string, name: string): Promise<CloneSlot[]>;
+  writeCapture(slot: number, path: string, name: string): Promise<CloneSlot[]>;
   // the firmware
   pickFirmware(): Promise<FirmwareFile | null>;
   updateFirmware(path: string): Promise<UpdateDone>;
@@ -207,6 +208,7 @@ interface PyApi {
   pick_nam(): Promise<NamFile | null>;
   write_nam(slot: number, path: string, name: string, native: boolean): Promise<CloneSlot[]>;
   write_clone_fit(slot: number, path: string, name: string): Promise<CloneSlot[]>;
+  write_capture(slot: number, path: string, name: string): Promise<CloneSlot[]>;
   pick_firmware(): Promise<FirmwareFile | null>;
   update_firmware(path: string): Promise<UpdateDone>;
   cancel_update(): Promise<null>;
@@ -339,6 +341,7 @@ class PyBackend implements Backend {
   pickNam() { return this.api.pick_nam(); }
   writeNam(slot: number, path: string, name: string, native: boolean) { return this.api.write_nam(slot, path, name, native); }
   writeCloneFit(slot: number, path: string, name: string) { return this.api.write_clone_fit(slot, path, name); }
+  writeCapture(slot: number, path: string, name: string) { return this.api.write_capture(slot, path, name); }
   pickFirmware() { return this.api.pick_firmware(); }
   updateFirmware(path: string) { return this.api.update_firmware(path); }
   async cancelUpdate() { await this.api.cancel_update(); }

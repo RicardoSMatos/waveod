@@ -59,7 +59,8 @@ enum resolve_result catalog_resolve(const struct catalog *c, int *menu_io, uint3
 /* Flash offset of the data an IR / capture engine reads, 0 when there is none. */
 uint32_t catalog_data(const struct catalog *c, int menu, int index);
 
-/* What Clone item `index` holds: a capture of the original's engine (or nothing), a NAM capture at 44.1 kHz, or a
-   NAM capture that runs at 48 kHz through the resampler (docs/nam.md). */
-enum clone_kind { CLONE_ORIGINAL, CLONE_NAM, CLONE_NAM_48K };
+/* What Clone item `index` holds: a capture of the original's engine (or nothing), a NAM capture at 44.1 kHz, a
+   NAM capture that runs at 48 kHz through the resampler (docs/nam.md), or a capture for the long IR 2 Clone
+   (blocks/clone/clone_long.h). */
+enum clone_kind { CLONE_ORIGINAL, CLONE_NAM, CLONE_NAM_48K, CLONE_LONG };
 enum clone_kind catalog_clone_kind(const struct catalog *c, int index);

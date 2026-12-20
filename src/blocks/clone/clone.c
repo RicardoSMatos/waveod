@@ -26,10 +26,21 @@
  * (the original plays it with an empty model, writing below its delay lines every block: here silence), more than
  * 16 partitions in IR 1 (the original writes past its room: here the first 16), reads past the item's 0x2000 bytes
  * (the original reads what follows in the flash: here zeros).
+ *
+ * clone_long_block, waveod's own: the same model and knobs, for the captures marked "WVCL" (clone_long.h), with room
+ * for IR 2 up to 1920 taps (30 partitions; the original keeps 1024) and IR 1 up to 256 (4). A capture whose IRs fit
+ * the original's room plays on it bit for bit as on clone_block. It is an engine block (fw/catalog.c picks it per
+ * Clone item, as the NAM one): its knobs are the Clone entry's, the same five.
+ *
+ * The partitions' spectra follow the state (struct state, then the delay line and the IR's spectra of IR 1, then
+ * of IR 2: each conv's `room` of them), so both blocks share the code and each takes only its own room.
  */
 #include "clone_fft.h"
+#include "clone_long.h"
 
 #define PARTS   16                      /* partitions of each convolution (the original's room) */
+#define LONG_PARTS1 4                   /* clone_long_block's: IR 1 up to 256 taps */
+#define LONG_PARTS2 30                  /* IR 2 up to 1920 (a slot holds 1886 after a 128-tap IR 1) */
 #define BLOCK   64
 
 static const struct wvfx_param params[] = {
@@ -40,11 +51,11 @@ static const struct wvfx_param params[] = {
     { "Treble", 0.0f, 100.0f, 1.0f, 50.0f, 4, 0x15, 0x00, 0, 0, 0 },
 };
 
+typedef float spectrum[256];            /* 128 complex points */
+
 struct conv {
     float prev[BLOCK];                  /* the last block */
-    float fdl[PARTS][256];              /* the spectra of the last blocks */
-    float ir[PARTS][256];               /* the partitions' spectra */
-    int32_t parts, idx;
+    int32_t room, parts, idx;           /* room: the partitions it has spectra for, after the state */
 };
 
 struct biquad {
@@ -63,7 +74,21 @@ struct state {
     float up1[7], up2[5], dn6[6], dn4[4];
     float last6, last4;
     struct conv c1, c2;
-};
+} __attribute__((aligned(8)));
+
+/* the state and the spectra after it: each conv's delay line (fdl, the spectra of the last blocks), then its IR's */
+#define STATE_SIZE(room1, room2) (sizeof(struct state) + 2 * ((room1) + (room2)) * sizeof(spectrum))
+
+static spectrum *conv_fdl(struct state *s, const struct conv *c)
+{
+    spectrum *p = (spectrum *)(s + 1);
+    return c == &s->c1 ? p : p + 2 * s->c1.room;
+}
+
+static spectrum *conv_ir(struct state *s, const struct conv *c)
+{
+    return conv_fdl(s, c) + c->room;
+}
 
 /* ---------------------------------------------------------------- the capture */
 
@@ -164,12 +189,13 @@ static void iir_run(const double *c, double *s, float *w)
     s[1] = s2;
 }
 
-static void conv_init(struct conv *c, const uint8_t *d, uint32_t size, int32_t off, uint32_t len)
+static void conv_init(struct state *s, struct conv *c, const uint8_t *d, uint32_t size, int32_t off, uint32_t len)
 {
     int parts = (int)__builtin_ceilf((float)(int32_t)len * 0.015625f);         /* VCVTP */
-    c->parts = parts < 0 ? 0 : parts > PARTS ? PARTS : parts;
+    c->parts = parts < 0 ? 0 : parts > c->room ? c->room : parts;
+    spectrum *ir = conv_ir(s, c);
     for (int p = 0; p < c->parts; p++) {
-        float *buf = c->ir[p];
+        float *buf = ir[p];
         __builtin_memset(buf, 0, 256 * sizeof(float));
         int32_t n = p == parts - 1 ? (int32_t)len - 64 * p : 64;
         for (int32_t j = 0; j < n && j < 128; j++)
@@ -178,9 +204,10 @@ static void conv_init(struct conv *c, const uint8_t *d, uint32_t size, int32_t o
     }
 }
 
-static void conv_run(struct conv *c, float *w)
+static void conv_run(struct state *s, struct conv *c, float *w)
 {
     float in[128], spec[256], acc[256];
+    spectrum *fdl = conv_fdl(s, c), *ir = conv_ir(s, c);
     if (c->parts == 0) {
         /* a capture the original takes but does not set up: its index then walks down through the memory below
            the delay line, writing a spectrum there every block; here the silence it outputs, nothing written */
@@ -200,10 +227,10 @@ static void conv_run(struct conv *c, float *w)
         spec[2 * k + 1] = -spec[257 - 2 * k];
     }
     __builtin_memset(acc, 0, sizeof acc);
-    __builtin_memcpy(c->fdl[c->idx], spec, sizeof spec);
+    __builtin_memcpy(fdl[c->idx], spec, sizeof spec);
     int slot = c->idx;
     for (int p = 0; p < c->parts; p++) {
-        const float *a = c->fdl[slot], *b = c->ir[p];
+        const float *a = fdl[slot], *b = ir[p];
         for (int i = 0; i < 128; i++) {
             float ar = a[2 * i], ai = a[2 * i + 1], br = b[2 * i], bi = b[2 * i + 1];
             acc[2 * i] = acc[2 * i] + st_fma(br, ar, -(bi * ai));
@@ -278,11 +305,12 @@ static void saturate(struct state *s, float *w)
 
 /* ---------------------------------------------------------------- the block */
 
-static int init(void *state, void *buffer, const struct wvfx_env *env, const float *k)
+/* room1, room2: the partitions the state has spectra for; cap2: IR 2's length cut (the original's 1024) */
+static int setup(struct state *s, const struct wvfx_env *env, const float *k, int room1, int room2, uint32_t cap2)
 {
-    struct state *s = state;
-    (void)buffer;
-    __builtin_memset(s, 0, sizeof *s);
+    __builtin_memset(s, 0, STATE_SIZE(room1, room2));
+    s->c1.room = room1;
+    s->c2.room = room2;
     s->gain = level_of(k[0]);
     s->vol = level_of(k[1]);
     s->bass = db_of(k[2]);
@@ -302,9 +330,21 @@ static int init(void *state, void *buffer, const struct wvfx_env *env, const flo
         return 0;                                       /* the original plays its empty model: silence too */
     __builtin_memcpy(s->iir, d + 0x18, sizeof s->iir);
     __builtin_memcpy(&s->p50, d + 0x18 + 0x50, 4 * sizeof(float));
-    conv_init(&s->c1, d, size, (int32_t)rd32(d, size, 0x78), len1);
-    conv_init(&s->c2, d, size, (int32_t)rd32(d, size, 0x80), len2 > 1024 ? 1024 : len2);
+    conv_init(s, &s->c1, d, size, (int32_t)rd32(d, size, 0x78), len1);
+    conv_init(s, &s->c2, d, size, (int32_t)rd32(d, size, 0x80), len2 > cap2 ? cap2 : len2);
     return 0;
+}
+
+static int init(void *state, void *buffer, const struct wvfx_env *env, const float *k)
+{
+    (void)buffer;
+    return setup(state, env, k, PARTS, PARTS, 1024);
+}
+
+static int init_long(void *state, void *buffer, const struct wvfx_env *env, const float *k)
+{
+    (void)buffer;
+    return setup(state, env, k, LONG_PARTS1, LONG_PARTS2, 64 * LONG_PARTS2);
 }
 
 static void process(void *state, const struct wvfx_io *io)
@@ -343,10 +383,10 @@ static void process(void *state, const struct wvfx_io *io)
             w[i] = p[2 * i] * s->gain;
         if (n == BLOCK) {
             iir_run(s->iir[0], s->is[0], w);
-            conv_run(&s->c1, w);
+            conv_run(s, &s->c1, w);
             saturate(s, w);
             iir_run(s->iir[1], s->is[1], w);
-            conv_run(&s->c2, w);
+            conv_run(s, &s->c2, w);
         }
         for (int i = 0; i < n; i++)
             w[i] = biquad_run(&s->tone[0], w[i]);
@@ -371,9 +411,26 @@ const struct wvfx_desc clone_block = {
     .name = "Clone",
     .category = "Clone",
     .params = params,
-    .state_size = sizeof(struct state),
+    .state_size = STATE_SIZE(PARTS, PARTS),
     .buffer_size = 0,
     .init = init,
+    .process = process,
+    .poll = 0,
+};
+
+const struct wvfx_desc clone_long_block = {
+    .magic = WVFX_MAGIC,
+    .abi = WVFX_ABI,
+    .id = WVFX_ID(WVFX_CLONE, 1),
+    .menu = WVFX_CLONE,
+    .nparams = 0,
+    .flags = WVFX_ENGINE | WVFX_INHERIT,
+    .name = "Clone Long IR",
+    .category = "",
+    .params = 0,
+    .state_size = STATE_SIZE(LONG_PARTS1, LONG_PARTS2),
+    .buffer_size = 0,
+    .init = init_long,
     .process = process,
     .poll = 0,
 };

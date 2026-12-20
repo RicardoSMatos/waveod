@@ -20,7 +20,9 @@
   const d = $derived(nam.draft);
   const n = $derived(slots ? slots.filter((x) => x.kind === KIND.NAM || x.kind === KIND.NAM48).length : 0);
   const total = $derived(slots?.length ?? 20);
-  const tone = (k: number) => (k === KIND.EMPTY ? 'empty' : k === KIND.ORIGINAL ? 'orig' : k === KIND.BROKEN ? 'bad' : 'nam');
+  // a Clone capture (the original's, or a long IR 2 one from a file) in grey, NAM in amber
+  const tone = (k: number) =>
+    (k === KIND.EMPTY ? 'empty' : k === KIND.ORIGINAL || k === KIND.LONG ? 'orig' : k === KIND.BROKEN ? 'bad' : 'nam');
   const khz = (hz?: number) => (hz ? `${decimal(String(Math.round(hz / 100) / 10))} kHz` : '–');
   const db = (v?: number | null) => (v === undefined || v === null ? '–' : `${num(v, 1)} dB`);
   // the backend's kind text starts lower case (it is also a sentence part); a line of its own starts upper case
@@ -75,6 +77,7 @@
           <p class="hint">
             {#if s.kind === KIND.EMPTY}{t('nam.hint_empty')}
             {:else if s.kind === KIND.ORIGINAL}{t('nam.hint_original')}
+            {:else if s.kind === KIND.LONG}{t('nam.hint_long')}
             {:else if s.kind === KIND.BROKEN}{t('nam.hint_broken')}
             {:else}{t('nam.hint_nam')}{/if}
           </p>
@@ -104,11 +107,18 @@
         <button onclick={() => t3k.open(src.url)}>{t('t3k.source', { title: src.title, creator: src.creator })}</button>
         {#if src.license}<span>· {src.license.toUpperCase()}</span>{/if}</p>
     {/if}
-    <dl class="facts">
-      <div><dt>{t('nam.network')}</dt><dd>{d.engine === 'nam' ? t('nam.weights', { n: d.file.weights }) : d.file.arch}</dd></div>
-      <div><dt>{t('nam.trained')}</dt><dd>{khz(d.file.sample_rate)}</dd></div>
-      <div><dt>{t('nam.loudness')}</dt><dd>{d.file.loudness === null ? t('nam.loudness_none') : db(d.file.loudness)}</dd></div>
-    </dl>
+    {#if d.engine === 'capture'}
+      <dl class="facts">
+        <div><dt>{t('nam.network')}</dt><dd>{d.file.arch}</dd></div>
+        <div><dt>{t('nam.filters')}</dt><dd>{t('nam.filters_taps', { a: d.file.ir1 ?? 0, b: d.file.ir2 ?? 0 })}</dd></div>
+      </dl>
+    {:else}
+      <dl class="facts">
+        <div><dt>{t('nam.network')}</dt><dd>{d.engine === 'nam' ? t('nam.weights', { n: d.file.weights }) : d.file.arch}</dd></div>
+        <div><dt>{t('nam.trained')}</dt><dd>{khz(d.file.sample_rate)}</dd></div>
+        <div><dt>{t('nam.loudness')}</dt><dd>{d.file.loudness === null ? t('nam.loudness_none') : db(d.file.loudness)}</dd></div>
+      </dl>
+    {/if}
     <label class="name"><span>{t('nam.name_label')}</span>
       <input bind:value={d.name} maxlength="16" spellcheck="false" use:take />
     </label>
@@ -120,8 +130,12 @@
                 onclick={() => (d.engine = 'clone')}>{t('nam.engine_clone')}</button>
       </div>
     {/if}
+    {#if d.engine === 'capture'}
+      <p class="hint">{t('nam.capture_hint', { kept: d.file.kept ?? 0, ir2: d.file.ir2 ?? 0 })}
+        {#if d.file.levels}{t('nam.capture_levels')}{/if}</p>
+    {/if}
     {#if d.engine === 'clone'}
-      <p class="hint">{t('nam.convert_hint', { arch: d.file.arch, di: d.file.di === 'editor' ? t('nam.di_editor') : t('nam.di_waveod') })}</p>
+      <p class="hint">{t('nam.convert_hint',{ arch: d.file.arch, di: d.file.di === 'editor' ? t('nam.di_editor') : t('nam.di_waveod') })}</p>
     {/if}
     {#if d.engine === 'nam' && d.file.rate48}
       <div class="seg" role="radiogroup" aria-label={t('nam.rate_aria')}>

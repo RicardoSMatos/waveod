@@ -3,6 +3,7 @@
 #include "fw/flash_map.h"
 #include "fw/wv_library.h"
 #include "fw/ir_fs.h"
+#include "blocks/clone/clone_long.h"
 #include "nam/capture.h"
 #include "sdk/wvfx.h"
 #include "ui/i18n.h"
@@ -232,7 +233,7 @@ enum clone_kind catalog_clone_kind(const struct catalog *c, int index)
     uint32_t off = catalog_data(c, MENU_CLONE, index);
     const void *p = off ? flash_ptr(off, IRFS_CLONE_DATA) : 0;
     if (!nam_capture_is(p, IRFS_CLONE_DATA))
-        return CLONE_ORIGINAL;
+        return clone_long_is(p, IRFS_CLONE_DATA) ? CLONE_LONG : CLONE_ORIGINAL;
     return nam_capture_resampled(p) ? CLONE_NAM_48K : CLONE_NAM;
 }
 

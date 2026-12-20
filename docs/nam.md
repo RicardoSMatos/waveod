@@ -2,8 +2,9 @@
 
 waveod runs NAM captures (Neural Amp Modeler's A2-Lite network) in the Clone slots, natively: an engine block
 (`engine/nam_block.c`, docs/blocks.md) picked per Clone item. A slot whose data is a NAM capture runs on it;
-every other slot (the factory's Clone captures, a capture made on the pedal, an empty slot) stays on the
-original's Clone module, as before.
+a capture file stored for the long IR 2 Clone runs on that one (docs/clone_import.md); every other slot (the
+factory's Clone captures, a capture made on the pedal, an empty slot) stays on the original's Clone module, as
+before.
 
 ## The capture in a slot (`nam/capture.h`)
 
@@ -18,7 +19,8 @@ written by either works on both firmwares (on the original only with the researc
 Writing one: the original's own Clone command (0x18000001, what the PC editor uses for its Clone import), which
 waveod answers like the original (`editor/media_msgs.c`). waveod Studio's NAM tab (`ui/namview.py`) lists the
 20 slots with what each holds (waveod's command 0x1F000010, protocol 6: original capture, NAM at 44.1 kHz, NAM
-at 48 kHz resampled, NAM with a broken CRC, empty; the rate, loudness and CRC of a NAM capture) and writes a
+at 48 kHz resampled, NAM with a broken CRC, empty; protocol 27: a Clone capture for the long IR 2 Clone,
+docs/clone_import.md; the rate, loudness and CRC of a NAM capture) and writes a
 `.nam` into the selected slot, after a dialog with its name, the rate choice for a 48 kHz capture and what the
 slot loses. The same from the command line:
 

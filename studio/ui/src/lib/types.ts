@@ -304,6 +304,13 @@ export interface NamFile {
   bytes: number;
   rate48: boolean;      // trained at 48 kHz: resampled, or written to run at 44.1 kHz
   source?: T3kSource;   // downloaded from TONE3000
+  // a Clone capture file (.tone, .clo; webapp.capture_preview), not a .nam: its two filters' taps in the file, IR 2's
+  // taps the slot keeps, its levels brought to the pedal's (made on another unit)
+  capture?: boolean;
+  ir1?: number;
+  ir2?: number;
+  kept?: number;
+  levels?: boolean;
 }
 
 /** a firmware .bin checked as the original editor checks it */

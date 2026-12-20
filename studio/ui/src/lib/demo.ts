@@ -766,7 +766,8 @@ export class DemoBackend implements Backend {
   private namPicks = 0;
   // the kind in the Studio's language, as webapp.py words it (protocol.CLONE_KINDS); the capture's own text is pt-BR
   private slotsOut() {
-    const KINDS: MsgKey[] = ['py.empty', 'py.clone_original', 'py.clone_nam', 'py.clone_nam48', 'py.clone_broken'];
+    const KINDS: MsgKey[] = ['py.empty', 'py.clone_original', 'py.clone_nam', 'py.clone_nam48', 'py.clone_broken',
+                             'py.clone_long'];
     return clone(this.slots).map((s) => ({ ...s, kind_text: KINDS[s.kind] ? t(KINDS[s.kind]) : '?' }));
   }
 
@@ -791,6 +792,12 @@ export class DemoBackend implements Backend {
   async writeCloneFit(slot: number, _path: string, name: string) {
     await delay(1200);
     this.slots[slot] = { slot, kind: 1, kind_text: '', named: true, name: name.trim().slice(0, 16) };
+    return this.slotsOut();
+  }
+
+  async writeCapture(slot: number, _path: string, name: string) {
+    await delay(300);
+    this.slots[slot] = { slot, kind: 5, kind_text: '', named: true, name: name.trim().slice(0, 16) };
     return this.slotsOut();
   }
 

@@ -33405,6 +33405,27 @@ null
 "di": "builtin",
 "rate48": false
 }
+,
+{
+"weights": 0,
+"loudness": null,
+"sample_rate": 44100.0,
+"bytes": 8192,
+"path": "C:/Clone/Clean Combo.tone",
+"file": "Clean Combo.tone",
+"name": "Clean Combo",
+"arch": "Clone capture (filter, saturation, filter)",
+"lite": false,
+"convert": false,
+"di": "builtin",
+"rate48": false,
+"capture": true,
+"ir1": 128,
+"ir2": 2048,
+"kept": 1886,
+"levels": true,
+"cab": true
+}
 ]
 },
 "firmware": {

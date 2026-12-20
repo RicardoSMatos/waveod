@@ -26,7 +26,8 @@ const struct wvfx_desc *blocks_engine(int menu, int any);
 const struct wvfx_desc *blocks_replacement(int menu);
 
 /* The engine block of a Clone item with this data (`size` bytes of its slot, 0 = none): NAM for a NAM capture
-   (engine/nam_block.c), else 0 (the original's Clone module). */
+   (engine/nam_block.c), the long IR 2 Clone for a "WVCL" capture (blocks/clone/clone_long.h), else 0 (the
+   original's Clone module). */
 const struct wvfx_desc *blocks_clone_engine(const void *data, uint32_t size);
 
 /* Parameter k of a block, as the library's records read (lib_param). 0 = there is one. */

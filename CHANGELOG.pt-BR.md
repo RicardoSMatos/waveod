@@ -4,6 +4,14 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
 
 ## Não lançado
 
+- A tela NAM do waveod Studio também aceita arquivos de captura do Clone (`.tone`, `.clo`): o modelo filtro,
+  saturação, filtro que o bloco Clone toca. Eles são gravados para um Clone que guarda o segundo filtro inteiro, até
+  1920 pontos (43 ms), onde o Clone original guarda 1024: uma captura que inclui o gabinete mantém a cauda dele. Uma
+  captura que cabe no espaço do original soa igual nos dois. Numa captura feita em outro aparelho, os níveis são
+  trazidos para os do pedal, e o `Gain` em 50 deve levá-la mais ou menos como naquele aparelho (uma suposição sobre
+  as entradas dos dois aparelhos, ainda não medida). O slot aparece como "Clone capture, long IR"; no firmware
+  original ele toca como uma captura comum do Clone. Veja [docs/clone_import.md](docs/clone_import.md).
+
 - Um medidor `PRESET` mostra o quão alto o preset está, independente do MASTER. A faixa da barra superior agora tem
   três medidores de nível da mesma largura: `IN`, `PRESET` e `OUT`. `PRESET` é o nível médio do preset (RMS em
   300 ms), com o volume dele e as caudas de delay e reverb, antes do Output EQ e do MASTER, então dá para nivelar os

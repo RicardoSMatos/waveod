@@ -1,7 +1,8 @@
 /*
  * NAM captures in the Clone slots (docs/nam.md): an engine block (sdk/wvfx.h) that runs every Clone item whose
- * data is a NAM capture (nam/capture.h) instead of the original's Clone module, which keeps the others (its
- * own captures, empty slots). fw/catalog.c picks the engine per item.
+ * data is a NAM capture (nam/capture.h) instead of the original's Clone module. A capture stored for the long
+ * IR 2 Clone (blocks/clone/clone_long.h) runs on that one; the original module keeps the others (its own
+ * captures, empty slots). fw/catalog.c picks the engine per item.
  *
  * The knobs are the Clone entry's (0..100, 50 = neutral), so presets, the edit screen and the PC editor stay as
  * they are:
