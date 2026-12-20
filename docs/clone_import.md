@@ -35,6 +35,9 @@ each block takes only its own room.
 FFT tables in the SDRAM (cached). Built as a module (`tools/check_stock.py`) or on the PC, `clone.c` is compiled
 alone.
 
+**Cost.** On the pedal (`tools/bench.py CLN:#18`, a capture with IR 1 128 and IR 2 1886, 600 MHz): a median of
+182060 cycles per 64-frame block (20.9 %), 190665 with `--cold` (21.9 %).
+
 **Protocol 27.** `0x1F000010` reports such a slot as kind 5, "Clone capture, long IR".
 
 ## The slot (`studio/waveod_studio/clonecap.py`)
