@@ -179,6 +179,20 @@ int capture_fit(const float *sent, float *ret, uint32_t n, uint32_t latency, int
     heap_free(blob);
     return st.status == FIT_OK ? CAPTURE_OK : CAPTURE_FAILED;
 }
+int capture_tune(const float *sent, const float *ret, uint32_t n, uint32_t latency, int cab, int budget, uint8_t *out,
+                 struct fit_tune_info *info)
+{
+    uint8_t *blob = heap_alloc(CAPTURE_BLOB);
+    if (!blob)
+        return FIT_TUNE_SKIPPED;
+    memcpy(blob, out, CAPTURE_BLOB);
+    int s = fit_tune(sent, ret, (int)n, (int)latency, CAPTURE_RATE, cab ? 0 : 1, budget, (struct fit_record *)(void *)blob,
+                     info);
+    memcpy(out, blob, CAPTURE_BLOB);
+    heap_free(blob);
+    return s;
+}
+
 void capture_get_stats(struct capture_stats *s)
 {
     *s = st;

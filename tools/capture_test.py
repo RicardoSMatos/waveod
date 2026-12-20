@@ -1,10 +1,11 @@
 """The capture analysis on the pedal against the same run on the PC (src/editor/wv_capture_msgs.c, docs/capture.md).
 
-    python tools/capture_test.py CAPTURE [--latency 148] [--cab] [--level 3.75] [--type 0] [--port NAME] [--out DIR]
+    python tools/capture_test.py CAPTURE [--latency 148] [--cab] [--level 3.75] [--type 0] [--tune N] [--port NAME]
+                                 [--out DIR]
 
 CAPTURE (a Clone capture file, .tone / .clo) is the device: the pedal sends its test signal through it (the long
 IR 2 Clone's engine), takes it back --latency samples later and fits a capture to the pair; the answer (a minute or
-more later) has the times, the capture heap's figures and the capture. out/capture_host.exe (tools/capture_host.c)
+more later) has the times, the capture heap's figures and the capture; --tune N: then the tuning (at most N scores). out/capture_host.exe (tools/capture_host.c)
 does the same on the PC; the two captures are compared: header fields and IRs (error energy against the
 PC's, dB). The pedal's audio stops meanwhile and its looper's loop is lost; nothing is written to its flash.
 """
@@ -26,6 +27,7 @@ BLOB = 0x2288
 HOST = os.path.join(ROOT, 'out', 'capture_host.exe')
 STATUS = {0: 'ok', 1: 'no memory', 3: 'failed', 0xFFFFFFFF: 'refused'}
 FIT_STATUS = {0: 'ok', 1: 'not finite', 2: 'bad rate', 3: 'too short'}    # src/capture/fit.h
+TUNE_STATUS = {-1: 'not run', 0: 'kept the analysis', 1: 'tuned', 2: 'skipped'}
 
 
 def header(b):
@@ -55,6 +57,7 @@ def main():
     ap.add_argument('--cab', action='store_true')
     ap.add_argument('--level', type=float, default=3.75)
     ap.add_argument('--type', type=int, default=0)
+    ap.add_argument('--tune', type=int, default=0, help='the tuning after the fit, at most N scores')
     ap.add_argument('--port')
     ap.add_argument('--out', default=os.path.join(ROOT, 'out', 'capture_test'))
     a = ap.parse_args()
@@ -67,13 +70,15 @@ def main():
     t0 = time.time()
     subprocess.run([HOST, 'signal', str(a.type), repr(a.level), sent], check=True)
     subprocess.run([HOST, 'device', a.capture, sent, str(a.latency), ret], check=True)
-    r = subprocess.run([HOST, 'fit', sent, ret, str(a.latency), '1' if a.cab else '0', pc, '--pedal'],
-                       capture_output=True, text=True)
+    r = subprocess.run([HOST, 'fit', sent, ret, str(a.latency), '1' if a.cab else '0', pc, '--pedal']
+                       + (['--tune', str(a.tune)] if a.tune else []), capture_output=True, text=True)
     print('PC:    %s (%.1f s)' % (r.stderr.strip(), time.time() - t0))
     pcb = open(pc, 'rb').read()
 
     # the pedal
     payload = struct.pack('<IIfII', a.latency, 1 if a.cab else 0, a.level, a.type, len(dev)) + dev
+    if a.tune:
+        payload += struct.pack('<I', a.tune)
     t0 = time.time()
     with Pedal(a.port, timeout=4.0) as p:
         info = p.info()
@@ -81,14 +86,18 @@ def main():
         ans = p.request(CMD, payload, timeout=1200.0)
     took = time.time() - t0
     w = struct.unpack_from('<13I', ans, 0)
-    if w[0] != 0x31545043:
+    if w[0] not in (0x31545043, 0x32545043):                    # CPT1 (no tuning), CPT2
         print('pedal: not a capture answer (%d bytes)' % len(ans))
         return 1
+    words = 13 if w[0] == 0x31545043 else 16
     print('pedal: %s in %.1f s: signal %d ms, device %d ms, fit %d ms; heap %d bytes, peak %d, live %d, %d allocations, '
           '%d frees; fit status %s'
           % (STATUS.get(w[1], w[1]), took, w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
              FIT_STATUS.get(w[10], w[10])))
-    pb = ans[13 * 4:13 * 4 + w[12]]
+    if words == 16:
+        tw = struct.unpack_from('<iII', ans, 13 * 4)
+        print('pedal: tuning %s, %d scores, %d ms' % (TUNE_STATUS.get(tw[0], tw[0]), tw[1], tw[2]))
+    pb = ans[words * 4:words * 4 + w[12]]
     open(os.path.join(a.out, 'pedal.tone'), 'wb').write(pb)
     open(os.path.join(a.out, 'pc.tone'), 'wb').write(pcb)
     if w[1] != 0 or len(pb) != BLOB:

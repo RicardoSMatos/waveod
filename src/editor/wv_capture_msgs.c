@@ -2,19 +2,21 @@
  * The capture analysis on the pedal without a device (capture/capture.h, docs/capture.md): a development check of
  * its memory, its time and its result against the PC's (tools/capture_test.py).
  *
- *   0x1F00002C capture test {u32 latency, u32 cab, f32 level, u32 type, u32 size, bytes[size] a capture}
- *       -> {u32 "CPT1", i32 result (enum capture_status, -1 = refused), u32 ms signal, u32 ms device, u32 ms fit,
+ *   0x1F00002C capture test {u32 latency, u32 cab, f32 level, u32 type, u32 size, bytes[size] a capture,
+ *                            [u32 tuning budget]}
+ *       -> {u32 "CPT2", i32 result (enum capture_status, -1 = refused), u32 ms signal, u32 ms device, u32 ms fit,
  *           u32 heap size, peak, live, allocs, frees, status (enum fit_status), 0, u32 CAPTURE_BLOB,
- *           bytes[CAPTURE_BLOB]}
+ *           i32 tuning (enum fit_tune_status, -1 = not run), u32 its scores, u32 ms tuning, bytes[CAPTURE_BLOB]}
  *
  * The test signal (capture_signal, `level`, `type`) goes through the capture sent (a Clone slot's bytes, the long
- * IR 2 Clone's engine, knobs at 50) and comes back `latency` samples later; the fit runs on the two. The answer
- * comes after the whole run, a minute or more: the editor waits. Meanwhile the audio is suspended, the looper's
- * buffer (its loop is lost) and the module buffer pool with the SDRAM after it are the capture heap, the watchdogs
- * are fed by the tick (safety_busy), and the rest of the pedal waits; then the chain is loaded again (rig_rebuild,
- * the edits kept).
+ * IR 2 Clone's engine, knobs at 50) and comes back `latency` samples later; the fit runs on the two, then the tuning
+ * (capture_tune) if a budget came. The answer comes after the whole run, minutes: the editor waits. Meanwhile the
+ * audio is suspended, the looper's buffer (its loop is lost) and the module buffer pool with the SDRAM after it are
+ * the capture heap, the watchdogs are fed by the tick (safety_busy), and the rest of the pedal waits; then the chain
+ * is loaded again (rig_rebuild, the edits kept).
  */
 #include "capture/capture.h"
+#include "capture/fit.h"
 #include "editor/server.h"
 #include "engine/audio_engine.h"
 #include "engine/latency.h"
@@ -28,7 +30,8 @@
 #include <string.h>
 #include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
 
-#define MAGIC       0x31545043u             /* "CPT1" */
+#define MAGIC       0x32545043u             /* "CPT2" */
+#define WORDS       16u
 #define BUSY_MS     (15u * 60u * 1000u)     /* the watchdogs wait this long at most */
 
 extern const struct wvfx_desc clone_long_block;
@@ -195,10 +198,11 @@ void msg_waveod_capture_rec(const struct msg *m)
 }
 void msg_waveod_capture(const struct msg *m)
 {
-    static uint8_t out[13 * 4 + CAPTURE_BLOB] SDRAM_BSS;
-    uint8_t *blob = out + 13 * 4;
+    static uint8_t out[WORDS * 4 + CAPTURE_BLOB] SDRAM_BSS;
+    uint8_t *blob = out + WORDS * 4;
     memset(out, 0, sizeof out);
-    uint32_t w[13] = { MAGIC, (uint32_t)-1 };
+    uint32_t w[WORDS] = { MAGIC, (uint32_t)-1 };
+    w[13] = (uint32_t)-1;
     uint32_t latency = msg_word(m, 2), cab = msg_word(m, 3), type = msg_word(m, 5), size = msg_word(m, 6);
     union { uint32_t u; float f; } level = { msg_word(m, 4) };
     const uint8_t *dev = m->data + 28;
@@ -212,7 +216,11 @@ void msg_waveod_capture(const struct msg *m)
         area[1].size = POOL_BUFFER_FREE_END - pools[POOL_BUFFER].addr;
 #endif
         safety_busy(BUSY_MS);
-        uint32_t t0 = time_ms(), t1 = t0, t2 = t0, t3 = t0;
+        uint32_t t0 = time_ms(), t1 = t0, t2 = t0, t3 = t0, t4 = t0;
+        uint32_t budget = 0;
+        if (m->len >= 28 + size + 4)
+            for (int b = 3; b >= 0; b--)
+                budget = budget << 8 | dev[size + (uint32_t)b];
         int e = capture_begin(area, 2);
         float *sent = e ? 0 : capture_buffer(CAPTURE_FRAMES), *ret = e ? 0 : capture_buffer(CAPTURE_FRAMES);
         if (!e && (!sent || !ret))
@@ -231,6 +239,13 @@ void msg_waveod_capture(const struct msg *m)
         if (!e) {
             e = capture_fit(sent, ret, CAPTURE_FRAMES, latency, (int)cab, blob);
             t3 = time_ms();
+            t4 = t3;
+            if (!e && budget) {
+                struct fit_tune_info ti;
+                w[13] = (uint32_t)capture_tune(sent, ret, CAPTURE_FRAMES, latency, (int)cab, (int)budget, blob, &ti);
+                w[14] = (uint32_t)ti.evals;
+                t4 = time_ms();
+            }
         }
         struct capture_stats s;
         capture_get_stats(&s);
@@ -250,8 +265,9 @@ void msg_waveod_capture(const struct msg *m)
         w[10] = s.status;
         w[11] = s.unused;
         w[12] = CAPTURE_BLOB;
+        w[15] = t4 - t3;
     }
-    for (int k = 0; k < 13; k++)
+    for (uint32_t k = 0; k < WORDS; k++)
         for (int b = 0; b < 4; b++)
             out[4 * k + b] = (uint8_t)(w[k] >> (8 * b));
     reply(m->cmd, out, sizeof out);

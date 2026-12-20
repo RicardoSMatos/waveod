@@ -63,6 +63,30 @@ void fit_test_signal(float *dst, uint32_t n, int type, int fs, float level);
    into rec (its head left as it is). Returns an enum fit_status. */
 int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int nocab, struct fit_record *rec);
 
+/* the tuning (fit_tune.c), after the analysis: a waveform fit of a 14-band pre-EQ (into FIR A) and an input low-pass,
+   with FIR B refitted by least squares, on short parts of the test signal; the tuned clone replaces the analysis' only
+   if it is closer to the recording on a part the fit did not see */
+enum fit_tune_status {
+    FIT_TUNE_KEPT,          /* the analysis' clone kept (the tuned one not better, or a part of the recording silent) */
+    FIT_TUNE_DONE,          /* the record now holds the tuned clone */
+    FIT_TUNE_SKIPPED,       /* not 44.1 kHz, too short, or a record the stage does not take: nothing done */
+};
+
+struct fit_tune_info {
+    int evals;                          /* the scores computed */
+    int delay;                          /* the recording's delay against the clone the stage settled on (samples) */
+    double start, end;                  /* the search's score (dB) at its start and its best */
+    double check_before, check_after;   /* the check (dB): the analysis' clone and the tuned one */
+    float gain;                         /* the check's best gain for the tuned clone over the analysis' (information) */
+    float gain_db[14];                  /* the pre-EQ's bands (60 Hz .. 12 kHz) */
+    float lowpass_hz, lowpass_q;        /* the input low-pass */
+};
+
+/* the tuning of rec (fit_analysis' result) with the same buffers fit_analysis had (after it: ret detrended), at most
+   `budget` scores (300: about the gain there is). info may be NULL. Returns an enum fit_tune_status. */
+int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, int nocab, int budget,
+             struct fit_record *rec, struct fit_tune_info *info);
+
 /* the analysis' memory, the caller's (capture/capture.c: the capture heap): at most 3.7 MB at once, all freed
    before fit_analysis returns. fit_alloc does not return without the memory (the capture heap traps). */
 void *fit_alloc(uint32_t bytes);

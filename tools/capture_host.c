@@ -8,7 +8,7 @@
  *
  *   capture_host signal TYPE LEVEL OUT.f32               the test signal (CAPTURE_FRAMES samples)
  *   capture_host device CAPTURE IN.f32 LATENCY OUT.f32   IN played through a Clone capture, LATENCY samples late
- *   capture_host fit SENT.f32 RET.f32 LATENCY CAB OUT.tone [--pedal]
+ *   capture_host fit SENT.f32 RET.f32 LATENCY CAB OUT.tone [--pedal] [--tune BUDGET]   (--tune: then fit_tune)
  *   capture_host seq ...                                 several runs in one process (see below)
  *
  * --pedal: the heap is the pedal's areas at their sizes (the looper buffer, the module buffer pool and the SDRAM
@@ -32,6 +32,7 @@ static void dump_heap(void);
 #include "capture/fit_signal.c"
 #include "capture/fit_smooth.c"
 #include "capture/fit_spectrum.c"
+#include "capture/fit_tune.c"
 #include "blocks/clone/clone.c"
 
 /* the pedal's areas (board/qme200/qme200.ld, engine/pools.c): the looper buffer (.looper, 15.1 MB in the firmware's map), the module buffer pool 0x81321000 and the
@@ -58,7 +59,13 @@ static float *readf(const char *fn, uint32_t *n)
 
 int main(int argc, char **argv)
 {
-    int pedal = argc > 7 && !strcmp(argv[7], "--pedal");
+    int pedal = 0, tune = 0;
+    for (int a = 7; a < argc; a++) {
+        if (!strcmp(argv[a], "--pedal"))
+            pedal = 1;
+        else if (!strcmp(argv[a], "--tune") && a + 1 < argc)
+            tune = atoi(argv[++a]);
+    }
     struct capture_region r[2];
     int nr;
     if (pedal) {
@@ -185,6 +192,20 @@ int main(int argc, char **argv)
         fprintf(stderr, "fit -> %d (status %u); %.1f s; heap %u bytes in %s, peak %u, live %u, "
                 "%u allocations, %u frees\n", e, t.status, (double)(clock() - c0) / CLOCKS_PER_SEC,
                 t.heap_size, pedal ? "the pedal's areas" : "one area", t.heap_peak, t.heap_live, t.allocs, t.frees);
+        if (tune > 0 && e == CAPTURE_OK) {
+            struct fit_tune_info ti;
+            c0 = clock();
+            int s2 = capture_tune(s, rt, n, (uint32_t)atoi(argv[4]), atoi(argv[5]), tune, out, &ti);
+            capture_get_stats(&t);
+            fprintf(stderr, "tune -> %d; %.1f s; %d scores, delay %d, score %.2f -> %.2f dB, check %.2f -> %.2f dB; "
+                    "low-pass %.0f Hz Q %.2f, gain %.3f; heap peak %u, live %u\n", s2, (double)(clock() - c0) / CLOCKS_PER_SEC,
+                    ti.evals, ti.delay, ti.start, ti.end, ti.check_before, ti.check_after, (double)ti.lowpass_hz,
+                    (double)ti.lowpass_q, (double)ti.gain, t.heap_peak, t.heap_live);
+            fprintf(stderr, "  bands:");
+            for (int b = 0; b < 14; b++)
+                fprintf(stderr, " %.1f", (double)ti.gain_db[b]);
+            fprintf(stderr, "\n");
+        }
         FILE *o = fopen(argv[6], "wb");
         fwrite(out, 1, CAPTURE_BLOB, o);
         fclose(o);

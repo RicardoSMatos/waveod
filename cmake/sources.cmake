@@ -29,6 +29,7 @@ set(WAVEOD_APP_SOURCES
     capture/fit_signal.c
     capture/fit_smooth.c
     capture/fit_spectrum.c
+    capture/fit_tune.c
     editor/wv_msgs.c
     editor/wv_rig_msgs.c
     editor/wv_settings_msgs.c
@@ -235,6 +236,7 @@ set(WAVEOD_TESTED_SOURCES
     capture/capture.c capture/fit.c capture/fit_dsp.c capture/fit_fft.c capture/fit_match.c capture/fit_math.c
     capture/fit_model.c capture/fit_ramp.c capture/fit_refine.c capture/fit_signal.c capture/fit_smooth.c
     capture/fit_spectrum.c
+    capture/fit_tune.c
 )
 
 # the audio path through the real engine (tests/test_engine_io.c; the unit tests fake the engine)

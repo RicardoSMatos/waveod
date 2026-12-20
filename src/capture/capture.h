@@ -53,4 +53,10 @@ void capture_signal(float *dst, uint32_t n, float level, int type);
    The capture into out (CAPTURE_BLOB bytes, its first 18 left as they were). */
 int capture_fit(const float *sent, float *ret, uint32_t n, uint32_t latency, int cab, uint8_t *out);
 
+/* the tuning after capture_fit, with the same buffers (capture/fit.h fit_tune): at most udget scores; out keeps the
+   analysis' capture unless the tuned one is closer to the recording. Returns an enum fit_tune_status; info may be 0. */
+struct fit_tune_info;
+int capture_tune(const float *sent, const float *ret, uint32_t n, uint32_t latency, int cab, int budget, uint8_t *out,
+                 struct fit_tune_info *info);
+
 void capture_get_stats(struct capture_stats *s);

@@ -1,7 +1,7 @@
-/* The capture analysis (capture/capture.h, capture/fit.h): the test signal and a fit against a made-up target, both
-   bit for bit as recorded (the hashes below, the same on 32- and 64-bit PC builds and from the analysis' first
-   version: it gives the same bits on every build without fused multiply-adds, the pedal's included), and the fit's
-   refusals. */
+/* The capture analysis (capture/capture.h, capture/fit.h): the test signal, a fit against a made-up target and its
+   tuning, all bit for bit as recorded (the hashes below, the same on 32- and 64-bit PC builds and, for the fit, from
+   the analysis' first version: they give the same bits on every build without fused multiply-adds, the pedal's
+   included), and the fit's refusals. */
 #include "test.h"
 #include "capture/capture.h"
 #include "capture/fit.h"
@@ -73,6 +73,21 @@ void test_capture(void)
           "a saturation: %g %g %g %g", rec->sat[0], rec->sat[1], rec->sat[2], rec->sat[3]);
     CHECK(hf == 0x9bb124087e0ce036ull, "the capture: hash %016llx", (unsigned long long)hf);
     CHECK(s.heap_live == 2u * (((CAPTURE_FRAMES * 4u + 15u) & ~15u) + 16u), "everything freed but the signals (%u)",
+          s.heap_live);
+
+    /* the tuning after it (a short search: 25 scores), bit for bit as recorded */
+    struct fit_tune_info ti;
+    int t = capture_tune(sent, ret, CAPTURE_FRAMES, 100, 1, 25, out, &ti);
+    capture_get_stats(&s);
+    uint64_t ht = hash(out, CAPTURE_BLOB);
+    CHECK(t == FIT_TUNE_DONE && ti.evals == 25, "the tuning: %d, %d scores", t, ti.evals);
+    CHECK(ti.end < ti.start && ti.check_after < ti.check_before, "the tuning: score %.2f -> %.2f, check %.2f -> %.2f",
+          ti.start, ti.end, ti.check_before, ti.check_after);
+    CHECK(rec->fir_a_len == 256 && rec->fir_b_off == 256 && rec->fir_b_len == 1024, "the tuned IRs' lengths: %d, %d",
+          (int)rec->fir_a_len, (int)rec->fir_b_len);
+    CHECK(out[0] == 0xEE && out[17] == 0xEE, "the tuned record's head is the caller's");
+    CHECK(ht == 0xdbfc9217f9daa583ull, "the tuned capture: hash %016llx", (unsigned long long)ht);
+    CHECK(s.heap_live == 2u * (((CAPTURE_FRAMES * 4u + 15u) & ~15u) + 16u), "the tuning freed everything (%u)",
           s.heap_live);
 
     /* nothing came back: a record with NaNs, refused */
