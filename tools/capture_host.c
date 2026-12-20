@@ -1,18 +1,19 @@
-﻿/*
- * The capture analysis (src/capture/capture.c) on a 32-bit PC: the same source the firmware links, so a run here is
- * the pedal's run (the same allocations in the same order) bar float library differences. Build (tools/wvbuild.py
- * has no rule for it: the translation needs 32-bit addresses):
+/*
+ * The capture analysis (src/capture) on a PC: the same source the firmware links, so a run here gives the pedal's
+ * capture bit for bit (tools/capture_rw.py checks it against reference records; tools/capture_test.py against the
+ * pedal). Build (32- or 64-bit; -ffp-contract=off matters: no fused multiply-adds, as on the pedal):
  *
  *   zig cc -target x86-windows-gnu -O2 -DWAVEOD_HOST -ffp-contract=off -msse2 -mfpmath=sse -fno-strict-aliasing
  *          -I src tools/capture_host.c -o out/capture_host.exe
  *
  *   capture_host signal TYPE LEVEL OUT.f32               the test signal (CAPTURE_FRAMES samples)
+ *   capture_host device CAPTURE IN.f32 LATENCY OUT.f32   IN played through a Clone capture, LATENCY samples late
  *   capture_host fit SENT.f32 RET.f32 LATENCY CAB OUT.tone [--pedal]
+ *   capture_host seq ...                                 several runs in one process (see below)
  *
  * --pedal: the heap is the pedal's areas at their sizes (the looper buffer, the module buffer pool and the SDRAM
- * after it); without, one area of 64 MB. Prints the status, the heap's peak and the time.
- */
-#include <stdio.h>
+ * after it); without, one area of 64 MB. Prints the result, the fit's status, the heap's peak and the time.
+ */#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -20,6 +21,17 @@
 static void dump_heap(void);
 #define CAPTURE_GUARD_REPORT(i, n, k) fprintf(stderr, "overrun: allocation %u of %u bytes, written %u past its end\n", (i), (n), (k))
 #include "capture/capture.c"
+#include "capture/fit.c"
+#include "capture/fit_dsp.c"
+#include "capture/fit_fft.c"
+#include "capture/fit_match.c"
+#include "capture/fit_math.c"
+#include "capture/fit_model.c"
+#include "capture/fit_ramp.c"
+#include "capture/fit_refine.c"
+#include "capture/fit_signal.c"
+#include "capture/fit_smooth.c"
+#include "capture/fit_spectrum.c"
 #include "blocks/clone/clone.c"
 
 /* the pedal's areas (board/qme200/qme200.ld, engine/pools.c): the looper buffer (.looper, 15.1 MB in the firmware's map), the module buffer pool 0x81321000 and the
@@ -114,6 +126,46 @@ int main(int argc, char **argv)
         fclose(o);
         return 0;
     }
+    if (argc > 8 && !strcmp(argv[1], "seq")) {
+        /* seq RET1.f32 LAT1 CAB1 RET2.f32 LAT2 CAB2 OUTDIR: several runs on one heap, as the pedal may make them: the
+           signal (type 0, level 3.75) made in place and fitted against RET1, a second fit against RET2 with that
+           signal copied to new buffers, then the signals of type 1 and 0 at level 1 again. Writes OUTDIR/seq_sent0.f32,
+           seq_fit1.tone, seq_fit2.tone, seq_sig1.f32, seq_sig0.f32 */
+        char fn[1024];
+        static uint8_t out[CAPTURE_BLOB];
+        uint32_t n = CAPTURE_FRAMES, n1, n2;
+        float *r1 = readf(argv[2], &n1), *r2 = readf(argv[5], &n2);
+        float *sent = capture_buffer(n), *ret = capture_buffer(n);
+        capture_signal(sent, n, 3.75f, 0);
+        snprintf(fn, sizeof fn, "%s/seq_sent0.f32", argv[8]);
+        FILE *o = fopen(fn, "wb");
+        fwrite(sent, 4, n, o);
+        fclose(o);
+        memcpy(ret, r1, (n1 < n ? n1 : n) * 4u);
+        int e1 = capture_fit(sent, ret, n1 < n ? n1 : n, (uint32_t)atoi(argv[3]), atoi(argv[4]), out);
+        snprintf(fn, sizeof fn, "%s/seq_fit1.tone", argv[8]);
+        o = fopen(fn, "wb");
+        fwrite(out, 1, CAPTURE_BLOB, o);
+        fclose(o);
+        float *sent2 = capture_buffer(n), *ret2 = capture_buffer(n);
+        capture_signal(sent2, n, 3.75f, 0);
+        memcpy(ret2, r2, (n2 < n ? n2 : n) * 4u);
+        memset(out, 0, sizeof out);
+        int e2 = capture_fit(sent2, ret2, n2 < n ? n2 : n, (uint32_t)atoi(argv[6]), atoi(argv[7]), out);
+        snprintf(fn, sizeof fn, "%s/seq_fit2.tone", argv[8]);
+        o = fopen(fn, "wb");
+        fwrite(out, 1, CAPTURE_BLOB, o);
+        fclose(o);
+        for (int type = 1; type >= 0; type--) {
+            capture_signal(sent, n, 1.0f, type);
+            snprintf(fn, sizeof fn, "%s/seq_sig%d.f32", argv[8], type);
+            o = fopen(fn, "wb");
+            fwrite(sent, 4, n, o);
+            fclose(o);
+        }
+        fprintf(stderr, "seq -> %d %d\n", e1, e2);
+        return 0;
+    }
     if (argc > 6 && !strcmp(argv[1], "fit")) {
         uint32_t ns, nr2;
         float *s0 = readf(argv[2], &ns), *r0 = readf(argv[3], &nr2);
@@ -130,8 +182,8 @@ int main(int argc, char **argv)
         int e = capture_fit(s, rt, n, (uint32_t)atoi(argv[4]), atoi(argv[5]), out);
         struct capture_stats t;
         capture_get_stats(&t);
-        fprintf(stderr, "fit -> %d (status %u, uncovered %06x); %.1f s; heap %u bytes in %s, peak %u, live %u, "
-                "%u allocations, %u frees\n", e, t.status, t.uncovered, (double)(clock() - c0) / CLOCKS_PER_SEC,
+        fprintf(stderr, "fit -> %d (status %u); %.1f s; heap %u bytes in %s, peak %u, live %u, "
+                "%u allocations, %u frees\n", e, t.status, (double)(clock() - c0) / CLOCKS_PER_SEC,
                 t.heap_size, pedal ? "the pedal's areas" : "one area", t.heap_peak, t.heap_live, t.allocs, t.frees);
         FILE *o = fopen(argv[6], "wb");
         fwrite(out, 1, CAPTURE_BLOB, o);

@@ -69,6 +69,7 @@ void test_reverb(void);
 void test_plate(void);
 void test_nam(void);
 void test_clone_long(void);
+void test_capture(void);
 void test_spectrum(void);
 void test_synth(void);
 void test_mods_rig(void);

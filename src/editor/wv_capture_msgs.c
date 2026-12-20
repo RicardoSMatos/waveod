@@ -4,7 +4,8 @@
  *
  *   0x1F00002C capture test {u32 latency, u32 cab, f32 level, u32 type, u32 size, bytes[size] a capture}
  *       -> {u32 "CPT1", i32 result (enum capture_status, -1 = refused), u32 ms signal, u32 ms device, u32 ms fit,
- *           u32 heap size, peak, live, allocs, frees, status, uncovered, u32 CAPTURE_BLOB, bytes[CAPTURE_BLOB]}
+ *           u32 heap size, peak, live, allocs, frees, status (enum fit_status), 0, u32 CAPTURE_BLOB,
+ *           bytes[CAPTURE_BLOB]}
  *
  * The test signal (capture_signal, `level`, `type`) goes through the capture sent (a Clone slot's bytes, the long
  * IR 2 Clone's engine, knobs at 50) and comes back `latency` samples later; the fit runs on the two. The answer
@@ -247,7 +248,7 @@ void msg_waveod_capture(const struct msg *m)
         w[8] = s.allocs;
         w[9] = s.frees;
         w[10] = s.status;
-        w[11] = s.uncovered;
+        w[11] = s.unused;
         w[12] = CAPTURE_BLOB;
     }
     for (int k = 0; k < 13; k++)

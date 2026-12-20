@@ -17,6 +17,18 @@ set(WAVEOD_APP_SOURCES
     blocks/auto_swell.c
     blocks/fx_loop.c
     blocks/clone/clone_fw.c
+    capture/capture.c
+    capture/fit.c
+    capture/fit_dsp.c
+    capture/fit_fft.c
+    capture/fit_match.c
+    capture/fit_math.c
+    capture/fit_model.c
+    capture/fit_ramp.c
+    capture/fit_refine.c
+    capture/fit_signal.c
+    capture/fit_smooth.c
+    capture/fit_spectrum.c
     editor/wv_msgs.c
     editor/wv_rig_msgs.c
     editor/wv_settings_msgs.c
@@ -187,7 +199,6 @@ set(WAVEOD_BOARD_SOURCES
     board/qme200/libm.c
     board/qme200/usb_dcd.c
     board/qme200/midi_hw.c
-    capture/capture.c                   # 32-bit addresses: the firmware only (the simulator: host/host_capture.c)
 )
 
 # the simulator only
@@ -199,7 +210,6 @@ set(WAVEOD_HOST_SOURCES
     host/host_flash.c
     host/host_midi.c
     host/host_safety.c
-    host/host_capture.c
     host/host_system.c
     host/host_touch.c
     host/host_usb.c
@@ -222,6 +232,9 @@ set(WAVEOD_TESTED_SOURCES
     engine/module_loader.c engine/overload.c model/param_format.c model/param_format_table.c model/route.c model/route_prog.c model/rig.c
     model/control.c model/modulation.c engine/modulators.c model/expression.c fw/preset_controls.c host/host_flash.c
     editor/lzo.c fw/ir_fs.c midi/midi.c ui/i18n.c ui/i18n_msgs.c model/tuner.c model/io_volume.c model/eq_profile.c
+    capture/capture.c capture/fit.c capture/fit_dsp.c capture/fit_fft.c capture/fit_match.c capture/fit_math.c
+    capture/fit_model.c capture/fit_ramp.c capture/fit_refine.c capture/fit_signal.c capture/fit_smooth.c
+    capture/fit_spectrum.c
 )
 
 # the audio path through the real engine (tests/test_engine_io.c; the unit tests fake the engine)
@@ -237,7 +250,7 @@ set(WAVEOD_TEST_SOURCES
     test_route.c test_looper.c test_drums.c test_editor.c test_midi.c test_wvstore.c test_scenes.c test_controls.c
     test_latency.c test_cabir.c test_spill.c test_blocks.c test_mods.c test_drives.c test_chorus.c test_pro_eq.c test_modfx.c
     test_delay.c test_reverb.c test_plate.c test_nam.c test_clone.c test_spectrum.c test_synth.c test_favorites.c test_lanes.c
-    test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c
+    test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c test_capture.c
 )
 
 # the files that show the version (cmake/version.cmake)

@@ -1,14 +1,13 @@
 /*
- * Capture analysis: the test signal sent to a device and the fit of a Clone capture (blocks/clone/clone.c's format)
- * to what came back, as translated code (capture/fit_gen.inc, capture/xlat.h). docs/capture.md.
+ * Capture analysis: the test signal sent to a target and the fit of a Clone capture (blocks/clone/clone.c's format)
+ * to what came back (capture/fit.h), on a heap made of the caller's free memory. docs/capture.md.
  *
  * Memory: nothing until capture_begin, which takes the caller's free areas (on the pedal the looper buffer and the
- * module buffer pool, the chain emptied) as the capture heap: the translation's writable data (0.6 MB), its stack,
- * the FFT tables, the two signals (CAPTURE_FRAMES floats each) and the analysis' own allocations (3.7 MB at most) all
- * come from there. capture_end gives the areas back (nothing to free: the caller reuses them).
+ * module buffer pool, the chain emptied) as the capture heap: the two signals (CAPTURE_FRAMES floats each) and the
+ * analysis' own allocations (3.7 MB at most) all come from there. Nothing to give back: the caller reuses the areas
+ * when it is done.
  *
- * Time: the analysis runs in one call, about a minute or more on the pedal (unmeasured): the caller keeps the
- * watchdog quiet meanwhile.
+ * Time: the analysis runs in one call, about two minutes on the pedal: the caller keeps the watchdog quiet meanwhile.
  */
 #pragma once
 #include <stdint.h>
@@ -26,8 +25,8 @@ struct capture_region {
 enum capture_status {
     CAPTURE_OK,
     CAPTURE_NO_MEMORY,      /* the areas given are too small */
-    CAPTURE_UNCOVERED,      /* the analysis took a path the translation does not have */
-    CAPTURE_FAILED,         /* the analysis gave up (its status) or its result is not finite (a silent return) */
+    CAPTURE_UNUSED,         /* (no longer returned; the number stays as the editor protocol has it) */
+    CAPTURE_FAILED,         /* the analysis gave up: capture_stats.status says why (enum fit_status) */
 };
 
 struct capture_stats {
@@ -35,11 +34,11 @@ struct capture_stats {
     uint32_t heap_peak;     /* the most in use at once */
     uint32_t heap_live;     /* in use now */
     uint32_t allocs, frees;
-    uint32_t status;        /* the analysis' own status word */
-    uint32_t uncovered;     /* the call it could not make (an address of the original), 0 = none */
+    uint32_t status;        /* the last fit's enum fit_status (capture/fit.h) */
+    uint32_t unused;        /* 0 (the editor protocol keeps the word) */
 };
 
-/* the capture heap over n areas (at most CAPTURE_REGIONS); CAPTURE_NO_MEMORY when its fixed part does not fit */
+/* the capture heap over n areas (at most CAPTURE_REGIONS); CAPTURE_NO_MEMORY when none is big enough */
 int capture_begin(const struct capture_region *areas, int n);
 
 /* a buffer of `frames` floats from the capture heap, or 0 */
@@ -49,9 +48,9 @@ float *capture_buffer(uint32_t frames);
    that drives harder). Starts the signal from its beginning: call once for the whole signal. */
 void capture_signal(float *dst, uint32_t n, float level, int type);
 
-/* the fit: `sent` as it went out, `ret` as it came back `latency` samples later, n samples (CAPTURE_FRAMES); `cab`:
-   the target includes a cabinet (else IR 2 gets the analysis' low cut). The capture into out (CAPTURE_BLOB bytes,
-   words 0..4 left as they were). */
-int capture_fit(const float *sent, const float *ret, uint32_t n, uint32_t latency, int cab, uint8_t *out);
+/* the fit: `sent` as it went out, `ret` as it came back `latency` samples later (its trend taken out in place), n
+   samples (CAPTURE_FRAMES); `cab`: the target includes a cabinet (then the capture's output IIR is a 20 Hz low cut).
+   The capture into out (CAPTURE_BLOB bytes, its first 18 left as they were). */
+int capture_fit(const float *sent, float *ret, uint32_t n, uint32_t latency, int cab, uint8_t *out);
 
 void capture_get_stats(struct capture_stats *s);

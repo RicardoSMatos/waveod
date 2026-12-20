@@ -4,8 +4,8 @@
 
 CAPTURE (a Clone capture file, .tone / .clo) is the device: the pedal sends its test signal through it (the long
 IR 2 Clone's engine), takes it back --latency samples later and fits a capture to the pair; the answer (a minute or
-more later) has the times, the capture heap's figures and the capture. out/capture_host.exe (tools/capture_host.c,
-32-bit) does the same on the PC; the two captures are compared: header fields and IRs (error energy against the
+more later) has the times, the capture heap's figures and the capture. out/capture_host.exe (tools/capture_host.c)
+does the same on the PC; the two captures are compared: header fields and IRs (error energy against the
 PC's, dB). The pedal's audio stops meanwhile and its looper's loop is lost; nothing is written to its flash.
 """
 import argparse
@@ -24,7 +24,8 @@ from waveod_studio.protocol import Pedal                    # noqa: E402
 CMD = 0x1F00002C
 BLOB = 0x2288
 HOST = os.path.join(ROOT, 'out', 'capture_host.exe')
-STATUS = {0: 'ok', 1: 'no memory', 2: 'uncovered path', 3: 'failed', 0xFFFFFFFF: 'refused'}
+STATUS = {0: 'ok', 1: 'no memory', 3: 'failed', 0xFFFFFFFF: 'refused'}
+FIT_STATUS = {0: 'ok', 1: 'not finite', 2: 'bad rate', 3: 'too short'}    # src/capture/fit.h
 
 
 def header(b):
@@ -84,8 +85,9 @@ def main():
         print('pedal: not a capture answer (%d bytes)' % len(ans))
         return 1
     print('pedal: %s in %.1f s: signal %d ms, device %d ms, fit %d ms; heap %d bytes, peak %d, live %d, %d allocations, '
-          '%d frees; analysis status %d, uncovered %06x'
-          % (STATUS.get(w[1], w[1]), took, w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11]))
+          '%d frees; fit status %s'
+          % (STATUS.get(w[1], w[1]), took, w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
+             FIT_STATUS.get(w[10], w[10])))
     pb = ans[13 * 4:13 * 4 + w[12]]
     open(os.path.join(a.out, 'pedal.tone'), 'wb').write(pb)
     open(os.path.join(a.out, 'pc.tone'), 'wb').write(pcb)

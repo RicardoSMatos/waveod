@@ -1,0 +1,69 @@
+/*
+ * The capture analysis: the test signal the pedal sends to a target (an amp, a pedal, a speaker emulation) and the
+ * fit of a Clone capture to what came back (docs/capture.md). The clone is a Wiener-Hammerstein model (blocks/clone/
+ * clone.c plays it):
+ *
+ *     x -> IIR in -> FIR A -> 4x up -> saturator -> 4x down -> IIR out -> FIR B -> y
+ *
+ * The test signal (fit_signal.c) has five parts: a 300 Hz ramp from -60 to 0 dB, a latency marker, noise, a sine
+ * sweep and a train of chirps. The analysis (fit.c) fits the saturator to the ramp's static curve (fit_ramp.c),
+ * measures the linear response with the noise and the sweep (fit_model.c, fit_spectrum.c, fit_match.c), and splits it
+ * between FIR A and FIR B over three refinements (fit_refine.c), each scoring the whole clone against the recording
+ * on a mel grid.
+ *
+ * Everything is in float and double C with a fixed order of operations, its own math library (fit_math.c) and FFT
+ * (fit_fft.c): the same input gives the same bits on the pedal and on a PC (build with -ffp-contract=off).
+ */
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+/* the capture record (CAPTURE_BLOB bytes) as the analysis writes it: the record the Clone module plays (blocks/clone/
+   clone.c, clone_long.h). The head (the magic, the size, the checksum) is the caller's and is left as it is. */
+struct fit_iir {
+    double b0, b1, b2, a1, a2;          /* a biquad: y = b0 w + b1 w1 + b2 w2, w = x - a1 w1 - a2 w2 */
+};
+
+struct fit_record {
+    uint8_t head[18];                   /* the caller's */
+    uint8_t zero[2];                    /* 0: a Clone refuses a capture without */
+    uint32_t data_bytes;                /* 0x2200: the data area's size */
+    struct fit_iir iir_in, iir_out;     /* the two IIRs */
+    float sat[4];                       /* the saturation: A+, A-, k+, k- */
+    int32_t fir_a_off, fir_a_len;       /* IR 1 (FIR A): its offset in data (floats) and its length */
+    int32_t fir_b_off, fir_b_len;       /* IR 2 (FIR B) */
+    float data[0x2200 / 4];             /* the IRs: FIR A then FIR B, the rest 0 */
+};
+_Static_assert(offsetof(struct fit_record, data_bytes) == 20, "record: data_bytes");
+_Static_assert(offsetof(struct fit_record, iir_in) == 24, "record: iir_in");
+_Static_assert(offsetof(struct fit_record, iir_out) == 64, "record: iir_out");
+_Static_assert(offsetof(struct fit_record, sat) == 104, "record: sat");
+_Static_assert(offsetof(struct fit_record, fir_a_off) == 120, "record: fir_a_off");
+_Static_assert(offsetof(struct fit_record, data) == 136, "record: data");
+_Static_assert(sizeof(struct fit_record) == 0x2288, "record: size");
+
+#define FIT_RATE_MIN 8000       /* the sample rates the analysis takes (it is made for 44.1 kHz; above it the FFTs */
+#define FIT_RATE_MAX 44100      /* and the record would need more room) */
+
+enum fit_status {
+    FIT_OK,
+    FIT_NOT_FINITE,         /* the record has a NaN or an infinity (a silent or broken recording) */
+    FIT_BAD_RATE,           /* fs outside FIT_RATE_MIN .. FIT_RATE_MAX: nothing done, the record untouched */
+    FIT_TOO_SHORT,          /* fewer than 50 s of signal after the latency: nothing done, the record untouched */
+};
+
+/* the test signal's first n samples at the rate fs, times level, into dst (51 s: 50 s and 1 s of silence); type 0 or
+   1 (1: quieter ramp, noise and sweep, for a target that drives harder). The signal is made from its first sample:
+   one call for the whole signal. */
+void fit_test_signal(float *dst, uint32_t n, int type, int fs, float level);
+
+/* the analysis. sent: the test signal as it went out; ret: as it came back, `latency` samples later (detrended in
+   place); n samples each (the whole signal); fs: the sample rate; nocab: 1 if the target has no cabinet (FIR B gets
+   512 taps, the output IIR unity), 0 if it has one (FIR B 2048 taps, the output IIR a 20 Hz high-pass). The capture
+   into rec (its head left as it is). Returns an enum fit_status. */
+int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int nocab, struct fit_record *rec);
+
+/* the analysis' memory, the caller's (capture/capture.c: the capture heap): at most 3.7 MB at once, all freed
+   before fit_analysis returns. fit_alloc does not return without the memory (the capture heap traps). */
+void *fit_alloc(uint32_t bytes);
+void fit_free(void *p);

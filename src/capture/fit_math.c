@@ -1,28 +1,21 @@
 /*
- * Double-precision math for the capture analysis (capture/fit_rw.h): the same C on the pedal and on the PC, so both
- * give the same bits (there is no libm on the pedal, and a PC's differs). exp, log, sin and cos are the algorithms
- * of fdlibm (e_exp.c, e_log.c, k_sin.c, k_cos.c, e_rem_pio2.c), within an ulp of the correctly rounded value; the
- * argument reduction of sin / cos covers |x| < 2^20 pi / 2 (the analysis' phases stay far below), past it NaN.
+ * Math for the capture analysis (capture/fit_math.h).
  *
  * fdlibm: Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed at SunSoft, a Sun
  * Microsystems, Inc. business. Permission to use, copy, modify, and distribute this software is freely granted,
  * provided that this notice is preserved.
  */
-#pragma once
-#include <stdint.h>
+#include "capture/fit_math.h"
+#include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
 
-static inline double cm_fabs(double x) { return __builtin_fabs(x); }
-static inline uint64_t cm_bits(double x) { union { double d; uint64_t u; } v = { x }; return v.u; }
-static inline double cm_double(uint64_t u) { union { uint64_t u; double d; } v = { u }; return v.d; }
-static inline uint32_t cm_hi(double x) { return (uint32_t)(cm_bits(x) >> 32); }
-static inline double cm_with_lo0(double x) { return cm_double(cm_bits(x) & 0xFFFFFFFF00000000ull); }
 static inline double cm_scale(double x, int k)            /* x 2^k, k in -1021..1023 */
 {
     return x * cm_double((uint64_t)(k + 1023) << 52);
 }
 
-/* e^x */
-static double cm_exp(double x)
+/* ================================================================== double precision (fdlibm) */
+
+double cm_exp(double x)
 {
     static const double ln2hi = 6.93147180369123816490e-01, ln2lo = 1.90821492927058770002e-10,
                         invln2 = 1.44269504088896338700e+00,
@@ -56,8 +49,7 @@ static double cm_exp(double x)
     return cm_scale(y, k + 1000) * cm_double(0x01700000ull << 32);  /* x 2^-1000 */
 }
 
-/* the natural logarithm (x > 0; 0 -> -inf, < 0 -> NaN) */
-static double cm_log(double x)
+double cm_log(double x)
 {
     static const double ln2_hi = 6.93147180369123816490e-01, ln2_lo = 1.90821492927058770002e-10,
                         Lg1 = 6.666666666666735130e-01, Lg2 = 3.999999999940941908e-01,
@@ -106,8 +98,7 @@ static double cm_log(double x)
     return k == 0 ? f - s * (f - R) : dk * ln2_hi - ((s * (f - R) - dk * ln2_lo) - f);
 }
 
-/* log10 as the original's library computes it: ln x times log10 e */
-static double cm_log10(double x) { return cm_log(x) * 4.34294481903251816668e-01; }
+double cm_log10(double x) { return cm_log(x) * 4.34294481903251816668e-01; }
 
 /* sin, cos of y = yh + yl, |y| <= pi/4 */
 static double cm_ksin(double x, double y)
@@ -174,7 +165,7 @@ static int cm_rem_pio2(double x, double *y)
     return n;
 }
 
-static double cm_sin(double x)
+double cm_sin(double x)
 {
     uint32_t ix = cm_hi(x) & 0x7FFFFFFFu;
     if (ix <= 0x3FE921FBu)
@@ -190,7 +181,7 @@ static double cm_sin(double x)
     }
 }
 
-static double cm_cos(double x)
+double cm_cos(double x)
 {
     uint32_t ix = cm_hi(x) & 0x7FFFFFFFu;
     if (ix <= 0x3FE921FBu)
@@ -206,6 +197,86 @@ static double cm_cos(double x)
     }
 }
 
-static inline double cm_sqrt(double x) { return __builtin_sqrt(x); }
-static inline double cm_floor(double x) { return __builtin_floor(x); }
-static inline double cm_ceil(double x) { return __builtin_ceil(x); }
+/* ================================================================== single precision, in double inside */
+
+#define FM_PI2 1.570796326794896619
+#define FM_LOG2E 1.442695040888963407
+
+/* 2^y; NaN stays NaN, below -1000 gives 0, above 1000 is taken as 1000 */
+static double fm_exp2(double y)
+{
+    if (y != y)
+        return y;
+    if (y < -1000.0)
+        return 0.0;
+    if (y > 1000.0)
+        y = 1000.0;
+    int i = (int)y;
+    if ((double)i > y)
+        i--;
+    double f = y - (double)i;                                   /* 0..1, degree 9 is below 1e-11 */
+    double p = 1.0 + f * (0.6931471805599453 + f * (0.2402265069591007 + f * (0.05550410866482158
+             + f * (0.009618129107628477 + f * (0.001333355814642844 + f * (0.0001540353039338161
+             + f * (1.525273380405984e-05 + f * (1.321548679014431e-06 + f * 1.017808600923e-07))))))));
+    return p * cm_double((uint64_t)(i + 1023) << 52);
+}
+
+/* log2 of a positive double */
+static double fm_log2(double a)
+{
+    uint64_t u = cm_bits(a);
+    int e = (int)((u >> 52) & 0x7ff) - 1023;
+    double m = cm_double((u & 0x000fffffffffffffULL) | 0x3ff0000000000000ULL);
+    if (m > 1.4142135623730951) {
+        m *= 0.5;
+        e++;
+    }
+    double z = (m - 1.0) / (m + 1.0), w = z * z;                /* |z| < 0.172 */
+    double s = z * (2.0 + w * (0.6666666666666666 + w * (0.4 + w * (0.2857142857142857 + w * (0.2222222222222222
+                    + w * (0.1818181818181818 + w * 0.1538461538461538))))));
+    return (double)e + s * FM_LOG2E;
+}
+
+float cm_expf(float a) { return (float)fm_exp2((double)a * FM_LOG2E); }
+
+float cm_log10f(float a) { return a > 0 ? (float)(fm_log2(a) * 0.30102999566398120) : -1e30f; }
+
+float cm_powf(float a, float b)
+{
+    if (b == 0.0f)
+        return 1.0f;
+    if (a == 0.0f)
+        return b > 0 ? 0.0f : 1e30f;
+    if (a > 0)
+        return (float)fm_exp2((double)b * fm_log2(a));
+    int32_t i = sat32(b);
+    if ((float)i != b)
+        return 0.0f;                                            /* a negative base with a fractional power */
+    double v = fm_exp2((double)b * fm_log2(-(double)a));
+    return (float)((i & 1) ? -v : v);
+}
+
+/* sine and cosine of r, |r| <= pi/4, as polynomials */
+static double fm_sinp(double r)
+{
+    double w = r * r;
+    return r * (1.0 + w * (-0.16666666666666666 + w * (0.008333333333333333 + w * (-0.0001984126984126984
+                + w * (2.755731922398589e-06 + w * (-2.505210838544172e-08 + w * 1.605904383682161e-10))))));
+}
+
+static double fm_cosp(double r)
+{
+    double w = r * r;
+    return 1.0 + w * (-0.5 + w * (0.041666666666666664 + w * (-0.001388888888888889 + w * (2.48015873015873e-05
+                      + w * (-2.755731922398589e-07 + w * (2.08767569878681e-09 - w * 1.147074559772973e-11))))));
+}
+
+float cm_cosf(float a)
+{
+    double q = a / FM_PI2;
+    int32_t k = sat32(q >= 0 ? q + 0.5 : q - 0.5);              /* the quadrant */
+    double r = a - (double)k * FM_PI2;                          /* the reduced angle */
+    k &= 3;
+    double v = k & 1 ? fm_sinp(r) : fm_cosp(r);
+    return (float)((k == 1 || k == 2) ? -v : v);
+}

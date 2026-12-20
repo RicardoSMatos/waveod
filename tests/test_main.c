@@ -69,6 +69,7 @@ int main(int argc, char **argv)
     test_plate();
     test_nam();
     test_clone_long();
+    test_capture();
     test_spectrum();
     test_synth();
     test_io_volume();
