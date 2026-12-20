@@ -43,7 +43,29 @@ void fit_fft_init(struct fit_fft *t)
     }
 }
 
-/* in place on re[n], im[n] (doubles): bit reversal, then the butterflies */
+/* the butterflies of the stage of length len on the groups in [s0, s1) (each group: len points from s, its two halves
+   joined by the twiddles cos, sin (2 pi k / len)) */
+static void stage(const struct fit_fft *t, double *re, double *im, uint32_t s0, uint32_t s1, uint32_t len, int inv)
+{
+    uint32_t step = FIT_FFT_MAX / len, h = len / 2;
+    for (uint32_t s = s0; s < s1; s += len)
+        for (uint32_t k = 0; k < h; k++) {
+            double wr = t->c[k * step], wi = inv ? t->s[k * step] : -t->s[k * step];
+            uint32_t p = s + k, q = p + h;
+            double xr = re[q] * wr - im[q] * wi, xi = re[q] * wi + im[q] * wr;
+            re[q] = re[p] - xr;
+            im[q] = im[p] - xi;
+            re[p] += xr;
+            im[p] += xi;
+        }
+}
+
+/* the stages up to this length run a block of it at a time, so the block stays in the data cache through them (the
+   butterflies of a stage are independent of each other: the order changes nothing in the result) */
+#define FFT_CACHE_BLOCK 256u
+
+/* in place on re[n], im[n] (doubles): bit reversal, then the butterflies, each group's points in order (the work
+   arrays live in SDRAM: walking them by twiddle, a stride at a time, misses the cache on every point) */
 static void fft_d(const struct fit_fft *t, double *re, double *im, uint32_t n, int inv)
 {
     for (uint32_t i = 1, j = 0; i < n; i++) {
@@ -60,20 +82,12 @@ static void fft_d(const struct fit_fft *t, double *re, double *im, uint32_t n, i
             im[j] = x;
         }
     }
-    for (uint32_t len = 2; len <= n; len <<= 1) {
-        uint32_t step = FIT_FFT_MAX / len;
-        for (uint32_t k = 0; k < len / 2; k++) {
-            double wr = t->c[k * step], wi = inv ? t->s[k * step] : -t->s[k * step];
-            for (uint32_t s = 0; s < n; s += len) {
-                uint32_t p = s + k, q = p + len / 2;
-                double xr = re[q] * wr - im[q] * wi, xi = re[q] * wi + im[q] * wr;
-                re[q] = re[p] - xr;
-                im[q] = im[p] - xi;
-                re[p] += xr;
-                im[p] += xi;
-            }
-        }
-    }
+    uint32_t blk = n < FFT_CACHE_BLOCK ? n : FFT_CACHE_BLOCK;
+    for (uint32_t b = 0; b < n; b += blk)
+        for (uint32_t len = 2; len <= blk; len <<= 1)
+            stage(t, re, im, b, b + blk, len, inv);
+    for (uint32_t len = blk << 1; len <= n; len <<= 1)
+        stage(t, re, im, 0, n, len, inv);
 }
 
 void fit_fft_complex(struct fit_fft *t, float *re, float *im, int n, int inverse)

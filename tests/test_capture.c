@@ -86,7 +86,7 @@ void test_capture(void)
     CHECK(rec->fir_a_len == 256 && rec->fir_b_off == 256 && rec->fir_b_len == 1024, "the tuned IRs' lengths: %d, %d",
           (int)rec->fir_a_len, (int)rec->fir_b_len);
     CHECK(out[0] == 0xEE && out[17] == 0xEE, "the tuned record's head is the caller's");
-    CHECK(ht == 0xdbfc9217f9daa583ull, "the tuned capture: hash %016llx", (unsigned long long)ht);
+    CHECK(ht == 0xe2ff53181840142cull, "the tuned capture: hash %016llx", (unsigned long long)ht);
     CHECK(s.heap_live == 2u * (((CAPTURE_FRAMES * 4u + 15u) & ~15u) + 16u), "the tuning freed everything (%u)",
           s.heap_live);
 

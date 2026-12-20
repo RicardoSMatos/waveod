@@ -6,13 +6,17 @@
  *                            [u32 tuning budget]}
  *       -> {u32 "CPT2", i32 result (enum capture_status, -1 = refused), u32 ms signal, u32 ms device, u32 ms fit,
  *           u32 heap size, peak, live, allocs, frees, status (enum fit_status), 0, u32 CAPTURE_BLOB,
- *           i32 tuning (enum fit_tune_status, -1 = not run), u32 its scores, u32 ms tuning, bytes[CAPTURE_BLOB]}
+ *           i32 tuning (enum fit_tune_status, -1 = not run), u32 its scores, u32 ms tuning,
+ *           u32 ms its delay search, making of clones, playing them, correlations, Levinson, check,
+ *           u32 fast area size, its peak, hashes (capture_hash) of the signal sent, of the return after the fit, of
+ *           the analysis' capture, i32 the tuning's delay, f32 its first and best scores, u32 ms in FIR A, in the
+ *           saturator, bytes[CAPTURE_BLOB]}
  *
  * The test signal (capture_signal, `level`, `type`) goes through the capture sent (a Clone slot's bytes, the long
  * IR 2 Clone's engine, knobs at 50) and comes back `latency` samples later; the fit runs on the two, then the tuning
  * (capture_tune) if a budget came. The answer comes after the whole run, minutes: the editor waits. Meanwhile the
  * audio is suspended, the looper's buffer (its loop is lost) and the module buffer pool with the SDRAM after it are
- * the capture heap, the watchdogs are fed by the tick (safety_busy), and the rest of the pedal waits; then the chain
+ * the capture heap, the module state pool (on-chip RAM) its fast area, the watchdogs are fed by the tick (safety_busy), and the rest of the pedal waits; then the chain
  * is loaded again (rig_rebuild, the edits kept).
  */
 #include "capture/capture.h"
@@ -31,7 +35,7 @@
 #include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
 
 #define MAGIC       0x32545043u             /* "CPT2" */
-#define WORDS       16u
+#define WORDS       32u
 #define BUSY_MS     (15u * 60u * 1000u)     /* the watchdogs wait this long at most */
 
 extern const struct wvfx_desc clone_long_block;
@@ -222,6 +226,9 @@ void msg_waveod_capture(const struct msg *m)
             for (int b = 3; b >= 0; b--)
                 budget = budget << 8 | dev[size + (uint32_t)b];
         int e = capture_begin(area, 2);
+        struct capture_region fast = { pools[POOL_STATE].mem, pools[POOL_STATE].size };
+        if (!e)
+            capture_fast(&fast);
         float *sent = e ? 0 : capture_buffer(CAPTURE_FRAMES), *ret = e ? 0 : capture_buffer(CAPTURE_FRAMES);
         if (!e && (!sent || !ret))
             e = CAPTURE_NO_MEMORY;
@@ -237,13 +244,30 @@ void msg_waveod_capture(const struct msg *m)
             t2 = time_ms();
         }
         if (!e) {
+            w[24] = capture_hash(sent, CAPTURE_FRAMES * 4u);
             e = capture_fit(sent, ret, CAPTURE_FRAMES, latency, (int)cab, blob);
             t3 = time_ms();
+            w[25] = capture_hash(ret, CAPTURE_FRAMES * 4u);
+            w[26] = capture_hash(blob, CAPTURE_BLOB);
             t4 = t3;
             if (!e && budget) {
                 struct fit_tune_info ti;
+                fit_clock = time_ms;
                 w[13] = (uint32_t)capture_tune(sent, ret, CAPTURE_FRAMES, latency, (int)cab, (int)budget, blob, &ti);
                 w[14] = (uint32_t)ti.evals;
+                w[16] = ti.ms_delay;
+                w[17] = ti.ms_model;
+                w[18] = ti.ms_play;
+                w[19] = ti.ms_corr;
+                w[20] = ti.ms_solve;
+                w[21] = ti.ms_check;
+                w[27] = (uint32_t)ti.delay;
+                union { float f; uint32_t u; } sc = { (float)ti.start };
+                w[28] = sc.u;
+                sc.f = (float)ti.end;
+                w[29] = sc.u;
+                w[30] = ti.ms_fir;
+                w[31] = ti.ms_nl;
                 t4 = time_ms();
             }
         }
@@ -265,6 +289,8 @@ void msg_waveod_capture(const struct msg *m)
         w[10] = s.status;
         w[11] = s.unused;
         w[12] = CAPTURE_BLOB;
+        w[22] = s.fast_size;
+        w[23] = s.fast_peak;
         w[15] = t4 - t3;
     }
     for (uint32_t k = 0; k < WORDS; k++)

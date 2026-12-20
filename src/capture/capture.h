@@ -36,10 +36,18 @@ struct capture_stats {
     uint32_t allocs, frees;
     uint32_t status;        /* the last fit's enum fit_status (capture/fit.h) */
     uint32_t unused;        /* 0 (the editor protocol keeps the word) */
+    uint32_t fast_size;     /* the fast area (capture_fast), bytes; 0: none */
+    uint32_t fast_peak;     /* the most of it in use at once */
+    uint32_t fast_live;
 };
 
 /* the capture heap over n areas (at most CAPTURE_REGIONS); CAPTURE_NO_MEMORY when none is big enough */
 int capture_begin(const struct capture_region *areas, int n);
+
+/* after capture_begin: a fast area (on the pedal on-chip RAM, the module state pool), which only the analysis' hot
+   work arrays take from (fit_alloc_fast: an FFT's work arrays and the like, a few hundred KB). Their place changes
+   nothing in the result, only the time: in SDRAM those arrays miss the data cache on every pass. */
+void capture_fast(const struct capture_region *area);
 
 /* a buffer of `frames` floats from the capture heap, or 0 */
 float *capture_buffer(uint32_t frames);
@@ -60,3 +68,6 @@ int capture_tune(const float *sent, const float *ret, uint32_t n, uint32_t laten
                  struct fit_tune_info *info);
 
 void capture_get_stats(struct capture_stats *s);
+
+/* FNV-1a over bytes: the pedal's and the PC's runs compared stage by stage (tools/capture_test.py) */
+uint32_t capture_hash(const void *p, uint32_t bytes);

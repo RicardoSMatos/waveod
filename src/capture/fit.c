@@ -223,7 +223,7 @@ int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int 
         return FIT_TOO_SHORT;
 
     /* 1. the setup and the parts */
-    struct fit *f = fit_alloc((uint32_t)sizeof *f);
+    struct fit *f = fit_alloc_fast((uint32_t)sizeof *f);         /* its FFT work arrays: hot */
     memset(f, 0, sizeof *f);
     fit_sizes(f, fs, nocab);
     fit_fft_init(&f->fft);

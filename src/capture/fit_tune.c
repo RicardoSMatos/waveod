@@ -15,7 +15,17 @@
  *   - after it, a check on a part the search did not see (the chirps from 36 s): the tuned clone replaces the
  *     analysis' only if it is closer to the recording there by TUNE_MARGIN, each at its best gain and lag.
  *
- * At 44.1 kHz only (the bands and the parts are set for it). Bit-exact like the analysis (capture/fit_internal.h).
+ * At 44.1 kHz only (the bands and the parts are set for it). Bit-exact like the analysis (capture/fit_internal.h):
+ * the pedal and a PC give the same bytes.
+ *
+ * Time (the pedal: about 1.4 s a score, most of it playing the clone; the delay's search and the check about 20 s):
+ *   - the work arrays the correlations go over for each block (the FFT's, the two blocks' spectra, the sums) come from
+ *     the caller's fast memory (fit_alloc_fast: on the pedal on-chip RAM), as in SDRAM they miss the cache every time;
+ *   - the correlations' FFTs in float (tfft); once the delay is set the recording's block spectra are kept, so a
+ *     score transforms only the clone, two blocks to an FFT;
+ *   - FIR A played directly, four outputs at a time (fir_direct), and the saturator's exponentials in float
+ *     (fit_model_nonlinear_fast);
+ *   - the delay's search a coarse step first (TUNE_DELAY_STEP).
  */
 #include "capture/fit_internal.h"
 #include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
@@ -37,13 +47,35 @@
 #define TUNE_BAD 1000.0                 /* the score of a clone that gives a NaN or an infinity */
 #define TUNE_MARGIN 0.5                 /* the check: the tuned clone kept only if at least this much closer (dB) */
 
+/* the caller's clock (ms), for the figures in fit_tune_info; 0: none */
+uint32_t (*fit_clock)(void);
+
+static uint32_t now(void) { return fit_clock ? fit_clock() : 0u; }
+
 /* the bands (Hz) */
 static const float BAND_HZ[TUNE_BANDS] = { 60, 100, 150, 220, 330, 500, 750, 1100, 1600, 2400, 3500, 5000, 7500,
                                            12000 };
 
 /* the parts the search scores on (seconds: noise, sweep, chirps) and the check's */
+#ifndef TUNE_PARTS
+#define TUNE_PARTS 0
+#endif
+#if TUNE_PARTS == 0
 static const float FIT_PARTS[3][2] = { { 6.5f, 8.3f }, { 23.0f, 28.0f }, { 30.0f, 32.5f } };
-static const float CHECK_PART[2] = { 36.0f, 46.0f };
+#elif TUNE_PARTS == 1
+static const float FIT_PARTS[3][2] = { { 6.5f, 7.4f }, { 23.0f, 25.5f }, { 30.0f, 31.25f } };
+#else
+static const float FIT_PARTS[3][2] = { { 6.5f, 7.1f }, { 23.0f, 24.7f }, { 30.0f, 30.85f } };
+#endif
+#ifndef TUNE_CHECK_END
+#define TUNE_CHECK_END 46.0f
+#endif
+static const float CHECK_PART[2] = { 36.0f, TUNE_CHECK_END };
+#ifndef TUNE_DELAY_STEP
+#define TUNE_DELAY_STEP 8               /* the delays scored a step apart, then the 3 below the first one within 0.1 dB
+                                           (the score falls until the delay is reached, then stays flat): 12 scored
+                                           in place of 33, the same delay on every case tried */
+#endif
 
 /* a set of parts (at most 3), put end to end, each after a run-in: the input, the recording times the part's weight
    (1 / its RMS; 0 in the run-in) */
@@ -63,11 +95,15 @@ struct tune {
     struct tune_data d;                 /* the search's parts */
     int blocks;                         /* the correlations' blocks over d */
     float *spec[2];                     /* two blocks' spectra (clone, recording: TUNE_BINS complex each, re, im) */
+    float *tspec;                       /* the weighted recording's blocks' spectra, once the delay is set (blocks + 3
+                                           of TUNE_BINS complex): the scores transform only the clone; 0 before */
+    float tc[TUNE_NFFT / 2], ts[TUNE_NFFT / 2];         /* the float FFT's twiddles: cos, sin (2 pi j / TUNE_NFFT) */
     float *fre, *fim;                   /* an FFT's work arrays (TUNE_NFFT) */
     double *acc;                        /* the correlations' spectra (4 x TUNE_BINS: r re, im, c re, im) */
     float *z, *eq, *fir_a, *fir_b;      /* z: the clone without FIR B on the search's parts, weighted */
     double *r, *c, *lv_f, *lv_b, *lv_x; /* the correlations; Levinson's vectors */
     int evals, budget;
+    struct fit_tune_info *info;         /* its time figures, added up */
     double best;                        /* the best score so far, its parameters, its FIR B */
     double best_q[TUNE_PARAMS];
     float *best_b;
@@ -240,34 +276,135 @@ static void tune_model(struct tune *t, const double *q, struct fit_iir *iir, flo
     iir->a2 = (1.0 - al) / a0n;
 }
 
+/* z[0..n) filtered by h[len] from rest, in place, directly: each output the sum of h[j] z[i - j] in the order of j,
+   from 0. From the end back, so each output overwrites an input no later output needs; four outputs at a time where
+   all taps reach, sharing each tap's load, the four inputs they need turning round four registers (on the pedal
+   about four times quicker than one output at a time, and than fit_fir_apply's partitioned FFTs, for 256 taps). */
+static void fir_direct(const float *h, int len, float *z, int n)
+{
+    int i = n - 1;
+    if ((len & 3) == 0)
+        for (; i - 3 >= len - 1; i -= 4) {
+            const float *x = z + i;         /* output i - k needs x[-k - j] */
+            float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
+            float a = x[0], b = x[-1], c = x[-2], d;
+            for (int j = 0; j < len; j += 4) {
+                float h0 = h[j], h1 = h[j + 1], h2 = h[j + 2], h3 = h[j + 3];
+                d = x[-j - 3];
+                s0 = s0 + h0 * a;
+                s1 = s1 + h0 * b;
+                s2 = s2 + h0 * c;
+                s3 = s3 + h0 * d;
+                a = x[-j - 4];
+                s0 = s0 + h1 * b;
+                s1 = s1 + h1 * c;
+                s2 = s2 + h1 * d;
+                s3 = s3 + h1 * a;
+                b = x[-j - 5];
+                s0 = s0 + h2 * c;
+                s1 = s1 + h2 * d;
+                s2 = s2 + h2 * a;
+                s3 = s3 + h2 * b;
+                c = x[-j - 6];
+                s0 = s0 + h3 * d;
+                s1 = s1 + h3 * a;
+                s2 = s2 + h3 * b;
+                s3 = s3 + h3 * c;
+            }
+            z[i] = s0;
+            z[i - 1] = s1;
+            z[i - 2] = s2;
+            z[i - 3] = s3;
+        }
+    for (; i >= 0; i--) {                   /* the start, where not all taps reach (and any len) */
+        int m = i + 1 < len ? i + 1 : len;
+        float s = 0.0f;
+        for (int j = 0; j < m; j++)
+            s = s + h[j] * z[i - j];
+        z[i] = s;
+    }
+}
+
 /* z[n] = x through the clone without FIR B: the input IIR, FIR A (len_a), the saturator at 4x, the output IIR */
 static void tune_play(struct tune *t, const struct fit_iir *in, const float *fir_a, int len_a, const float *x, int n,
                       float *z)
 {
     fit_iir_run(in, x, z, n);
-    fit_fir_apply(&t->f, fir_a, len_a, z, n, z);
-    fit_model_nonlinear(&t->f, z, n, z);
+    uint32_t t0 = now();
+    fir_direct(fir_a, len_a, z, n);
+    uint32_t t1 = now();
+    fit_model_nonlinear_fast(&t->f, z, n, z);
+    t->info->ms_fir += t1 - t0;
+    t->info->ms_nl += now() - t1;
     fit_iir_run(&t->rec->iir_out, z, z, n);
 }
 
 /* ================================================================== FIR B by least squares */
 
-/* block b (TUNE_BLOCK samples, zero past n) of the weighted clone zw and of the weighted recording tw, each padded to
-   TUNE_NFFT, by one complex FFT (zw the real part, tw the imaginary): into s, TUNE_BINS complex bins (re, im) of the
-   clone, then TUNE_BINS of the recording */
-static void block_pair(struct tune *t, const float *zw, const float *tw, int n, int b, float *s)
+/* the float FFT of TUNE_NFFT points in place (the correlations': float is enough there, and on the pedal several
+   times quicker than fit_fft_complex's doubles): bit reversal, then radix-2 stages, the first ones a cache block at a
+   time; inverse: scaled by 1 / TUNE_NFFT */
+#define TFFT_BLOCK 256
+static void tfft_stage(const struct tune *t, float *re, float *im, int s0, int s1, int len, int inv)
+{
+    int step = TUNE_NFFT / len, h = len / 2;
+    for (int s = s0; s < s1; s += len)
+        for (int k = 0; k < h; k++) {
+            float wr = t->tc[k * step], wi = inv ? t->ts[k * step] : -t->ts[k * step];
+            int p = s + k, q = p + h;
+            float xr = re[q] * wr - im[q] * wi, xi = re[q] * wi + im[q] * wr;
+            re[q] = re[p] - xr;
+            im[q] = im[p] - xi;
+            re[p] = re[p] + xr;
+            im[p] = im[p] + xi;
+        }
+}
+
+static void tfft(const struct tune *t, float *re, float *im, int inv)
+{
+    const int n = TUNE_NFFT;
+    for (int i = 1, j = 0; i < n; i++) {
+        int b = n >> 1;
+        for (; j & b; b >>= 1)
+            j ^= b;
+        j |= b;
+        if (i < j) {
+            float x = re[i];
+            re[i] = re[j];
+            re[j] = x;
+            x = im[i];
+            im[i] = im[j];
+            im[j] = x;
+        }
+    }
+    for (int b = 0; b < n; b += TFFT_BLOCK)
+        for (int len = 2; len <= TFFT_BLOCK; len <<= 1)
+            tfft_stage(t, re, im, b, b + TFFT_BLOCK, len, inv);
+    for (int len = 2 * TFFT_BLOCK; len <= n; len <<= 1)
+        tfft_stage(t, re, im, 0, n, len, inv);
+    if (inv)
+        for (int i = 0; i < n; i++) {
+            re[i] = re[i] * (1.0f / TUNE_NFFT);
+            im[i] = im[i] * (1.0f / TUNE_NFFT);
+        }
+}
+
+/* block ba of xa and block bb of xb (TUNE_BLOCK samples each, zero past n), each padded to TUNE_NFFT, by one complex
+   FFT (xa the real part, xb the imaginary): into s, TUNE_BINS complex bins (re, im) of xa's block, then TUNE_BINS of
+   xb's */
+static void block_two(struct tune *t, const float *xa, int ba, const float *xb, int bb, int n, float *s)
 {
     float *re = t->fre, *im = t->fim;
     memset(re, 0, TUNE_NFFT * 4u);
     memset(im, 0, TUNE_NFFT * 4u);
     for (int i = 0; i < TUNE_BLOCK; i++) {
-        int a = b * TUNE_BLOCK + i;
-        if (a < n) {
-            re[i] = zw[a];
-            im[i] = tw[a];
-        }
+        int a = ba * TUNE_BLOCK + i, c = bb * TUNE_BLOCK + i;
+        if (a < n)
+            re[i] = xa[a];
+        if (c < n)
+            im[i] = xb[c];
     }
-    fit_fft_complex(&t->f.fft, re, im, TUNE_NFFT, 0);
+    tfft(t, re, im, 0);
     for (int k = 0; k < TUNE_BINS; k++) {   /* Z = (F(k) + conj F(-k)) / 2, T = (F(k) - conj F(-k)) / 2i */
         int m = (TUNE_NFFT - k) & (TUNE_NFFT - 1);
         float fr = re[k], fi = im[k], mr = re[m], mi = im[m];
@@ -276,6 +413,12 @@ static void block_pair(struct tune *t, const float *zw, const float *tw, int n, 
         s[2 * TUNE_BINS + 2 * k] = (fi + mi) * 0.5f;
         s[2 * TUNE_BINS + 2 * k + 1] = (mr - fr) * 0.5f;
     }
+}
+
+/* block b of the weighted clone zw and of the weighted recording tw (block_two) */
+static void block_pair(struct tune *t, const float *zw, const float *tw, int n, int b, float *s)
+{
+    block_two(t, zw, b, tw, b, n, s);
 }
 
 /* out[0..len) = the first len lags of the inverse FFT of the half spectrum (re, im)[TUNE_BINS] */
@@ -290,9 +433,59 @@ static void lags(struct tune *t, const double *sre, const double *sim, double *o
             im[TUNE_NFFT - k] = (float)-sim[k];
         }
     }
-    fit_fft_complex(&t->f.fft, re, im, TUNE_NFFT, 1);
+    tfft(t, re, im, 1);
     for (int i = 0; i < len; i++)
         out[i] = re[i];
+}
+
+/* the window of block b against block b itself (spectra: A the clone's, Z1 the clone's next block, T0, T1 the
+   recording's), added into the correlations' spectra */
+static void accumulate(double *rr, const float *A, const float *Z1, const float *T0, const float *T1)
+{
+    double *ri = rr + TUNE_BINS, *cr = ri + TUNE_BINS, *ci = cr + TUNE_BINS;
+    for (int k = 0; k < TUNE_BINS; k++) {
+        double sg = (k & 1) ? -1.0 : 1.0;
+        double ar = A[2 * k], ai = A[2 * k + 1];
+        double zr = ar + sg * (double)Z1[2 * k], zi = ai + sg * (double)Z1[2 * k + 1];
+        double tr = (double)T0[2 * k] + sg * (double)T1[2 * k], ti = (double)T0[2 * k + 1] + sg * (double)T1[2 * k + 1];
+        rr[k] += ar * zr + ai * zi;             /* conj(A) times the window */
+        ri[k] += ar * zi - ai * zr;
+        cr[k] += ar * tr + ai * ti;
+        ci[k] += ar * ti - ai * tr;
+    }
+}
+
+/* the recording's blocks' spectra into t->tspec (two blocks to an FFT), for the weighted recording as it is now */
+static void recording_spectra(struct tune *t)
+{
+    float *s = t->spec[0];
+    for (int b = 0; b < t->blocks + 2; b += 2) {
+        block_two(t, t->d.tw, b, t->d.tw, b + 1, t->d.n, s);
+        memcpy(t->tspec + (size_t)b * 2 * TUNE_BINS, s, 2u * TUNE_BINS * 4u);
+        memcpy(t->tspec + (size_t)(b + 1) * 2 * TUNE_BINS, s + 2 * TUNE_BINS, 2u * TUNE_BINS * 4u);
+    }
+}
+
+/* correlations() with the recording's spectra from t->tspec: the clone's blocks two to an FFT */
+static void correlations_cached(struct tune *t, const float *zw)
+{
+    double *rr = t->acc;
+    for (int k = 0; k < 4 * TUNE_BINS; k++)
+        rr[k] = 0.0;
+    float *cur = t->spec[0], *nxt = t->spec[1];     /* blocks b, b + 1; then b + 2, b + 3 */
+    block_two(t, zw, 0, zw, 1, t->d.n, cur);
+    for (int b = 0; b < t->blocks; b += 2) {
+        block_two(t, zw, b + 2, zw, b + 3, t->d.n, nxt);
+        const float *T = t->tspec + (size_t)b * 2 * TUNE_BINS;
+        accumulate(rr, cur, cur + 2 * TUNE_BINS, T, T + 2 * TUNE_BINS);
+        if (b + 1 < t->blocks)
+            accumulate(rr, cur + 2 * TUNE_BINS, nxt, T + 2 * TUNE_BINS, T + 4 * TUNE_BINS);
+        float *s = cur;
+        cur = nxt;
+        nxt = s;
+    }
+    lags(t, rr, rr + TUNE_BINS, t->r, t->len_b);
+    lags(t, rr + 2 * TUNE_BINS, rr + 3 * TUNE_BINS, t->c, t->len_b);
 }
 
 /* r[k] = sum zw[i] zw[i + k] and c[k] = sum zw[i] tw[i + k], k < len_b, by blocks: block b against the window of
@@ -306,17 +499,7 @@ static void correlations(struct tune *t, const float *zw)
     block_pair(t, zw, t->d.tw, t->d.n, 0, cur);
     for (int b = 0; b < t->blocks; b++) {
         block_pair(t, zw, t->d.tw, t->d.n, b + 1, nxt);
-        const float *A = cur, *Z1 = nxt, *T0 = cur + 2 * TUNE_BINS, *T1 = nxt + 2 * TUNE_BINS;
-        for (int k = 0; k < TUNE_BINS; k++) {
-            double sg = (k & 1) ? -1.0 : 1.0;
-            double ar = A[2 * k], ai = A[2 * k + 1];
-            double zr = ar + sg * (double)Z1[2 * k], zi = ai + sg * (double)Z1[2 * k + 1];
-            double tr = (double)T0[2 * k] + sg * (double)T1[2 * k], ti = (double)T0[2 * k + 1] + sg * (double)T1[2 * k + 1];
-            rr[k] += ar * zr + ai * zi;             /* conj(A) times the window */
-            ri[k] += ar * zi - ai * zr;
-            cr[k] += ar * tr + ai * ti;
-            ci[k] += ar * ti - ai * tr;
-        }
+        accumulate(rr, cur, nxt, cur + 2 * TUNE_BINS, nxt + 2 * TUNE_BINS);
         float *s = cur;
         cur = nxt;
         nxt = s;
@@ -371,8 +554,16 @@ static double levinson(struct tune *t, const double *r, const double *c, int L, 
 /* t->z holds the clone without FIR B played on the search's parts, already weighted: FIR B into h, the score */
 static double fit_fir_b(struct tune *t, float *h)
 {
-    correlations(t, t->z);
-    return levinson(t, t->r, t->c, t->len_b, t->d.tt, h);
+    uint32_t t0 = now();
+    if (t->tspec)
+        correlations_cached(t, t->z);
+    else
+        correlations(t, t->z);
+    uint32_t t1 = now();
+    double s = levinson(t, t->r, t->c, t->len_b, t->d.tt, h);
+    t->info->ms_corr += t1 - t0;
+    t->info->ms_solve += now() - t1;
+    return s;
 }
 
 /* ================================================================== the score of a parameter set */
@@ -383,9 +574,13 @@ static double score(struct tune *t, const double *q)
         return TUNE_BAD;
     t->evals++;
     struct fit_iir in;
+    uint32_t t0 = now();
     tune_model(t, q, &in, t->fir_a);
+    uint32_t t1 = now();
     tune_play(t, &in, t->fir_a, TUNE_FIR_A, t->d.x, t->d.n, t->z);
     data_weigh(&t->d, t->z);
+    t->info->ms_model += t1 - t0;
+    t->info->ms_play += now() - t1;
     double s = fit_fir_b(t, t->fir_b);
     if (!(s == s))
         s = TUNE_BAD;
@@ -622,12 +817,18 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
         return FIT_TUNE_SKIPPED;
     const float *r = ret + latency;
 
-    struct tune *t = fit_alloc((uint32_t)sizeof *t);
+    struct tune *t = fit_alloc_fast((uint32_t)sizeof *t);     /* the hot work arrays in fast memory */
     memset(t, 0, sizeof *t);
     fit_fft_init(&t->f.fft);
+    for (int j = 0; j < TUNE_NFFT / 2; j++) {
+        t->tc[j] = (float)t->f.fft.c[j * (FIT_FFT_MAX / TUNE_NFFT)];
+        t->ts[j] = (float)t->f.fft.s[j * (FIT_FFT_MAX / TUNE_NFFT)];
+    }
     t->f.fs = (float)fs;
     memcpy(t->f.sat, rec->sat, sizeof t->f.sat);
     t->rec = rec;
+    t->info = info;
+    uint32_t tm0 = now();
     t->len_b = nocab ? 512 : TUNE_BLOCK;
     t->budget = budget;
     t->best = TUNE_BAD;
@@ -640,11 +841,11 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
     t->lv_f = fit_alloc((uint32_t)t->len_b * 8u);
     t->lv_b = fit_alloc((uint32_t)t->len_b * 8u);
     t->lv_x = fit_alloc((uint32_t)t->len_b * 8u);
-    t->fre = fit_alloc(TUNE_NFFT * 4u);
-    t->fim = fit_alloc(TUNE_NFFT * 4u);
-    t->acc = fit_alloc(4u * TUNE_BINS * 8u);
-    t->spec[0] = fit_alloc(4u * TUNE_BINS * 4u);
-    t->spec[1] = fit_alloc(4u * TUNE_BINS * 4u);
+    t->fre = fit_alloc_fast(TUNE_NFFT * 4u);
+    t->fim = fit_alloc_fast(TUNE_NFFT * 4u);
+    t->acc = fit_alloc_fast(4u * TUNE_BINS * 8u);
+    t->spec[0] = fit_alloc_fast(4u * TUNE_BINS * 4u);
+    t->spec[1] = fit_alloc_fast(4u * TUNE_BINS * 4u);
 
     /* the delay: the start's clone (flat EQ) scored against the recording at each delay (the parts' weights those of
        delay 0 throughout, then set for the delay chosen) */
@@ -659,17 +860,36 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
     tune_play(t, &in, t->fir_a, TUNE_FIR_A, t->d.x, t->d.n, t->z);
     data_weigh(&t->d, t->z);
     double ds[(TUNE_DELAY_MAX - TUNE_DELAY_MIN) / 2 + 1];
-    for (int k = 0; TUNE_DELAY_MIN + 2 * k <= TUNE_DELAY_MAX; k++) {
+    for (int k = 0; TUNE_DELAY_MIN + 2 * k <= TUNE_DELAY_MAX; k++)
+        ds[k] = TUNE_BAD + 1.0;                                       /* not scored */
+    for (int k = 0; TUNE_DELAY_MIN + 2 * k <= TUNE_DELAY_MAX; k += TUNE_DELAY_STEP / 2) {
         data_target(&t->d, r, FIT_PARTS, TUNE_DELAY_MIN + 2 * k, 1);
         ds[k] = fit_fir_b(t, t->fir_b);
         if (ds[k] < dbest)
             dbest = ds[k];
+    }
+    if (TUNE_DELAY_STEP > 2) {          /* below the first coarse delay within 0.1 dB, the fine ones */
+        int k0 = 0;
+        while (!(ds[k0] <= dbest + 0.1))
+            k0 += TUNE_DELAY_STEP / 2;
+        for (int k = k0 - TUNE_DELAY_STEP / 2 + 1; k < k0; k++) {
+            if (k < 0)
+                continue;
+            data_target(&t->d, r, FIT_PARTS, TUNE_DELAY_MIN + 2 * k, 1);
+            ds[k] = fit_fir_b(t, t->fir_b);
+            if (ds[k] < dbest)
+                dbest = ds[k];
+        }
     }
     for (int k = (TUNE_DELAY_MAX - TUNE_DELAY_MIN) / 2; k >= 0; k--)  /* the shortest within 0.1 dB of the best: */
         if (ds[k] <= dbest + 0.1)                                     /* past it the score is flat (FIR B takes */
             delay = TUNE_DELAY_MIN + 2 * k;                           /* the rest), and each sample is latency */
     info->delay = delay;
     data_target(&t->d, r, FIT_PARTS, delay, 0);
+    t->tspec = fit_alloc((uint32_t)(t->blocks + 3) * 2u * TUNE_BINS * 4u);
+    recording_spectra(t);
+    info->ms_delay = now() - tm0;
+    info->ms_corr = info->ms_solve = 0;
 
     /* the search */
     int status = FIT_TUNE_KEPT;
@@ -687,7 +907,10 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
     info->end = silent ? 0.0 : t->best;
     data_free(&t->d);
     fit_free(t->z);
+    fit_free(t->tspec);
+    t->tspec = 0;
 
+    uint32_t tm1 = now();
     if (!silent) {
         /* the check: the analysis' clone against the tuned one */
         struct tune_data cd;
@@ -724,6 +947,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
             status = FIT_TUNE_DONE;
         }
     }
+    info->ms_check = now() - tm1;
 
     fit_free(t->fre);
     fit_free(t->fim);

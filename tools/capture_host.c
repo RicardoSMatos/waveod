@@ -39,6 +39,9 @@ static void dump_heap(void);
    unused SDRAM after it to the frame buffers at 0x81F00000 */
 #define PEDAL_LOOPER  0x00F14000u
 #define PEDAL_POOL    (0x81F00000u - 0x81321000u)
+#define PEDAL_STATE   0x00044000u
+
+static uint32_t host_ms(void) { return (uint32_t)((double)clock() * 1000.0 / CLOCKS_PER_SEC); }
 
 static float *readf(const char *fn, uint32_t *n)
 {
@@ -84,6 +87,11 @@ int main(int argc, char **argv)
     if (capture_begin(r, nr) != CAPTURE_OK) {
         fprintf(stderr, "capture_begin: no memory\n");
         return 1;
+    }
+    if (pedal) {                        /* the module state pool (engine/pools.c), the fast area on the pedal */
+        static uint8_t state_pool[PEDAL_STATE];
+        struct capture_region fr = { state_pool, PEDAL_STATE };
+        capture_fast(&fr);
     }
     if (argc > 4 && !strcmp(argv[1], "signal")) {
         float *s = capture_buffer(CAPTURE_FRAMES);
@@ -192,8 +200,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "fit -> %d (status %u); %.1f s; heap %u bytes in %s, peak %u, live %u, "
                 "%u allocations, %u frees\n", e, t.status, (double)(clock() - c0) / CLOCKS_PER_SEC,
                 t.heap_size, pedal ? "the pedal's areas" : "one area", t.heap_peak, t.heap_live, t.allocs, t.frees);
+        fprintf(stderr, "hashes: sent %08x, ret after the fit %08x, analysis %08x; fast area peak %u of %u\n",
+                capture_hash(s, n * 4u), capture_hash(rt, n * 4u), capture_hash(out, CAPTURE_BLOB), t.fast_peak, t.fast_size);
         if (tune > 0 && e == CAPTURE_OK) {
             struct fit_tune_info ti;
+            fit_clock = host_ms;
             c0 = clock();
             int s2 = capture_tune(s, rt, n, (uint32_t)atoi(argv[4]), atoi(argv[5]), tune, out, &ti);
             capture_get_stats(&t);
@@ -201,10 +212,13 @@ int main(int argc, char **argv)
                     "low-pass %.0f Hz Q %.2f, gain %.3f; heap peak %u, live %u\n", s2, (double)(clock() - c0) / CLOCKS_PER_SEC,
                     ti.evals, ti.delay, ti.start, ti.end, ti.check_before, ti.check_after, (double)ti.lowpass_hz,
                     (double)ti.lowpass_q, (double)ti.gain, t.heap_peak, t.heap_live);
+            fprintf(stderr, "  tuning: delay %d, start %.9g, end %.9g, tuned %08x; fast area peak %u\n", ti.delay, ti.start,
+                    ti.end, capture_hash(out, CAPTURE_BLOB), t.fast_peak);
             fprintf(stderr, "  bands:");
             for (int b = 0; b < 14; b++)
                 fprintf(stderr, " %.1f", (double)ti.gain_db[b]);
-            fprintf(stderr, "\n");
+            fprintf(stderr, "\n  ms: delay search %u, clones %u, playing %u, correlations %u, Levinson %u, check %u; FIR A %u, saturator %u\n", ti.ms_delay,
+                    ti.ms_model, ti.ms_play, ti.ms_corr, ti.ms_solve, ti.ms_check, ti.ms_fir, ti.ms_nl);
         }
         FILE *o = fopen(argv[6], "wb");
         fwrite(out, 1, CAPTURE_BLOB, o);

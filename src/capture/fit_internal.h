@@ -74,6 +74,10 @@ void fit_transfer(struct fit *f, const float *x, const float *y, int n, float *m
    out */
 void fit_model_nonlinear(const struct fit *f, const float *in, int n, float *out);
 
+/* the same with the exponentials in float alone (fit_tune: about twice as quick on the pedal; the result differs by
+   a few parts in 1e7) */
+void fit_model_nonlinear_fast(const struct fit *f, const float *in, int n, float *out);
+
 /* the clone without its FIRs played on x[n], then its transfer function to ref into mag[nbins] */
 void fit_model_response(struct fit *f, const float *x, const float *ref, int n, float *mag);
 

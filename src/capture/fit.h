@@ -80,7 +80,15 @@ struct fit_tune_info {
     float gain;                         /* the check's best gain for the tuned clone over the analysis' (information) */
     float gain_db[14];                  /* the pre-EQ's bands (60 Hz .. 12 kHz) */
     float lowpass_hz, lowpass_q;        /* the input low-pass */
+    uint32_t ms_delay;                  /* where the time went (ms, by fit_clock): the delay's search, */
+    uint32_t ms_model, ms_play;         /* in the scores the clone's making and its playing, the correlations */
+    uint32_t ms_corr, ms_solve;         /* and Levinson, */
+    uint32_t ms_check;                  /* the check */
+    uint32_t ms_fir, ms_nl;             /* in all playing (the check's too): FIR A, the saturator with its resamplers */
 };
+
+/* the clock fit_tune reads for those figures (ms; the caller's: 0 for none) */
+extern uint32_t (*fit_clock)(void);
 
 /* the tuning of rec (fit_analysis' result) with the same buffers fit_analysis had (after it: ret detrended), at most
    `budget` scores (300: about the gain there is). info may be NULL. Returns an enum fit_tune_status. */
@@ -91,3 +99,5 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
    before fit_analysis returns. fit_alloc does not return without the memory (the capture heap traps). */
 void *fit_alloc(uint32_t bytes);
 void fit_free(void *p);
+/* as fit_alloc, for a hot work array: from the caller's fast memory when there is room (capture/capture.h) */
+void *fit_alloc_fast(uint32_t bytes);

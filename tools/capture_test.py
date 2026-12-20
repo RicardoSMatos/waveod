@@ -12,6 +12,7 @@ PC's, dB). The pedal's audio stops meanwhile and its looper's loop is lost; noth
 import argparse
 import os
 import struct
+import re
 import subprocess
 import sys
 import tempfile
@@ -89,14 +90,30 @@ def main():
     if w[0] not in (0x31545043, 0x32545043):                    # CPT1 (no tuning), CPT2
         print('pedal: not a capture answer (%d bytes)' % len(ans))
         return 1
-    words = 13 if w[0] == 0x31545043 else 16
+    words = 13 if w[0] == 0x31545043 else 32
     print('pedal: %s in %.1f s: signal %d ms, device %d ms, fit %d ms; heap %d bytes, peak %d, live %d, %d allocations, '
           '%d frees; fit status %s'
           % (STATUS.get(w[1], w[1]), took, w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9],
              FIT_STATUS.get(w[10], w[10])))
-    if words == 16:
-        tw = struct.unpack_from('<iII', ans, 13 * 4)
-        print('pedal: tuning %s, %d scores, %d ms' % (TUNE_STATUS.get(tw[0], tw[0]), tw[1], tw[2]))
+    if words == 32:
+        tw = struct.unpack_from('<iII6I', ans, 13 * 4)
+        print('pedal: tuning %s, %d scores, %d ms: delay search %d, clones %d, playing %d, correlations %d, '
+              'Levinson %d, check %d' % ((TUNE_STATUS.get(tw[0], tw[0]),) + tw[1:3] + tw[3:]))
+        fz, fp, hs, hr, ha, dl, s0, s1 = struct.unpack_from('<5Iiff', ans, 22 * 4)
+        print('pedal: fast area peak %d of %d; hashes: sent %08x, ret after the fit %08x, analysis %08x; '
+              'tuning delay %d, start %.9g, end %.9g' % (fp, fz, hs, hr, ha, dl, s0, s1))
+        print('pedal: in all playing, FIR A %d ms, saturator %d ms' % struct.unpack_from('<2I', ans, 30 * 4))
+        m = re.search(r'hashes: sent (\w+), ret after the fit (\w+), analysis (\w+)', r.stderr)
+        if m:
+            same = ['%s %s' % (n, 'same' if int(v, 16) == x else 'DIFFERS')
+                    for n, v, x in zip(('sent', 'ret', 'analysis'), m.groups(), (hs, hr, ha))]
+            print('pedal vs PC: ' + ', '.join(same))
+        m = re.search(r'tuning: delay (-?\d+), start ([-+.\deE]+), end ([-+.\deE]+)', r.stderr)
+        if m and a.tune:
+            print('pedal vs PC: delay %s, start %s, end %s' % (
+                'same' if int(m.group(1)) == dl else 'DIFFERS',
+                'same' if struct.pack('<f', float(m.group(2))) == struct.pack('<f', s0) else 'DIFFERS',
+                'same' if struct.pack('<f', float(m.group(3))) == struct.pack('<f', s1) else 'DIFFERS'))
     pb = ans[words * 4:words * 4 + w[12]]
     open(os.path.join(a.out, 'pedal.tone'), 'wb').write(pb)
     open(os.path.join(a.out, 'pc.tone'), 'wb').write(pcb)

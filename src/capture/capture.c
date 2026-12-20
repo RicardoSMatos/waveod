@@ -24,8 +24,9 @@ struct blk {
     uint32_t pad[2];
 };
 
-static struct capture_region area[CAPTURE_REGIONS];
-static int areas;
+/* the caller's areas, then (at index CAPTURE_REGIONS) the fast one, which only fit_alloc_fast takes from */
+static struct capture_region area[CAPTURE_REGIONS + 1];
+static int areas, fast;
 static struct capture_stats st;
 
 #ifndef CAPTURE_NO_MEMORY_TRAP
@@ -54,12 +55,13 @@ static void poison(void *p, uint32_t bytes)
 }
 #endif
 
-static void *heap_alloc(uint32_t n)
+/* the best fit for n bytes in areas a0 .. a1 - 1 */
+static void *heap_alloc_in(int a0, int a1, uint32_t n)
 {
     n += GUARD;
     uint32_t need = ((n + 15u) & ~15u) + (uint32_t)sizeof(struct blk);
     struct blk *best = 0;
-    for (int a = 0; a < areas; a++) {
+    for (int a = a0; a < a1; a++) {
         uint8_t *end = (uint8_t *)area[a].base + area[a].size;
         for (struct blk *b = area[a].base; (uint8_t *)b < end; b = next_blk(b))
             if (!b->used && b->size >= need && (!best || b->size < best->size))
@@ -74,9 +76,15 @@ static void *heap_alloc(uint32_t n)
         best->size = need;
     }
     best->used = 1;
-    st.heap_live += best->size;
-    if (st.heap_live > st.heap_peak)
-        st.heap_peak = st.heap_live;
+    if (a0 < CAPTURE_REGIONS) {             /* the fast area's figures apart: the heap's stay the caller's areas' */
+        st.heap_live += best->size;
+        if (st.heap_live > st.heap_peak)
+            st.heap_peak = st.heap_live;
+    } else {
+        st.fast_live += best->size;
+        if (st.fast_live > st.fast_peak)
+            st.fast_peak = st.fast_live;
+    }
     st.allocs++;
     uint8_t *p = (uint8_t *)(best + 1);
 #if CAPTURE_POISON == 2
@@ -92,6 +100,22 @@ static void *heap_alloc(uint32_t n)
         p[k] = 0xA5;
 #endif
     return p;
+}
+
+static void *heap_alloc(uint32_t n) { return heap_alloc_in(0, areas, n); }
+
+/* the area that holds p: the caller's (0 .. areas - 1) or the fast one; -1 if none */
+static int area_of(const void *p)
+{
+    for (int a = 0; a <= CAPTURE_REGIONS; a++) {
+        if (a >= areas && a < CAPTURE_REGIONS)
+            continue;
+        if (a == CAPTURE_REGIONS && !fast)
+            break;
+        if ((const uint8_t *)p >= (uint8_t *)area[a].base && (const uint8_t *)p < (uint8_t *)area[a].base + area[a].size)
+            return a;
+    }
+    return -1;
 }
 
 static void heap_free(void *p)
@@ -110,16 +134,18 @@ static void heap_free(void *p)
     poison(p, f->size - (uint32_t)sizeof(struct blk));
 #endif
     f->used = 0;
-    st.heap_live -= f->size;
     st.frees++;
-    for (int a = 0; a < areas; a++) {
-        uint8_t *end = (uint8_t *)area[a].base + area[a].size;
-        if ((uint8_t *)f < (uint8_t *)area[a].base || (uint8_t *)f >= end)
-            continue;
-        for (struct blk *b = area[a].base; (uint8_t *)b < end; b = next_blk(b))
-            while (!b->used && (uint8_t *)next_blk(b) < end && !next_blk(b)->used)
-                b->size += next_blk(b)->size;
-    }
+    int a = area_of(f);
+    if (a < 0)
+        return;
+    if (a < CAPTURE_REGIONS)
+        st.heap_live -= f->size;
+    else
+        st.fast_live -= f->size;
+    uint8_t *end = (uint8_t *)area[a].base + area[a].size;
+    for (struct blk *b = area[a].base; (uint8_t *)b < end; b = next_blk(b))
+        while (!b->used && (uint8_t *)next_blk(b) < end && !next_blk(b)->used)
+            b->size += next_blk(b)->size;
 }
 
 /* the analysis' memory (capture/fit.h): it does not cope with an allocation failing, so none may */
@@ -131,29 +157,50 @@ void *fit_alloc(uint32_t n)
     return p;
 }
 
+/* the hot work arrays: from the fast area when it has room, else as fit_alloc (the result is the same either way) */
+void *fit_alloc_fast(uint32_t n)
+{
+    void *p = fast ? heap_alloc_in(CAPTURE_REGIONS, CAPTURE_REGIONS + 1, n) : 0;
+    return p ? p : fit_alloc(n);
+}
+
 void fit_free(void *p) { heap_free(p); }
+
+/* one area of the caller's into area[i] as a single free block; 0 if too small */
+static int area_set(int i, const struct capture_region *in)
+{
+    uintptr_t lo = ((uintptr_t)in->base + 15u) & ~(uintptr_t)15u;
+    uintptr_t hi = ((uintptr_t)in->base + in->size) & ~(uintptr_t)15u;
+    if (hi <= lo + 2 * sizeof(struct blk))
+        return 0;
+    area[i].base = (void *)lo;
+    area[i].size = (uint32_t)(hi - lo);
+    struct blk *b = area[i].base;
+    b->size = area[i].size;
+    b->used = 0;
+#if CAPTURE_POISON
+    poison(b + 1, b->size - (uint32_t)sizeof(struct blk));
+#endif
+    return 1;
+}
 
 int capture_begin(const struct capture_region *in, int n)
 {
     st = (struct capture_stats){ 0 };
     areas = 0;
-    for (int a = 0; a < n && areas < CAPTURE_REGIONS; a++) {
-        uintptr_t lo = ((uintptr_t)in[a].base + 15u) & ~(uintptr_t)15u;
-        uintptr_t hi = ((uintptr_t)in[a].base + in[a].size) & ~(uintptr_t)15u;
-        if (hi <= lo + 2 * sizeof(struct blk))
-            continue;
-        area[areas].base = (void *)lo;
-        area[areas].size = (uint32_t)(hi - lo);
-        struct blk *b = area[areas].base;
-        b->size = area[areas].size;
-        b->used = 0;
-#if CAPTURE_POISON
-        poison(b + 1, b->size - (uint32_t)sizeof(struct blk));
-#endif
-        st.heap_size += area[areas].size;
-        areas++;
-    }
+    fast = 0;
+    for (int a = 0; a < n && areas < CAPTURE_REGIONS; a++)
+        if (area_set(areas, &in[a])) {
+            st.heap_size += area[areas].size;
+            areas++;
+        }
     return areas ? CAPTURE_OK : CAPTURE_NO_MEMORY;
+}
+
+void capture_fast(const struct capture_region *in)
+{
+    fast = area_set(CAPTURE_REGIONS, in);
+    st.fast_size = fast ? area[CAPTURE_REGIONS].size : 0;
 }
 
 float *capture_buffer(uint32_t frames)
@@ -191,6 +238,15 @@ int capture_tune(const float *sent, const float *ret, uint32_t n, uint32_t laten
     memcpy(out, blob, CAPTURE_BLOB);
     heap_free(blob);
     return s;
+}
+
+uint32_t capture_hash(const void *p, uint32_t bytes)
+{
+    const uint8_t *b = p;
+    uint32_t h = 2166136261u;
+    for (uint32_t k = 0; k < bytes; k++)
+        h = (h ^ b[k]) * 16777619u;
+    return h;
 }
 
 void capture_get_stats(struct capture_stats *s)

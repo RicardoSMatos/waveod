@@ -143,7 +143,7 @@ static void pconv_block(struct fit_fft *fft, struct fir_conv *c, float *x)
 /* by blocks of 32; the last, partial, padded with zeros */
 void fit_fir_apply(struct fit *f, const float *h, int len, const float *x, int n, float *out)
 {
-    struct fir_conv *c = fit_alloc((uint32_t)sizeof *c);
+    struct fir_conv *c = fit_alloc_fast((uint32_t)sizeof *c);
     float io[CONV_BLOCK];
     pconv_init(&f->fft, c, h, len);
     int t = 0;
