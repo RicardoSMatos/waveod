@@ -16,6 +16,7 @@
 #define CAPTURE_FRAMES  (51u * 44100u)          /* the test signal: 50 s and 1 s of silence */
 #define CAPTURE_BLOB    0x2288                  /* the capture as the analysis writes it (header from word 5) */
 #define CAPTURE_REGIONS 4
+#define CAPTURE_TUNE_BUDGET 200                 /* capture_tune's scores for a capture: about 5 minutes on the pedal */
 
 struct capture_region {
     void *base;

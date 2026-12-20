@@ -67,6 +67,11 @@ static const float FIT_PARTS[3][2] = { { 6.5f, 7.4f }, { 23.0f, 25.5f }, { 30.0f
 #else
 static const float FIT_PARTS[3][2] = { { 6.5f, 7.1f }, { 23.0f, 24.7f }, { 30.0f, 30.85f } };
 #endif
+#ifndef TUNE_BRENT
+#define TUNE_BRENT 4                    /* a line search's Brent steps at most: past a few, a step gains less than a
+                                           score spent on the next direction (at 200 scores within 0.3 dB of 300 on
+                                           the cases tried, 1.3 dB on one) */
+#endif
 #ifndef TUNE_CHECK_END
 #define TUNE_CHECK_END 46.0f
 #endif
@@ -655,7 +660,7 @@ static double line_min(struct tune *t, const double *p, const double *d, double 
     /* Brent on [min(ax, cx), max(ax, cx)] from bx */
     double a = ax < cx ? ax : cx, b = ax < cx ? cx : ax;
     double x = bx, w = bx, v = bx, fx = fb, fw = fb, fv = fb, e = 0.0, dd = 0.0;
-    for (int it = 0; it < 50 && t->evals < t->budget; it++) {
+    for (int it = 0; it < TUNE_BRENT && t->evals < t->budget; it++) {
         double xm = 0.5 * (a + b), tol1 = 0.1 * cm_fabs(x) + 1e-11, tol2 = 2.0 * tol1;
         if (cm_fabs(x - xm) <= tol2 - 0.5 * (b - a))
             break;
@@ -706,13 +711,13 @@ static double line_min(struct tune *t, const double *p, const double *d, double 
 }
 
 /* Powell's method from p (directions: the axes times 0.3), until the score stops falling or the budget ends */
-static void powell(struct tune *t, double *p)
+static void powell(struct tune *t, double *p, double f0)
 {
     double xi[TUNE_PARAMS][TUNE_PARAMS], pt[TUNE_PARAMS], ptt[TUNE_PARAMS], xit[TUNE_PARAMS];
     memset(xi, 0, sizeof xi);
     for (int i = 0; i < TUNE_PARAMS; i++)
         xi[i][i] = 0.3;
-    double fret = score(t, p);
+    double fret = f0;                   /* the score at p, already computed */
     for (int iter = 0; iter < 50 && t->evals < t->budget; iter++) {
         double fp = fret, del = 0.0;
         int big = 0;
@@ -901,7 +906,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
         silent |= !(t->d.rms[p] > loud * 1e-3) || !(t->d.w[p] > 0.0f);
     if (!silent) {
         info->start = score(t, q);
-        powell(t, q);
+        powell(t, q, info->start);
     }
     info->evals = t->evals;
     info->end = silent ? 0.0 : t->best;

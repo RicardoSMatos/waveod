@@ -148,10 +148,17 @@ static void heap_free(void *p)
             b->size += next_blk(b)->size;
 }
 
+/* allocations up to this size try the fast area first: the analysis' spectra, windows and vectors, gone over again
+   and again (the signals, megabytes, stay in the caller's areas) */
+#define FAST_SMALL (16u << 10)
+
 /* the analysis' memory (capture/fit.h): it does not cope with an allocation failing, so none may */
 void *fit_alloc(uint32_t n)
 {
-    void *p = heap_alloc(n);
+    void *p = fast && n <= FAST_SMALL ? heap_alloc_in(CAPTURE_REGIONS, CAPTURE_REGIONS + 1, n) : 0;
+    if (p)
+        return p;
+    p = heap_alloc(n);
     if (!p)
         CAPTURE_NO_MEMORY_TRAP();          /* never on the areas the pedal gives (tools/capture_host.c --pedal) */
     return p;
