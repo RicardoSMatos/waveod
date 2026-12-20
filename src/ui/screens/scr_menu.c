@@ -1,14 +1,13 @@
 /*
  * MENU (≡ in the top bar): a line of meters with their names (IN, PRESET and OUT as bars, the processor's load and
  * the effects' memory in %), and the places that are not the footswitch modes as eight cards, each with a word on how
- * it is: Chain (its blocks), Tuner (the A reference), Presets (the bank), Controls, Looper (its state), Drums (playing
- * or not), Output EQ (on or off), Settings (Controls and Settings have none). A place chosen replaces the menu
- * (‹ / EXIT there come back to where ≡ was tapped).
+ * it is: Chain (its blocks), Tuner (the A reference), Presets (the bank), Controls, Output EQ (on or off), Settings,
+ * Volumes (Settings › Input and output › Volumes) and Utilities (the looper, the drums, the capture and the latency
+ * test: scr_utils.c; Controls, Settings and Volumes have none). A place chosen replaces the menu (‹ / EXIT there come
+ * back to where ≡ was tapped).
  *
  * Controls: MENU turns = a card (a white ring), MENU press = open it, EXIT = back. Touch: tap a card = open it.
  */
-#include "engine/drums.h"
-#include "engine/looper.h"
 #include "engine/pools.h"
 #include "model/globals.h"
 #include "model/settings.h"
@@ -40,7 +39,7 @@
 #define LH_14     17
 #define FALL      0.85f
 
-enum { P_CHAIN, P_TUNER, P_PRESETS, P_CONTROLS, P_LOOPER, P_DRUMS, P_EQ, P_SETTINGS };
+enum { P_CHAIN, P_TUNER, P_PRESETS, P_CONTROLS, P_EQ, P_SETTINGS, P_VOLUMES, P_UTILS };
 enum { LEVELS = 3 };                        /* IN, PRESET, OUT */
 
 static const struct {
@@ -53,10 +52,10 @@ static const struct {
     [P_TUNER] = { MSG_FSKEYS_FN_TUNER, &icon_g_tuner, SCR_TUNER, 1 },
     [P_PRESETS] = { MSG_MENU_CARD_PRESETS, &icon_g_presets, SCR_PRESETS, 0 },
     [P_CONTROLS] = { MSG_MENU_CARD_CONTROLS, &icon_g_controls, SCR_CONTROL_MAP, 0 },
-    [P_LOOPER] = { MSG_FSKEYS_FN_LOOPER, &icon_m_looper, SCR_LOOPER, 0 },
-    [P_DRUMS] = { MSG_FSKEYS_FN_DRUM, &icon_m_drum, SCR_DRUM, 0 },
     [P_EQ] = { MSG_MENU_CARD_EQ, &icon_g_eq, SCR_EQ, 0 },
     [P_SETTINGS] = { MSG_MENU_CARD_SETTINGS, &icon_m_global, SCR_SETTINGS, 0 },
+    [P_VOLUMES] = { MSG_SETTINGS_VOLUMES, &icon_g_io, SCR_VOLUMES, 0 },
+    [P_UTILS] = { MSG_MENU_CARD_UTILS, &icon_m_utils, SCR_UTILS, 0 },
 };
 
 static struct {
@@ -166,7 +165,7 @@ static void layout_meters(void)
     }
 }
 
-/* the cards' words: what each place holds now (the looper and the drums move under the screen: also on tick) */
+/* the cards' words: what each place holds now (also on tick) */
 static void subs(struct ui_ctx *ui)
 {
     const struct rig *r = ui->rig;
@@ -185,18 +184,8 @@ static void subs(struct ui_ctx *ui)
     theme_set_text(s.sub[P_TUNER], text);
     lv_snprintf(text, sizeof text, T(MSG_MENU_BANK_OF), r->index / 4 + 1, PRESET_COUNT / 4);
     theme_set_text(s.sub[P_PRESETS], text);
-    struct looper_status st;
-    looper_status(&st);
-    uint16_t loop = st.armed && st.state == LOOP_EMPTY ? MSG_MENU_LOOP_ARMED
-                    : st.state == LOOP_EMPTY ? MSG_MENU_LOOP_EMPTY
-                    : st.state == LOOP_STOPPED ? MSG_MENU_LOOP_STOPPED
-                    : st.state == LOOP_PLAY ? MSG_MENU_LOOP_PLAYING
-                    : st.state == LOOP_REC ? MSG_MENU_LOOP_RECORDING
-                    : st.state == LOOP_DUB ? MSG_MENU_LOOP_OVERDUB : 0;
-    theme_set_text(s.sub[P_LOOPER], loop ? T(loop) : "");
-    theme_set_text(s.sub[P_DRUMS], !drums_available() ? ""
-                                   : T(drums_playing() ? MSG_MENU_DRUM_PLAYING : MSG_MENU_DRUM_STOPPED));
     theme_set_text(s.sub[P_EQ], T(ui->globals->eq_on ? MSG_FSKEYS_ON : MSG_FSKEYS_OFF));
+    theme_set_text(s.sub[P_UTILS], T(MSG_MENU_UTILS_SUB));
 }
 
 /* a card's name on one line in f, its baseline over the words */

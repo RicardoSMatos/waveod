@@ -84,6 +84,9 @@ SINGLE = [
     ('m_drum', 'M4 9a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 9v7a8 3 0 0 0 16 0V9M8 2l4 7M16 2l-4 7', 22, 2.0),
     ('m_global', 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1'
      'M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1', 22, 2.0),
+    # the utilities' card (four tiles) and the capture's (a wave into a copy of it)
+    ('m_utils', 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z', 22, 2.0),
+    ('m_capture', 'M2 12h2.5l2-5 3 10 2.5-5H14M17 8.5a3.5 3.5 0 1 1 0 7M19.5 5.5a7 7 0 0 1 0 13', 22, 2.0),
     # ours: play / stop (drum machine, looper)
     ('play_28', 'M8 4.5v15l12-7.5z', 28, 2.2),
     ('stop_28', 'M6 6h12v12H6z', 28, 2.2),

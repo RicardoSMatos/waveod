@@ -67,6 +67,8 @@ static const struct screen *const screens[SCR_COUNT] = {
     [SCR_MODS] = &screen_mods,
     [SCR_BANK] = &screen_bank,
     [SCR_VOLUMES] = &screen_volumes,
+    [SCR_UTILS] = &screen_utils,
+    [SCR_CAPTURE] = &screen_capture,
 };
 
 /* ---------------------------------------------------------------- display driver */
@@ -494,6 +496,7 @@ void ui_name_scene(int n)
     ctx.name_key = -1;
     ctx.name_fav_slot = ctx.name_fav = -1;
     ctx.name_eq = -1;
+    ctx.name_clone = -1;
     ui_go(SCR_NAME);
 }
 
@@ -504,6 +507,17 @@ void ui_name_key(int key, int alt)
     ctx.name_alt = alt;
     ctx.name_fav_slot = ctx.name_fav = -1;
     ctx.name_eq = -1;
+    ctx.name_clone = -1;
+    ui_go(SCR_NAME);
+}
+
+void ui_name_clone(int slot)
+{
+    ctx.name_scene = -1;
+    ctx.name_key = -1;
+    ctx.name_fav_slot = ctx.name_fav = -1;
+    ctx.name_eq = -1;
+    ctx.name_clone = slot;
     ui_go(SCR_NAME);
 }
 
@@ -513,6 +527,7 @@ void ui_name_eq(int profile)
     ctx.name_key = -1;
     ctx.name_fav_slot = ctx.name_fav = -1;
     ctx.name_eq = profile;
+    ctx.name_clone = -1;
     ui_go(SCR_NAME);
 }
 
@@ -522,6 +537,7 @@ void ui_name_turbo(int choice)
     ctx.name_key = -1;
     ctx.name_fav_slot = ctx.name_fav = -1;
     ctx.name_eq = -1;
+    ctx.name_clone = -1;
     ctx.name_turbo = choice;
     ui_go(SCR_NAME);
 }
@@ -533,6 +549,7 @@ void ui_name_favorite(int slot, int fav)
     ctx.name_fav_slot = slot;
     ctx.name_fav = fav;
     ctx.name_eq = -1;
+    ctx.name_clone = -1;
     ui_go(SCR_NAME);
 }
 
@@ -809,6 +826,7 @@ void ui_init(struct rig *rig, struct settings *settings, struct globals *globals
     ctx.name_key = -1;
     ctx.name_fav_slot = ctx.name_fav = -1;
     ctx.name_eq = -1;
+    ctx.name_clone = -1;
     ctx.controls_key = -1;
     ctx.mods_mod = -1;
     ctx.mods_link = -1;

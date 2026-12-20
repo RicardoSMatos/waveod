@@ -19,6 +19,7 @@
  * the capture heap, the module state pool (on-chip RAM) its fast area, the watchdogs are fed by the tick (safety_busy), and the rest of the pedal waits; then the chain
  * is loaded again (rig_rebuild, the edits kept).
  */
+#include "app/capture_job.h"
 #include "capture/capture.h"
 #include "capture/fit.h"
 #include "editor/server.h"
@@ -84,7 +85,13 @@ static int device(const uint8_t *dev, uint32_t size, const float *in, float *out
  *       -> {u32 "CPR1", 0 or -1}
  *   {u32 4, u32 frames} that audio out of FX SEND, the return recorded -> as op 0
  * A recording stays in the looper's buffer (lent until op 2); op 0's test signal is made in the module buffer pool,
- * so the chain is loaded again after it. Op 3's audio takes the buffer's second half. */
+ * so the chain is loaded again after it. Op 3's audio takes the buffer's second half.
+ *   {u32 5, u32 slot, u32 cab, u32 device latency, u32 device size, name[20], bytes[size] a Clone capture or none}
+ *       a whole capture into Clone slot slot (app/capture_job.h; size 0: the device in the FX loop, else the
+ *       capture as a virtual device): booked, run by the main loop after the answer -> {u32 "CPR1", 0 or -1}
+ *   {u32 6} -> {u32 "CPR1", stage, result, slot, permille, ms, latency, f32 match, peak dB, check before, after,
+ *       i32 tuned, u32 hashes[5] (capture_run's)}
+ *   {u32 7} cancel -> {u32 "CPR1", 0} */
 #define REC_MAGIC   0x31525043u             /* "CPR1" */
 #define REC_CHUNK   2048u                   /* 8 KB, WV_CHUNK */
 #define REC_WAIT_MS 200000u
@@ -134,7 +141,29 @@ void msg_waveod_capture_rec(const struct msg *m)
     static uint8_t out[REC_CHUNK * 4] SDRAM_BSS;
     uint32_t op = m->len >= 12 ? msg_word(m, 2) : 99u;
     uint32_t w[5] = { REC_MAGIC, (uint32_t)-1 };
-    if (op == 1) {
+    if (op == 6) {
+        struct cj_status s;
+        capture_job_get(&s);
+        union { float f; uint32_t u; } mt = { s.match }, pk = { s.peak_db }, c0 = { s.check_before }, c1 = { s.check_after };
+        uint32_t a[17] = { REC_MAGIC, s.stage, s.result, s.slot, s.permille, s.ms, (uint32_t)s.latency, mt.u, pk.u, c0.u,
+                           c1.u, (uint32_t)s.tuned, s.hash[0], s.hash[1], s.hash[2], s.hash[3], s.hash[4] };
+        put_words(out, a, 17);
+        reply(m->cmd, out, 68);
+        return;
+    }
+    if (op == 5 && m->len >= 48) {
+        uint32_t size = msg_word(m, 6);
+        char name[21];
+        for (int i = 0; i < 20; i++)
+            name[i] = (char)msg_byte(m, 28u + (uint32_t)i);
+        name[20] = 0;
+        if (size <= m->len - 48u && !rec_state.held)
+            w[1] = (uint32_t)capture_job_start((int)msg_word(m, 3), (int)msg_word(m, 4), name,
+                                               size ? m->data + 48 : 0, size, msg_word(m, 5));
+    } else if (op == 7) {
+        capture_job_cancel();
+        w[1] = 0;
+    } else if (op == 1) {
         uint32_t first = msg_word(m, 3), count = msg_word(m, 4);
         if (!rec_state.held || m->len < 20 || count > REC_CHUNK || first > rec_state.n || count > rec_state.n - first) {
             reply(m->cmd, 0, 0);

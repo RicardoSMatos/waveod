@@ -17,6 +17,16 @@
 #define CAPTURE_BLOB    0x2288                  /* the capture as the analysis writes it (header from word 5) */
 #define CAPTURE_REGIONS 4
 #define CAPTURE_TUNE_BUDGET 200                 /* capture_tune's scores for a capture: about 5 minutes on the pedal */
+#define CAPTURE_SLOT    0x2000                  /* a Clone slot's bytes (capture_slot) */
+#define CAPTURE_LATENCY_MAX 2048                /* capture_latency's longest lag (46 ms) */
+
+/* the analysis' scale against the chain's: it was made for a unit whose samples reach its converters' full scale at
+   CAPTURE_SCALE times the chain's (blocks/clone: the original's captures), and for its test signal at CAPTURE_LEVEL
+   there. So the device is driven with the signal at CAPTURE_LEVEL / CAPTURE_SCALE of the chain's scale, the analysis
+   runs on the signal made again at CAPTURE_LEVEL and the recording times CAPTURE_SCALE, and capture_slot brings the
+   capture back to the chain's levels: then a Clone at Gain 50 plays as loud as the device. */
+#define CAPTURE_SCALE   4.2254
+#define CAPTURE_LEVEL   3.75f
 
 struct capture_region {
     void *base;
@@ -69,6 +79,20 @@ int capture_tune(const float *sent, const float *ret, uint32_t n, uint32_t laten
                  struct fit_tune_info *info);
 
 void capture_get_stats(struct capture_stats *s);
+
+/* the loop's latency in a recording of the test signal: ret's lag behind sent (the same scale or not: the match is
+   normalised) in 0 .. CAPTURE_LATENCY_MAX - 1, the largest magnitude of their cross-correlation over 8192 samples of
+   the signal's noise (a device that inverts the polarity counts the same). -1 when nothing like the signal came back.
+   *match (may be 0): how alike, 0..1. Before capture_fit (which changes ret). */
+int capture_latency(const float *sent, const float *ret, uint32_t n, float *match);
+
+/* the Clone slot (CAPTURE_SLOT bytes) for the analysis' capture (CAPTURE_BLOB bytes): the long IR 2 Clone's (magic
+   "WVCL", blocks/clone/clone_long.h) at the chain's levels (FIR A times CAPTURE_SCALE, FIR B over it, each in
+   double then rounded once; the model is linear up to the saturation and after it, so that is all it takes), FIR A then FIR B in its data, FIR B cut to what the
+   slot keeps (2014 floats in all; its last 16 taps faded out when cut), the CRC-16 (Modbus, over 0x0c to the
+   record's end, big-endian at 8). Returns 0, or -1 when the capture is not one (its FIRs out of the record, or FIR A
+   longer than 256). */
+int capture_slot(const uint8_t *blob, uint8_t *slot);
 
 /* FNV-1a over bytes: the pedal's and the PC's runs compared stage by stage (tools/capture_test.py) */
 uint32_t capture_hash(const void *p, uint32_t bytes);

@@ -10,10 +10,14 @@
  * back; the name is written with the preset.
  *
  * Also a global EQ profile's name (ui->name_eq, from the EQ screen's profiles), stored at once.
+ * Also a Clone slot's name (ui->name_clone, from the capture screen), stored at once.
  *
  * Also the overclock's confirmation (ui->name_turbo, from GLOBAL's CPU CLOCK): a warning on top first, then the
  * word TURBO typed and Done turn it on; anything else typed stays here, EXIT leaves it off.
  */
+#include "engine/audio_engine.h"
+#include "fw/ir_fs.h"
+#include "fw/ir_store.h"
 #include "model/eq_profile.h"
 #include "model/favorites.h"
 #include "model/settings.h"
@@ -38,6 +42,7 @@
 #define KEY_W     ((UI_W - 2 * UI_GUTTER - 9 * KEY_GAP) / 10)
 #define PITCH_X   (KEY_W + KEY_GAP)
 #define C_PRESSED C_EDGE                    /* a key under the finger */
+#define CLONE_NAME_MAX 16                   /* a Clone slot's name (its field keeps 17, the last 0 here) */
 
 static const char *const letters[4] = { "1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.'/" };
 
@@ -155,6 +160,14 @@ static void finish(struct ui_ctx *ui, int keep)
     if (ui->name_turbo) {
         if (keep && !turbo_done(ui))
             return;                         /* another word: the keyboard stays */
+    } else if (keep && ui->name_clone >= 0) {
+        char name[IR_FS_NAME_LEN + 1];
+        memset(name, 0, sizeof name);
+        memcpy(name, s.name, strlen(s.name) < IR_FS_NAME_LEN ? strlen(s.name) : IR_FS_NAME_LEN);
+        int flash = engine_flash_begin();   /* the audio plays on: nothing in it reads the flash */
+        irfs_rename(IRFS_CLONE, ui->name_clone, name);
+        engine_flash_end(flash);
+        ui_changed();
     } else if (keep && ui->name_eq >= 0) {
         if (eq_profile_rename(ui->name_eq, s.name))
             ui_toast(T(MSG_EQ_SAVE_FAILED));
@@ -184,6 +197,7 @@ static void finish(struct ui_ctx *ui, int keep)
     ui->name_fav_slot = ui->name_fav = -1;
     ui->name_turbo = 0;
     ui->name_eq = -1;
+    ui->name_clone = -1;
     ui_back();
 }
 
@@ -265,7 +279,13 @@ static void enter(struct ui_ctx *ui)
         return;
     }
     ui->name_turbo = 0;
-    if (ui->name_eq >= 0) {
+    if (ui->name_clone >= 0) {
+        char name[IR_FS_NAME_LEN + 1];
+        memset(s.name, 0, sizeof s.name);
+        if (ir_fs_name(1, ui->name_clone, name) == 0)
+            memcpy(s.name, name, strlen(name) < CLONE_NAME_MAX ? strlen(name) : CLONE_NAME_MAX);
+        s.max = CLONE_NAME_MAX;
+    } else if (ui->name_eq >= 0) {
         memset(s.name, 0, sizeof s.name);
         eq_profile_name(ui->name_eq, s.name);
         s.max = EQ_PROFILE_NAME;
@@ -303,6 +323,9 @@ static void bar(struct ui_ctx *ui)
     if (ui->name_turbo) {
         lv_snprintf(note, sizeof note, T(MSG_TURBO_NOTE), settings_cpu_mhz[ui->name_turbo]);
         lv_snprintf(title, sizeof title, "%s", T(MSG_TURBO_BAR));
+    } else if (ui->name_clone >= 0) {
+        lv_snprintf(title, sizeof title, T(MSG_NAME_BAR_CLONE), ui->name_clone + 1);
+        note[0] = 0;
     } else if (ui->name_eq >= 0) {
         lv_snprintf(title, sizeof title, T(MSG_NAME_BAR_EQ), ui->name_eq + 1);
         note[0] = 0;
@@ -416,6 +439,7 @@ static void leave(struct ui_ctx *ui)
     ui->name_fav_slot = ui->name_fav = -1;
     ui->name_turbo = 0;
     ui->name_eq = -1;
+    ui->name_clone = -1;
 }
 
 const struct screen screen_name = { create, enter, refresh, input, leave };

@@ -74,6 +74,7 @@ enum fit_tune_status {
 
 struct fit_tune_info {
     int evals;                          /* the scores computed */
+    int stopped;                        /* the progress hook ended the search (fit_progress): the record unchanged */
     int delay;                          /* the recording's delay against the clone the stage settled on (samples) */
     double start, end;                  /* the search's score (dB) at its start and its best */
     double check_before, check_after;   /* the check (dB): the analysis' clone and the tuned one */
@@ -89,6 +90,14 @@ struct fit_tune_info {
 
 /* the clock fit_tune reads for those figures (ms; the caller's: 0 for none) */
 extern uint32_t (*fit_clock)(void);
+
+/* the caller's progress hook (0 for none), called every few seconds: in the analysis with stage 0 (done: its steps so
+   far out of FIT_STEPS), in the tuning with stage 1 (done: the scores so far out of the budget; 0 in the delay's
+   search). A nonzero return in the tuning ends its search there and skips its check: the record then keeps the
+   analysis' clone and the caller is to drop it. The hook changes nothing in the result otherwise; it must not touch
+   the analysis' memory or its buffers. */
+#define FIT_STEPS 13
+extern int (*fit_progress)(int stage, int done, int total);
 
 /* the tuning of rec (fit_analysis' result) with the same buffers fit_analysis had (after it: ret detrended), at most
    `budget` scores (300: about the gain there is). info may be NULL. Returns an enum fit_tune_status. */

@@ -108,6 +108,7 @@ struct tune {
     float *z, *eq, *fir_a, *fir_b;      /* z: the clone without FIR B on the search's parts, weighted */
     double *r, *c, *lv_f, *lv_b, *lv_x; /* the correlations; Levinson's vectors */
     int evals, budget;
+    int stop;                           /* the caller's progress hook asked to end (fit_progress) */
     struct fit_tune_info *info;         /* its time figures, added up */
     double best;                        /* the best score so far, its parameters, its FIR B */
     double best_q[TUNE_PARAMS];
@@ -578,6 +579,10 @@ static double score(struct tune *t, const double *q)
     if (t->evals >= t->budget)
         return TUNE_BAD;
     t->evals++;
+    if (fit_progress && fit_progress(1, t->evals, t->budget)) {
+        t->stop = 1;                    /* the search ends here: no more scores */
+        t->budget = t->evals;
+    }
     struct fit_iir in;
     uint32_t t0 = now();
     tune_model(t, q, &in, t->fir_a);
@@ -872,6 +877,8 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
         ds[k] = fit_fir_b(t, t->fir_b);
         if (ds[k] < dbest)
             dbest = ds[k];
+        if (fit_progress)
+            fit_progress(1, 0, budget);
     }
     if (TUNE_DELAY_STEP > 2) {          /* below the first coarse delay within 0.1 dB, the fine ones */
         int k0 = 0;
@@ -909,6 +916,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
         powell(t, q, info->start);
     }
     info->evals = t->evals;
+    info->stopped = t->stop;
     info->end = silent ? 0.0 : t->best;
     data_free(&t->d);
     fit_free(t->z);
@@ -916,7 +924,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
     t->tspec = 0;
 
     uint32_t tm1 = now();
-    if (!silent) {
+    if (!silent && !t->stop) {
         /* the check: the analysis' clone against the tuned one */
         struct tune_data cd;
         data_build(&cd, sent, r, &CHECK_PART, 1, delay);

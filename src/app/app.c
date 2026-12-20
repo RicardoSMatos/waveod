@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "app/capture_job.h"
 #include "app/recovery.h"
 #include "engine/audio_engine.h"
 #include "engine/cabir.h"
@@ -117,6 +118,7 @@ void app_step(void)
     safety_feed();
     if (editor_update_step())               /* a firmware update owns the loop (editor/wv_fw_msgs.c) */
         return;
+    capture_job_step();                     /* a capture booked: it owns the loop for minutes (app/capture_job.h) */
     struct input_event ev[MAX_EVENTS];
     int n = input_poll(ev, MAX_EVENTS);
     for (int i = 0; i < n; i++)

@@ -3,6 +3,7 @@
 # shared by the firmware and the simulator
 set(WAVEOD_APP_SOURCES
     app/app.c
+    app/capture_job.c
     app/recovery.c
     dsp/biquad.c
     dsp/global_eq.c
@@ -18,6 +19,7 @@ set(WAVEOD_APP_SOURCES
     blocks/fx_loop.c
     blocks/clone/clone_fw.c
     capture/capture.c
+    capture/capture_run.c
     capture/fit.c
     capture/fit_dsp.c
     capture/fit_fft.c
@@ -56,6 +58,7 @@ set(WAVEOD_APP_SOURCES
     engine/chain_prog.c
     engine/drums.c
     engine/latency.c
+    engine/capture_monitor.c
     engine/modulators.c
     engine/looper.c
     engine/module_loader.c
@@ -115,6 +118,8 @@ set(WAVEOD_APP_SOURCES
     ui/screens/scr_link.c
     ui/screens/scr_target.c
     ui/screens/scr_latency.c
+    ui/screens/scr_utils.c
+    ui/screens/scr_capture.c
     ui/screens/scr_exp_cal.c
     ui/screens/scr_presets.c
     ui/screens/scr_bank.c
@@ -236,12 +241,12 @@ set(WAVEOD_TESTED_SOURCES
     capture/capture.c capture/fit.c capture/fit_dsp.c capture/fit_fft.c capture/fit_match.c capture/fit_math.c
     capture/fit_model.c capture/fit_ramp.c capture/fit_refine.c capture/fit_signal.c capture/fit_smooth.c
     capture/fit_spectrum.c
-    capture/fit_tune.c
+    capture/fit_tune.c capture/capture_run.c
 )
 
 # the audio path through the real engine (tests/test_engine_io.c; the unit tests fake the engine)
 set(WAVEOD_ENGINE_TESTED_SOURCES
-    engine/audio_engine.c model/io_volume.c model/settings.c dsp/biquad.c dsp/global_eq.c dsp/io_filter.c
+    engine/audio_engine.c engine/capture_monitor.c blocks/clone/clone.c model/io_volume.c model/settings.c dsp/biquad.c dsp/global_eq.c dsp/io_filter.c
     fw/globals_default.c engine/looper.c engine/latency.c engine/scope.c engine/drums.c engine/modulators.c engine/overload.c
     ui/i18n.c ui/i18n_msgs.c
 )

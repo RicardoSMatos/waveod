@@ -41,7 +41,14 @@ void plat_enter_bootloader(uint32_t delay_ms)
 static uint32_t now_ms;
 
 uint32_t time_ms(void) { return now_ms; }
-void time_delay_ms(uint32_t ms) { now_ms += ms; }
+void (*host_on_delay)(uint32_t ms);       /* main_host.c: the audio of that time runs, as the interrupt would */
+void time_delay_ms(uint32_t ms)
+{
+    if (host_on_delay)
+        host_on_delay(ms);
+    else
+        now_ms += ms;
+}
 void time_delay_us(uint32_t us) { (void)us; }
 uint32_t time_cycles(void) { return 0; }
 void host_time_advance(uint32_t ms) { now_ms += ms; }

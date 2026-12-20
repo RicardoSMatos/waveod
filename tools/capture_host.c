@@ -10,6 +10,9 @@
  *   capture_host device CAPTURE IN.f32 LATENCY OUT.f32   IN played through a Clone capture, LATENCY samples late
  *   capture_host fit SENT.f32 RET.f32 LATENCY CAB OUT.tone [--pedal] [--tune BUDGET]   (--tune: then fit_tune)
  *   capture_host seq ...                                 several runs in one process (see below)
+ *   capture_host latency SENT.f32 RET.f32               capture_latency: the lag and the match
+ *   capture_host slot CAPTURE OUT                        capture_slot: the Clone slot for an analysis' capture
+ *   capture_host run DEVICE LATENCY CAB BUDGET OUT.slot [--pedal]   capture_run with a Clone capture as the device
  *
  * --pedal: the heap is the pedal's areas at their sizes (the looper buffer, the module buffer pool and the SDRAM
  * after it); without, one area of 64 MB. Prints the result, the fit's status, the heap's peak and the time.
@@ -33,6 +36,7 @@ static void dump_heap(void);
 #include "capture/fit_smooth.c"
 #include "capture/fit_spectrum.c"
 #include "capture/fit_tune.c"
+#include "capture/capture_run.c"
 #include "blocks/clone/clone.c"
 
 /* the pedal's areas (board/qme200/qme200.ld, engine/pools.c): the looper buffer (.looper, 15.1 MB in the firmware's map), the module buffer pool 0x81321000 and the
@@ -92,6 +96,59 @@ int main(int argc, char **argv)
         static uint8_t state_pool[PEDAL_STATE];
         struct capture_region fr = { state_pool, PEDAL_STATE };
         capture_fast(&fr);
+    }
+    if (argc > 3 && !strcmp(argv[1], "latency")) {
+        uint32_t ns, nr2;
+        float *s = readf(argv[2], &ns), *rt = readf(argv[3], &nr2), m;
+        int lag = capture_latency(s, rt, ns < nr2 ? ns : nr2, &m);
+        printf("latency %d match %.4f\n", lag, (double)m);
+        return 0;
+    }
+    if (argc > 3 && !strcmp(argv[1], "slot")) {
+        static uint8_t blob[CAPTURE_BLOB], slot[CAPTURE_SLOT];
+        FILE *f = fopen(argv[2], "rb");
+        if (!f) {
+            perror(argv[2]);
+            return 1;
+        }
+        size_t got = fread(blob, 1, sizeof blob, f);
+        fclose(f);
+        if (got < 0x88 || capture_slot(blob, slot)) {
+            fprintf(stderr, "not a capture\n");
+            return 2;
+        }
+        FILE *o = fopen(argv[3], "wb");
+        fwrite(slot, 1, sizeof slot, o);
+        fclose(o);
+        return 0;
+    }
+    if (argc > 6 && !strcmp(argv[1], "run")) {
+        static uint8_t dev[0x4000];
+        FILE *f = fopen(argv[2], "rb");
+        if (!f) {
+            perror(argv[2]);
+            return 1;
+        }
+        static struct capture_run cr;
+        cr.dev = dev;
+        cr.dev_size = (uint32_t)fread(dev, 1, sizeof dev, f);
+        fclose(f);
+        cr.dev_latency = (uint32_t)atoi(argv[3]);
+        cr.cab = atoi(argv[4]);
+        cr.budget = atoi(argv[5]);
+        clock_t c0 = clock();
+        int e = capture_run(&cr);
+        printf("run: result %d, latency %d match %.4f, tuned %d (%d scores, %.2f -> %.2f dB, delay %d), %.1f s\n", e,
+               cr.latency, (double)cr.match, cr.tuned, cr.tune.evals, cr.tune.start, cr.tune.end, cr.tune.delay,
+               (double)(clock() - c0) / CLOCKS_PER_SEC);
+        printf("hashes: sent %08x ret %08x analysis %08x tuned %08x slot %08x\n", cr.hash[0], cr.hash[1], cr.hash[2],
+               cr.hash[3], cr.hash[4]);
+        if (!e) {
+            FILE *o = fopen(argv[6], "wb");
+            fwrite(cr.slot, 1, sizeof cr.slot, o);
+            fclose(o);
+        }
+        return e;
     }
     if (argc > 4 && !strcmp(argv[1], "signal")) {
         float *s = capture_buffer(CAPTURE_FRAMES);

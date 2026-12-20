@@ -25,6 +25,7 @@ extern int host_restarts;                       /* and for a plain restart (plat
 
 /* time */
 void host_time_advance(uint32_t ms);
+extern void (*host_on_delay)(uint32_t ms);  /* time_delay_ms's: 0 = the time alone moves */
 
 /* controls */
 void host_buttons_set(uint32_t mask, int pressed);

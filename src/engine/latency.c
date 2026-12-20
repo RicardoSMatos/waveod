@@ -294,6 +294,13 @@ int latency_record_done(uint32_t *peak)
     return 1;
 }
 
+uint32_t latency_record_pos(uint32_t *peak)
+{
+    if (peak)
+        *peak = rec.peak;
+    return rec.pos;
+}
+
 void latency_record_cancel(void)
 {
     rec.on = 0;

@@ -26,6 +26,14 @@ static inline float st_fma(float a, float b, float c)
 
 static inline double st_fmad(double a, double b, double c)
 {
+#if !defined(__arm__)
+    /* the PC's C library (MinGW's software fma) gives a NaN for a subnormal operand, which an IIR's state decaying
+       in silence reaches (blocks/clone: the input IIR); there the product rounded first changes nothing that
+       matters. The pedal's VFMA has no such case. */
+    if (__builtin_fabs(a) < 2.2250738585072014e-308 || __builtin_fabs(b) < 2.2250738585072014e-308 ||
+        __builtin_fabs(c) < 2.2250738585072014e-308)
+        return a * b + c;
+#endif
 #if defined(__clang__)
     return __builtin_elementwise_fma(a, b, c);
 #else

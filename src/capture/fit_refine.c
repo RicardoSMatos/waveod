@@ -143,6 +143,7 @@ void fit_refine(struct fit *f, const float *x, const float *ref, int n, int pass
 
     float rate = 1.0f, best = 100.0f;
     for (int pass = 0; pass < passes; pass++) {
+        fit_step();
         /* 1. the correction */
         refine_correction_power(w.corr, w.taper, rate, nbins);
         float next_rate = rate * 0.9f;

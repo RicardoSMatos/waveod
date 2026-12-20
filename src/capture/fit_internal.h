@@ -13,6 +13,9 @@
 #include "capture/fit_fft.h"
 #include "capture/fit_math.h"
 
+/* the analysis' next step done: fit_progress told (fit.c) */
+void fit_step(void);
+
 #define FIT_MEL_N 512                   /* the points of the mel grid the refinement scores its passes on */
 
 /* the analysis' state */

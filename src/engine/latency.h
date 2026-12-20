@@ -73,6 +73,7 @@ const char *latency_route_name(int route);      /* "Out L » input" */
 int latency_record_start(const float *sent, float *ret, uint32_t n);
 int latency_record_done(uint32_t *peak);
 void latency_record_cancel(void);
+uint32_t latency_record_pos(uint32_t *peak);    /* the frames recorded so far, the peak so far (while it runs) */
 
 /* ---- audio interrupt (engine_audio) */
 

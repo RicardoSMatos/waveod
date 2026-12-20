@@ -4,6 +4,7 @@
 #include "dsp/global_eq.h"
 #include "dsp/io_filter.h"
 #include "engine/drums.h"
+#include "engine/capture_monitor.h"
 #include "engine/latency.h"
 #include "engine/looper.h"
 #include "engine/overload.h"
@@ -82,6 +83,7 @@ static struct {
                                                volume x full scale; current */
     float jret;                             /* the FX return's volume, current */
     float fade;                             /* the chain's output, 0..1, ramps in after a resume */
+    uint8_t mon_was;                        /* the capture screen's A/B played the last block */
     float out_fade;                         /* the output, 0..1: down with the chain, up while a tail rings */
     struct spill spill[SPILL_TAILS];
     struct chain *volatile spill_req;       /* main loop -> interrupt: take this tail */
@@ -806,16 +808,32 @@ void engine_audio(const int32_t *in, int32_t *out, int frames)
     /* after a suspend request one more block is processed while the chain's output ramps to silence; after a
        resume it fades in over four blocks. The output follows, unless a tail is ringing. */
     int run = eng.running || eng.want_run;
-    int processed = run && eng.chain && !eng.mute;
+    int mon = capmon_active();                  /* the capture screen's A/B plays instead (engine/capture_monitor.h) */
+    int mon_in = mon && !eng.mon_was;           /* its first block: the chain plays one more, fading out */
+    if (!mon && eng.mon_was)                    /* the A/B faded out: the chain comes back in as after a resume */
+        eng.fade = 0.0f;
+    eng.mon_was = (uint8_t)mon;
+    int processed = run && eng.chain && !eng.mute && (!mon || mon_in);
     if (processed)                              /* kept between two presets: AUX IN stays off the outputs */
         eng.aux_chain = (uint8_t)chain_uses(eng.chain, CSRC_AUX);
     /* the modulators move their knobs only while the chain plays (not while it is being built) */
     mods_run(processed ? eng.chain : 0, eng.io, frames, eng.chain ? eng.chain->beat_ms : 500);
     mark(ESEC_PRE);
-    if (processed)
+    if (processed) {
         chain_process(eng.chain, eng.io, eng.aux, eng.extra, frames, eng.no_cab);
-    else
+        if (mon_in) {
+            float g = 1.0f, dg = -1.0f / (float)frames;
+            for (int f = 0; f < frames; f++) {
+                g += dg;
+                eng.io[2 * f] *= g;
+                eng.io[2 * f + 1] *= g;
+            }
+        }
+    } else {
         memset(eng.io, 0, sizeof(float) * 2 * (unsigned)frames);
+    }
+    if (mon && run && !eng.mute)                /* off (its first block) it leaves the chain's fade-out */
+        capmon_block(in, eng.dry, eng.io, frames);
     mark(ESEC_CHAIN);
     if (lat_chain)
         latency_chain_out(eng.io, frames);
@@ -879,6 +897,8 @@ void engine_audio(const int32_t *in, int32_t *out, int frames)
     eng.fade = fade_to;
     eng.out_fade = out_to;
     mark(ESEC_DAC);
+    if (mon)
+        capmon_io(out, frames);
     latency_io(in, out, frames);
 
     struct engine_stats *st = &eng.stats;

@@ -214,6 +214,16 @@ static int fit_record_finite(const struct fit_record *rec)
 
 /* ================================================================== the analysis */
 
+int (*fit_progress)(int stage, int done, int total);
+static int steps;                       /* the analysis' steps done (fit_step) */
+
+void fit_step(void)
+{
+    steps++;
+    if (fit_progress)
+        fit_progress(0, steps, FIT_STEPS);
+}
+
 int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int nocab, struct fit_record *rec)
 {
     /* the sizes need FFTs of at most FIT_FFT_MAX points and the record room for both FIRs: 44.1 kHz at most */
@@ -222,6 +232,7 @@ int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int 
     if (latency < 0 || n - latency < 50 * fs)           /* the chirps end at 50 s */
         return FIT_TOO_SHORT;
 
+    steps = 0;
     /* 1. the setup and the parts */
     struct fit *f = fit_alloc_fast((uint32_t)sizeof *f);         /* its FFT work arrays: hot */
     memset(f, 0, sizeof *f);
@@ -234,15 +245,18 @@ int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int 
 
     /* 2. the ramp -> the saturation */
     fit_ramp(parts.sent, parts.ret, sat32(parts.ramp_len), f->fs, f->sat);
+    fit_step();
 
     /* 3. the noise -> the model's response */
     uint32_t bytes = (uint32_t)f->nbins << 2;
     float *lin = fit_alloc(bytes);
     fit_model_response(f, parts.sent_noise, parts.ret_noise, sat32(parts.noise_len), lin);
+    fit_step();
 
     /* 4. the sweep -> the spectrum match */
     float *s1 = fit_alloc(bytes), *s2 = fit_alloc(bytes), *s3 = fit_alloc(bytes);
     fit_match_sweep(f, parts.sent_sweep, parts.ret_sweep, sat32(parts.sweep_len), lin, s1, s2, s3);
+    fit_step();
 
     /* 5. the curves */
     float *ones = fit_alloc(bytes), *taper = fit_alloc(bytes);

@@ -14,6 +14,7 @@
 #include <string.h>
 #include "capture/capture.h"
 #include "capture/fit.h"
+#include "capture/fit_math.h"
 #include "platform/sdram_code.h"
 
 /* ------------------------------------------------------------------ the heap */
@@ -259,4 +260,99 @@ uint32_t capture_hash(const void *p, uint32_t bytes)
 void capture_get_stats(struct capture_stats *s)
 {
     *s = st;
+}
+
+/* ------------------------------------------------------------------ the latency, the slot */
+
+#define LAT_FROM    (8u * CAPTURE_RATE)     /* in the noise (6 .. 21 s) */
+#define LAT_LEN     8192u
+
+int capture_latency(const float *sent, const float *ret, uint32_t n, float *match)
+{
+    if (match)
+        *match = 0.0f;
+    if (n < LAT_FROM + LAT_LEN + CAPTURE_LATENCY_MAX)
+        return -1;
+    const float *s = sent + LAT_FROM, *r = ret + LAT_FROM;
+    double ss = 0.0, rr = 0.0;
+    for (uint32_t i = 0; i < LAT_LEN; i++) {
+        ss += (double)s[i] * (double)s[i];
+        rr += (double)r[i] * (double)r[i];
+    }
+    double best = 0.0;
+    int lag = -1;
+    for (uint32_t k = 0; k < CAPTURE_LATENCY_MAX; k++) {
+        if (k) {                            /* the window's energy moved one sample on */
+            rr += (double)r[k + LAT_LEN - 1] * (double)r[k + LAT_LEN - 1] - (double)r[k - 1] * (double)r[k - 1];
+            if (rr < 0.0)
+                rr = 0.0;
+        }
+        if (!(rr > 1e-20))
+            continue;
+        double c = 0.0;
+        for (uint32_t i = 0; i < LAT_LEN; i++)
+            c += (double)s[i] * (double)r[i + k];
+        c = c * c / rr;
+        if (c > best) {
+            best = c;
+            lag = (int)k;
+        }
+    }
+    if (!(ss > 1e-20) || lag < 0)
+        return -1;
+    double m = best / ss;                   /* the correlation coefficient, squared */
+    float rho = (float)cm_sqrt(m > 1.0 ? 1.0 : m > 0.0 ? m : 0.0);
+    if (match)
+        *match = rho;
+    return rho >= 0.05f ? lag : -1;
+}
+
+#define SLOT_DATA   0x88u
+#define SLOT_FLOATS ((CAPTURE_SLOT - SLOT_DATA) / 4u)
+#define SLOT_FADE   16
+
+static uint32_t slot_rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static void slot_wr32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+static float slot_rdf(const uint8_t *p) { union { uint32_t u; float f; } x = { slot_rd32(p) }; return x.f; }
+static void slot_wrf(uint8_t *p, float v) { union { float f; uint32_t u; } x = { v }; slot_wr32(p, x.u); }
+
+int capture_slot(const uint8_t *blob, uint8_t *slot)
+{
+    int32_t off_a = (int32_t)slot_rd32(blob + 0x78), len_a = (int32_t)slot_rd32(blob + 0x7c);
+    int32_t off_b = (int32_t)slot_rd32(blob + 0x80), len_b = (int32_t)slot_rd32(blob + 0x84);
+    const int32_t room = (CAPTURE_BLOB - (int32_t)SLOT_DATA) / 4;
+    if (len_a < 1 || len_a > 256 || len_b < 1 || off_a < 0 || off_b < 0 || off_a > room - len_a ||
+        off_b > room - len_b)
+        return -1;
+    int32_t keep = (int32_t)SLOT_FLOATS - len_a;
+    keep = len_b < keep ? len_b : keep;
+    static uint8_t out[CAPTURE_BLOB];       /* the whole record: the CRC runs to its end */
+    memset(out, 0, sizeof out);
+    memcpy(out, "WVCL", 4);
+    memcpy(out + 0x14, blob + 0x14, 0x68 - 0x14);   /* the data's size, the IIRs */
+    memcpy(out + 0x68, blob + 0x68, 16);    /* the saturation as it is: FIR A and FIR B carry the scale */
+    slot_wr32(out + 0x78, 0);
+    slot_wr32(out + 0x7c, (uint32_t)len_a);
+    slot_wr32(out + 0x80, (uint32_t)len_a);
+    slot_wr32(out + 0x84, (uint32_t)keep);
+    for (int32_t i = 0; i < len_a; i++)
+        slot_wrf(out + SLOT_DATA + 4u * (uint32_t)i,
+            (float)((double)slot_rdf(blob + SLOT_DATA + 4u * (uint32_t)(off_a + i)) * CAPTURE_SCALE));
+    for (int32_t i = 0; i < keep; i++) {
+        double v = (double)slot_rdf(blob + SLOT_DATA + 4u * (uint32_t)(off_b + i)) / CAPTURE_SCALE;
+        int n = keep < SLOT_FADE ? keep : SLOT_FADE;
+        if (keep < len_b && i >= keep - n)  /* cut: half a cosine over the last taps (studio clonecap.py) */
+            v *= 0.5 * (1.0 + cm_cos(3.141592653589793 * (double)(i - (keep - n) + 1) / (double)(n + 1)));
+        slot_wrf(out + SLOT_DATA + 4u * (uint32_t)(len_a + i), (float)v);
+    }
+    uint32_t c = 0xFFFFu;
+    for (uint32_t i = 0x0c; i < CAPTURE_BLOB; i++) {
+        c ^= out[i];
+        for (int b = 0; b < 8; b++)
+            c = c & 1u ? (c >> 1) ^ 0xA001u : c >> 1;
+    }
+    out[8] = (uint8_t)(c >> 8);
+    out[9] = (uint8_t)c;
+    memcpy(slot, out, CAPTURE_SLOT);
+    return 0;
 }

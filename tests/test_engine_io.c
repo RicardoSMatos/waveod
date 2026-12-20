@@ -41,6 +41,7 @@ void chain_process(struct chain *c, float *io, float *aux, float **extra, int fr
 void chain_bypass_all(struct chain *c) { (void)c; }
 int audio_streaming(void) { return 0; }    /* the blocks run when the test asks */
 uint32_t time_ms(void) { return test_now; }
+void time_delay_ms(uint32_t ms) { test_now += ms; }
 uint32_t time_cycles(void) { return 0; }
 int usb_audio_play(float *frames, int n)
 {
