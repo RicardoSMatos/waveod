@@ -92,10 +92,10 @@ int capture_run(struct capture_run *r)
     int e = capture_fit(sent, ret, n, (uint32_t)r->latency, r->cab, blob);
     r->hash[1] = capture_hash(ret, n * 4u);
     r->hash[2] = capture_hash(blob, CAPTURE_BLOB);
+    if (r->cancel && *r->cancel)            /* also an analysis the progress hook stopped */
+        return RUN_CANCELLED;
     if (e)
         return e == CAPTURE_NO_MEMORY ? RUN_NO_MEMORY : RUN_FAILED;
-    if (r->cancel && *r->cancel)
-        return RUN_CANCELLED;
     if (r->budget > 0) {
         r->tuned = capture_tune(sent, ret, n, (uint32_t)r->latency, r->cab, r->budget, blob, &r->tune);
         if (r->tune.stopped)                /* the progress hook ended it: dropped */

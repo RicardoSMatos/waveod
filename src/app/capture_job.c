@@ -11,6 +11,7 @@
 #include "engine/latency.h"
 #include "engine/looper.h"
 #include "engine/pools.h"
+#include "editor/editor.h"
 #include "fw/ir_fs.h"
 #include "input/input.h"
 #include "model/rig.h"
@@ -99,6 +100,15 @@ void capture_job_on_draw(void (*fn)(void))
     job.draw = fn;
 }
 
+static void (*on_start)(void);
+
+void capture_job_on_start(void (*fn)(void))
+{
+    on_start = fn;
+}
+
+int capture_job_running(void) { return job.running; }
+
 /* ---------------------------------------------------------------- while it runs */
 
 /* where it is: a stage, done of total in it; the screen redrawn now and then; EXIT read. Nonzero: stop. */
@@ -111,6 +121,7 @@ static int pump(int stage, int done, int total)
             job.cancel = 1;
     sysmon_poll();
     recovery_thermal(app_settings());       /* the overclock off when too hot: minutes at full load */
+    editor_capture_poll();                  /* the editor asks how it goes (or stops it): nothing else */
 
     uint32_t base = stage == CJ_RECORDING ? 0u : stage == CJ_ANALYSING ? T_REC : stage == CJ_TUNING ? T_REC + T_FIT
                                                                                                        : T_TOTAL;
@@ -192,6 +203,8 @@ void capture_job_step(void)
 {
     if (!job.booked)
         return;
+    if (!job.draw && on_start)              /* booked from the editor: its screen shown, which hooks the redraw */
+        on_start();
     job.booked = 0;
     job.running = 1;
     job.t0 = time_ms();

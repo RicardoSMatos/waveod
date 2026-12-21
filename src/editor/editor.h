@@ -21,6 +21,10 @@ void editor_feed(const uint8_t *buf, int n);
 /* requests, pending notifications */
 void editor_poll(void);
 
+/* while a capture runs (app/capture_job.h; its turns call this): the USB read and the replies sent, for the messages
+   editor_capture_allows lets in, no notifications (the module buffers are the capture's heap meanwhile) */
+void editor_capture_poll(void);
+
 /* the master knob as the editor reports it (0..1) */
 void editor_set_master(float level);
 

@@ -15,6 +15,9 @@
 
 /* the analysis' next step done: fit_progress told (fit.c) */
 void fit_step(void);
+int fit_report(int stage, int done, int total);    /* fit_progress through here: nonzero once it asked to stop */
+void fit_poll(void);                                /* fit_report again when 100 ms went by (fit_clock) */
+int fit_stopped(void);
 
 #define FIT_MEL_N 512                   /* the points of the mel grid the refinement scores its passes on */
 

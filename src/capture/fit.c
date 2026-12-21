@@ -216,12 +216,35 @@ static int fit_record_finite(const struct fit_record *rec)
 
 int (*fit_progress)(int stage, int done, int total);
 static int steps;                       /* the analysis' steps done (fit_step) */
+static struct {
+    int stage, done, total;             /* the last report, repeated by fit_poll */
+    uint32_t at;                        /* when (fit_clock) */
+    int stopped;                        /* the hook asked to end */
+} rp;
+
+int fit_report(int stage, int done, int total)
+{
+    rp.stage = stage;
+    rp.done = done;
+    rp.total = total;
+    rp.at = fit_clock ? fit_clock() : 0u;
+    if (fit_progress && fit_progress(stage, done, total))
+        rp.stopped = 1;
+    return rp.stopped;
+}
+
+void fit_poll(void)
+{
+    if (fit_progress && fit_clock && fit_clock() - rp.at >= 100u)
+        fit_report(rp.stage, rp.done, rp.total);
+}
+
+int fit_stopped(void) { return rp.stopped; }
 
 void fit_step(void)
 {
     steps++;
-    if (fit_progress)
-        fit_progress(0, steps, FIT_STEPS);
+    fit_report(0, steps, FIT_STEPS);
 }
 
 int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int nocab, struct fit_record *rec)
@@ -233,7 +256,9 @@ int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int 
         return FIT_TOO_SHORT;
 
     steps = 0;
-    /* 1. the setup and the parts */
+    rp.stopped = 0;
+    fit_report(0, 0, FIT_STEPS);
+    /* 1. the setup and the parts (a stop leaves what it took of the capture heap: capture_begin starts it anew) */
     struct fit *f = fit_alloc_fast((uint32_t)sizeof *f);         /* its FFT work arrays: hot */
     memset(f, 0, sizeof *f);
     fit_sizes(f, fs, nocab);
@@ -246,17 +271,23 @@ int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int 
     /* 2. the ramp -> the saturation */
     fit_ramp(parts.sent, parts.ret, sat32(parts.ramp_len), f->fs, f->sat);
     fit_step();
+    if (rp.stopped)
+        return FIT_STOPPED;
 
     /* 3. the noise -> the model's response */
     uint32_t bytes = (uint32_t)f->nbins << 2;
     float *lin = fit_alloc(bytes);
     fit_model_response(f, parts.sent_noise, parts.ret_noise, sat32(parts.noise_len), lin);
     fit_step();
+    if (rp.stopped)
+        return FIT_STOPPED;
 
     /* 4. the sweep -> the spectrum match */
     float *s1 = fit_alloc(bytes), *s2 = fit_alloc(bytes), *s3 = fit_alloc(bytes);
     fit_match_sweep(f, parts.sent_sweep, parts.ret_sweep, sat32(parts.sweep_len), lin, s1, s2, s3);
     fit_step();
+    if (rp.stopped)
+        return FIT_STOPPED;
 
     /* 5. the curves */
     float *ones = fit_alloc(bytes), *taper = fit_alloc(bytes);
@@ -269,6 +300,8 @@ int fit_analysis(const float *sent, float *ret, int n, int latency, int fs, int 
     for (int p = 0; p < 3; p++) {
         int m = REFINE_ORDER[p].part;
         fit_refine(f, part_sent[m], part_ret[m], part_len[m], REFINE_ORDER[p].passes, s1, s2, s3, ones, taper);
+        if (rp.stopped)
+            return FIT_STOPPED;
     }
     fit_free(ones);
     fit_free(taper);

@@ -50,6 +50,7 @@ enum fit_status {
     FIT_NOT_FINITE,         /* the record has a NaN or an infinity (a silent or broken recording) */
     FIT_BAD_RATE,           /* fs outside FIT_RATE_MIN .. FIT_RATE_MAX: nothing done, the record untouched */
     FIT_TOO_SHORT,          /* fewer than 50 s of signal after the latency: nothing done, the record untouched */
+    FIT_STOPPED,            /* the progress hook asked to end (fit_progress): the record unfinished */
 };
 
 /* the test signal's first n samples at the rate fs, times level, into dst (51 s: 50 s and 1 s of silence); type 0 or
@@ -93,9 +94,10 @@ extern uint32_t (*fit_clock)(void);
 
 /* the caller's progress hook (0 for none), called every few seconds: in the analysis with stage 0 (done: its steps so
    far out of FIT_STEPS), in the tuning with stage 1 (done: the scores so far out of the budget; 0 in the delay's
-   search). A nonzero return in the tuning ends its search there and skips its check: the record then keeps the
-   analysis' clone and the caller is to drop it. The hook changes nothing in the result otherwise; it must not touch
-   the analysis' memory or its buffers. */
+   search); between those, from inside the work, about every 100 ms with the same figures (when fit_clock is set). A
+   nonzero return ends the analysis at its next step (FIT_STOPPED) and the tuning's search at its next score, its
+   check skipped: the record then keeps the analysis' clone and the caller is to drop it. The hook changes nothing
+   in the result otherwise; it must not touch the analysis' memory or its buffers. */
 #define FIT_STEPS 13
 extern int (*fit_progress)(int stage, int done, int total);
 

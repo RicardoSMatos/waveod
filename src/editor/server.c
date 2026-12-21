@@ -3,11 +3,14 @@
  * FUN_0003568C notification queue) and the pending work of the main loop.
  */
 #include "editor/server.h"
+#include "app/capture_job.h"
 #include "editor/link.h"
 #include "editor/lzo.h"
 #include "fw/ir_fs.h"
 #include "model/globals.h"
 #include "platform/time.h"
+#include "usb/usb_device.h"
+#include "usb/usb_midi.h"
 #include <stdarg.h>
 #include <string.h>
 #include "platform/sdram.h"
@@ -138,9 +141,23 @@ void globals_record(uint8_t out[GLOBALS_RECORD_SIZE])
 
 /* ---------------------------------------------------------------- dispatch (FUN_0003A084) */
 
+/* while a capture runs: who the pedal is, the display's picture and the capture's status or stop (0x1F00002D ops
+   6, 7), nothing that would read the chain or the flash it is about to write */
+static int capture_allows(const struct msg *m)
+{
+    if (!capture_job_running())
+        return 1;
+    if (m->cmd == CMD_WV_INFO || m->cmd == CMD_WV_SCREEN)
+        return 1;
+    uint32_t op = m->len >= 12 ? msg_word(m, 2) : 99u;
+    return m->cmd == CMD_WV_CAPTURE_REC && (op == 6 || op == 7);
+}
+
 static void dispatch(const struct msg *m)
 {
     if (!editor_update_allows(m->cmd))      /* a firmware update: the flash the others read is being written */
+        return;
+    if (!capture_allows(m))                 /* a capture: the module buffers are its heap */
         return;
     switch ((m->cmd & 0x0fffffffu) >> 24) {
     case 0: msg_preset(m); break;
@@ -210,4 +227,17 @@ void editor_poll(void)
 {
     link_poll();
     notify_flush();
+}
+
+void editor_capture_poll(void)
+{
+    static uint8_t buf[1024] SDRAM_BSS;
+    usb_device_poll();
+    for (int k = 0; k < 16; k++) {          /* what came (the MIDI router is not running meanwhile) */
+        int n = usb_midi_read(buf, sizeof buf);
+        if (n <= 0)
+            break;
+        editor_feed(buf, n);
+    }
+    link_poll();
 }

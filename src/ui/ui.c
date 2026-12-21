@@ -1,4 +1,5 @@
 #include "ui/ui.h"
+#include "app/capture_job.h"
 #include "model/modulation.h"
 #include "platform/display.h"
 #include "platform/sdram.h"
@@ -809,6 +810,12 @@ const char *ui_key_name(int key)
     return key >= 0 && key < CK_COUNT ? names[key] : "?";
 }
 
+/* a capture booked from the editor: its screen, which shows it as it goes */
+static void capture_started(void)
+{
+    ui_go(SCR_CAPTURE);
+}
+
 void ui_init(struct rig *rig, struct settings *settings, struct globals *globals)
 {
     lv_init();
@@ -854,6 +861,7 @@ void ui_init(struct rig *rig, struct settings *settings, struct globals *globals
     show(settings->scene_mode ? SCR_SCENE : globals->fs_group == FS_STOMP ? SCR_STOMP : SCR_PRESET);
     idle.at = time_ms();
     idle.master = input_pot(POT_MASTER);
+    capture_job_on_start(capture_started);
     boot_start();
 }
 

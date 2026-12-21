@@ -60,3 +60,10 @@ void capture_job_step(void);
 
 /* the screen's redraw while one runs (0: none) */
 void capture_job_on_draw(void (*fn)(void));
+
+/* a capture starting with no redraw hooked (booked from the editor): fn opens the screen that shows it, which hooks
+   its redraw (the UI's, set once) */
+void capture_job_on_start(void (*fn)(void));
+
+/* running: while it does the editor is served by capture_job_step's turns, for what editor_capture_allows lets in */
+int capture_job_running(void);

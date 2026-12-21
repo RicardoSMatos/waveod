@@ -579,7 +579,7 @@ static double score(struct tune *t, const double *q)
     if (t->evals >= t->budget)
         return TUNE_BAD;
     t->evals++;
-    if (fit_progress && fit_progress(1, t->evals, t->budget)) {
+    if (fit_report(1, t->evals, t->budget)) {
         t->stop = 1;                    /* the search ends here: no more scores */
         t->budget = t->evals;
     }
@@ -877,8 +877,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
         ds[k] = fit_fir_b(t, t->fir_b);
         if (ds[k] < dbest)
             dbest = ds[k];
-        if (fit_progress)
-            fit_progress(1, 0, budget);
+        fit_report(1, 0, budget);
     }
     if (TUNE_DELAY_STEP > 2) {          /* below the first coarse delay within 0.1 dB, the fine ones */
         int k0 = 0;

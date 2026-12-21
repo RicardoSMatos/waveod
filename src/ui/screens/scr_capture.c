@@ -349,12 +349,17 @@ static void enter(struct ui_ctx *ui)
     s.ui = ui;
     s.loaded_slot = -1;                     /* loaded again: the slot may have changed meanwhile */
     s.confirm = -1;
-    monitor_load();
-    monitor_set();
-    capture_job_on_draw(draw_now);
     struct cj_status st;
     capture_job_get(&st);
     s.seen = st.seq;
+    if (busy(&st)) {                        /* one booked from the editor opened this screen: shown as it goes */
+        s.slot = st.slot;
+        s.cab = st.cab;
+        s.show_result = 1;
+    }
+    monitor_load();
+    monitor_set();
+    capture_job_on_draw(draw_now);
 }
 
 static void leave(struct ui_ctx *ui)

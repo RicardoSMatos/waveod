@@ -3,6 +3,7 @@
  * table of cos / sin (2 pi j / FIT_FFT_MAX), each computed from an angle of at most pi / 4.
  */
 #include "capture/fit_fft.h"
+#include "capture/fit_internal.h"
 #include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
 
 /* sin and cos of x, |x| <= pi / 4, to double precision (Taylor series) */
@@ -92,6 +93,7 @@ static void fft_d(const struct fit_fft *t, double *re, double *im, uint32_t n, i
 
 void fit_fft_complex(struct fit_fft *t, float *re, float *im, int n, int inverse)
 {
+    fit_poll();                             /* the caller's progress hook now and then (fit.h) */
     for (int k = 0; k < n; k++) {
         t->re[k] = re[k];
         t->im[k] = im[k];
@@ -105,6 +107,7 @@ void fit_fft_complex(struct fit_fft *t, float *re, float *im, int n, int inverse
 
 void fit_fft_real(struct fit_fft *t, const float *in, float *out, int n)
 {
+    fit_poll();
     for (int k = 0; k < n; k++) {
         t->re[k] = in[k];
         t->im[k] = 0;
