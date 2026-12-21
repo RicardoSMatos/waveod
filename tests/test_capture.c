@@ -1,10 +1,14 @@
 /* The capture analysis (capture/capture.h, capture/fit.h): the test signal, a fit against a made-up target and its
    tuning, all bit for bit as recorded (the hashes below, the same on 32- and 64-bit PC builds and, for the fit, from
    the analysis' first version: they give the same bits on every build without fused multiply-adds, the pedal's
-   included), and the fit's refusals. */
+   included; the tuning's player has its own, written out and rounded once everywhere: blocks/amps/stock.h st_fma),
+   and the fit's refusals. */
 #include "test.h"
 #include "capture/capture.h"
 #include "capture/fit.h"
+#include "capture/fit_internal.h"
+#include "blocks/clone/clone_fast.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -75,6 +79,40 @@ void test_capture(void)
     CHECK(s.heap_live == 2u * (((CAPTURE_FRAMES * 4u + 15u) & ~15u) + 16u), "everything freed but the signals (%u)",
           s.heap_live);
 
+    /* the tuning's player (Clone Fast's, blocks/clone/clone_fast.h) against the analysis' model in double where it
+       can be (IIRs, FIR A) on 2 s of the noise, FIR A whole and cut to 100 taps, n not a multiple of 64 */
+    {
+        static struct fit fm;
+        memcpy(fm.sat, rec->sat, sizeof fm.sat);
+        int n = 2 * 44100 + 17, lens[2] = { rec->fir_a_len, 100 };
+        const float *x = sent + 6 * 44100 + 22050;
+        float *y = malloc((size_t)n * 4u), *z = malloc((size_t)n * 4u), *u = malloc((size_t)n * 4u);
+        void *play = malloc(clone_fast_play_size());
+        for (int k = 0; k < 2 && y && z && u && play; k++) {
+            const float *h = rec->data + rec->fir_a_off;
+            fit_iir_run(&rec->iir_in, x, u, n);
+            for (int i = 0; i < n; i++) {
+                double s = 0.0;
+                for (int j = 0; j < lens[k] && j <= i; j++)
+                    s += (double)h[j] * (double)u[i - j];
+                y[i] = (float)s;
+            }
+            fit_model_nonlinear(&fm, y, n, y);
+            fit_iir_run(&rec->iir_out, y, y, n);
+            int bad = clone_fast_play_init(play, &rec->iir_in.b0, h, lens[k], rec->sat, &rec->iir_out.b0);
+            clone_fast_play(play, x, z, n);
+            double e = 0.0, p = 0.0;
+            for (int i = 0; i < n; i++) {
+                e += ((double)z[i] - (double)y[i]) * ((double)z[i] - (double)y[i]);
+                p += (double)y[i] * (double)y[i];
+            }
+            double db = 10.0 * log10(e / p + 1e-30);
+            CHECK(!bad && p > 1.0 && db < -90.0, "the tuning's player, FIR A of %d taps: %.1f dB from the model", lens[k],
+                  db);
+        }
+        free(y), free(z), free(u), free(play);
+    }
+
     /* the tuning after it (a short search: 25 scores), bit for bit as recorded */
     struct fit_tune_info ti;
     int t = capture_tune(sent, ret, CAPTURE_FRAMES, 100, 1, 25, out, &ti);
@@ -86,7 +124,7 @@ void test_capture(void)
     CHECK(rec->fir_a_len == 256 && rec->fir_b_off == 256 && rec->fir_b_len == 1024, "the tuned IRs' lengths: %d, %d",
           (int)rec->fir_a_len, (int)rec->fir_b_len);
     CHECK(out[0] == 0xEE && out[17] == 0xEE, "the tuned record's head is the caller's");
-    CHECK(ht == 0xe2ff53181840142cull, "the tuned capture: hash %016llx", (unsigned long long)ht);
+    CHECK(ht == 0xe96646462a5a7d4eull, "the tuned capture: hash %016llx", (unsigned long long)ht);
     CHECK(s.heap_live == 2u * (((CAPTURE_FRAMES * 4u + 15u) & ~15u) + 16u), "the tuning freed everything (%u)",
           s.heap_live);
 

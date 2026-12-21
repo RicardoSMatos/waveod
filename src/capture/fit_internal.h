@@ -4,8 +4,10 @@
  * Bit-exact by construction: every float and double operation is written in the order it has to run (sums of many
  * terms included: the recordings run to 2.2 million samples, where a float sum's order shows), with no contraction
  * into fused multiply-adds (-ffp-contract=off), the float library of capture/fit_math.c and the FFTs of
- * capture/fit_fft.c. Saturating conversions (sat32) wherever a value from the data becomes an integer, so a NaN or a
- * huge value converts the same on the pedal and on a PC.
+ * capture/fit_fft.c (the tuning plays the clone with Clone Fast's code, blocks/clone/clone_fast.h, whose fused
+ * multiply-adds are written out, st_fma: VFMA on the pedal, rounded once on a PC too). Saturating conversions
+ * (sat32) wherever a value from the data becomes an integer, so a NaN or a huge value converts the same on the pedal
+ * and on a PC.
  */
 #pragma once
 #include <string.h>
@@ -79,10 +81,6 @@ void fit_transfer(struct fit *f, const float *x, const float *y, int n, float *m
 /* out[0..n) = in through the saturator at 4x (between the 4x resamplers) with f's saturation, from rest; in may be
    out */
 void fit_model_nonlinear(const struct fit *f, const float *in, int n, float *out);
-
-/* the same with the exponentials in float alone (fit_tune: about twice as quick on the pedal; the result differs by
-   a few parts in 1e7) */
-void fit_model_nonlinear_fast(const struct fit *f, const float *in, int n, float *out);
 
 /* the clone without its FIRs played on x[n], then its transfer function to ref into mag[nbins] */
 void fit_model_response(struct fit *f, const float *x, const float *ref, int n, float *mag);

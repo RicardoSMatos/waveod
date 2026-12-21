@@ -275,7 +275,7 @@
   "fw.capture.amp_cab": "Ampli + cassa",
   "fw.capture.button": "Cattura",
   "fw.capture.replace": "Sostituire?",
-  "fw.capture.hint_connect": "FX SEND all'ingresso dell'apparecchio, la sua uscita a FX RETURN. Durante la cattura (circa 7 minuti) il pedale è muto e il loop del looper si perde.",
+  "fw.capture.hint_connect": "FX SEND all'ingresso dell'apparecchio, la sua uscita a FX RETURN. Durante la cattura (circa 5 minuti) il pedale è muto e il loop del looper si perde.",
   "fw.capture.hint_replace": "%s è in questo slot: premi di nuovo per sostituirlo.",
   "fw.capture.hint_nam": "In questo slot c'è una cattura NAM: il Clone la suona solo in un preset.",
   "fw.capture.cancel_hint": "EXIT annulla",

@@ -7,6 +7,7 @@
 #include "engine/blocks.h"
 #include "engine/pools.h"
 #include "sdk/wvfx.h"
+#include "blocks/amps/stock.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -262,4 +263,13 @@ void test_clone_long(void)
     memcpy(cap + 0x18 + 40, bad, sizeof bad);
     render(&clone_fast_block, cap, 0x2000, b, N);
     CHECK(peak(b, N) < 1e-6, "Clone Fast, an unstable IIR: silent (%g)", peak(b, N));
+
+    /* st_fma on a PC rounds once, as VFMA: a x b + c exactly 2^-70 under half way between two floats, where the
+       double's sum lands on the half way point and a second rounding (to even) would go up */
+    float fa = 1.0f + 0x1p-23f, fb = 0x1p-24f * (1.0f - 0x1p-23f), fc = 1.0f + 0x1p-23f;
+    CHECK(st_fma(fa, fb, fc) == 1.0f + 0x1p-23f, "st_fma: half way less 2^-70 rounds down (%a)", st_fma(fa, fb, fc));
+    CHECK(st_fma(-fa, fb, -fc) == -(1.0f + 0x1p-23f), "st_fma: negative too (%a)", st_fma(-fa, fb, -fc));
+    CHECK(st_fma(fa, -fb, 1.0f + 0x3p-23f) == 1.0f + 0x3p-23f, "st_fma: half way plus 2^-70 rounds up, to odd (%a)",
+          st_fma(fa, -fb, 1.0f + 0x3p-23f));
+    CHECK(st_fma(1.5f, 2.0f, 0.25f) == 3.25f, "st_fma: an exact sum");
 }

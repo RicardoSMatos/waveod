@@ -78,36 +78,9 @@ static float model_saturate(float x, const float *sat)
     return -sat[1] * (1.0f - cm_expf(x * sat[3]));
 }
 
-/* e^a in float alone (the saturator's argument: never positive unless k is): 2^(a log2 e) as 2^i, i the nearest
-   integer, times the Taylor polynomial of degree 6 for 2^f, |f| <= 1/2 (its error under 2e-7); 0 under -87 */
-static float exp_neg_fast(float a)
-{
-    if (!(a > -87.0f))
-        return 0.0f;
-    if (a > 87.0f)
-        a = 87.0f;
-    float y = a * 1.44269502f;
-    int i = (int)(y + 0.5f);
-    if ((float)i > y + 0.5f)
-        i--;
-    float f = y - (float)i;
-    float p = 1.0f + f * (0.693147182f + f * (0.240226507f + f * (0.0555041087f + f * (0.00961812911f
-              + f * (0.00133335581f + f * 0.000154035304f)))));
-    union { uint32_t u; float v; } s = { (uint32_t)(i + 127) << 23 };
-    return p * s.v;
-}
-
-/* model_saturate with exp_neg_fast (fit_model_nonlinear_fast) */
-static float model_saturate_fast(float x, const float *sat)
-{
-    if (0.0f < x)
-        return sat[0] * (1.0f - exp_neg_fast(x * -sat[2]));
-    return -sat[1] * (1.0f - exp_neg_fast(x * sat[3]));
-}
-
 /* x[0..n) (n <= 32) through the nonlinear section in place, by three passes over the block: all n samples up to 4x,
    the 4n saturated in place, then all down again; the resampler's state carries over from call to call */
-static void model_nonlinear_block(struct rs_state *rs, const float *sat, float *x, int n, int fast)
+static void model_nonlinear_block(struct rs_state *rs, const float *sat, float *x, int n)
 {
     float os[4 * MODEL_BLOCK];
     for (int i = 0; i < n; i++) {
@@ -116,12 +89,8 @@ static void model_nonlinear_block(struct rs_state *rs, const float *sat, float *
         model_up2(&RS_UP[1], rs->up[1], half[0], os + 4 * i);
         model_up2(&RS_UP[1], rs->up[1], half[1], os + 4 * i + 2);
     }
-    if (fast)
-        for (int i = 0; i < 4 * n; i++)
-            os[i] = model_saturate_fast(os[i], sat);
-    else
-        for (int i = 0; i < 4 * n; i++)
-            os[i] = model_saturate(os[i], sat);
+    for (int i = 0; i < 4 * n; i++)
+        os[i] = model_saturate(os[i], sat);
     for (int i = 0; i < n; i++) {
         float half[2];
         half[0] = model_down2(&RS_DOWN[1], rs->down[1], &rs->delay[1], os + 4 * i);
@@ -130,8 +99,8 @@ static void model_nonlinear_block(struct rs_state *rs, const float *sat, float *
     }
 }
 
-/* by blocks of 32; the last, partial, block padded with zeros and run whole */
-static void model_nonlinear(const struct fit *f, const float *in, int n, float *out, int fast)
+/* out[0..n) = in through the saturator at 4x, by blocks of 32; the last, partial, block padded with zeros and run whole */
+void fit_model_nonlinear(const struct fit *f, const float *in, int n, float *out)
 {
     struct rs_state rs;
     float io[MODEL_BLOCK];
@@ -140,23 +109,16 @@ static void model_nonlinear(const struct fit *f, const float *in, int n, float *
     int t = 0;
     for (; t + MODEL_BLOCK <= n; t += MODEL_BLOCK) {
         memcpy(io, in + t, MODEL_BLOCK * 4);
-        model_nonlinear_block(&rs, sat, io, MODEL_BLOCK, fast);
+        model_nonlinear_block(&rs, sat, io, MODEL_BLOCK);
         memcpy(out + t, io, MODEL_BLOCK * 4);
     }
     int rest = n % MODEL_BLOCK;
     if (rest > 0) {
         memset(io, 0, MODEL_BLOCK * 4);
         memmove(io, in + n - rest, (size_t)rest * 4u);
-        model_nonlinear_block(&rs, sat, io, MODEL_BLOCK, fast);
+        model_nonlinear_block(&rs, sat, io, MODEL_BLOCK);
         memmove(out + n - rest, io, (size_t)rest * 4u);
     }
-}
-
-void fit_model_nonlinear(const struct fit *f, const float *in, int n, float *out) { model_nonlinear(f, in, n, out, 0); }
-
-void fit_model_nonlinear_fast(const struct fit *f, const float *in, int n, float *out)
-{
-    model_nonlinear(f, in, n, out, 1);
 }
 
 /* IIR in, the nonlinear section, IIR out (FIR A and FIR B still unit impulses when the analysis calls it), each from

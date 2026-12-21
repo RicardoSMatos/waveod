@@ -18,16 +18,19 @@
  * At 44.1 kHz only (the bands and the parts are set for it). Bit-exact like the analysis (capture/fit_internal.h):
  * the pedal and a PC give the same bytes.
  *
- * Time (the pedal: about 1.4 s a score, most of it playing the clone; the delay's search and the check about 20 s):
+ * Time (the pedal: about 0.6 s a score, playing the clone and the correlations about equally; the delay's search and
+ * the check about 14 s):
  *   - the work arrays the correlations go over for each block (the FFT's, the two blocks' spectra, the sums) come from
  *     the caller's fast memory (fit_alloc_fast: on the pedal on-chip RAM), as in SDRAM they miss the cache every time;
  *   - the correlations' FFTs in float (tfft); once the delay is set the recording's block spectra are kept, so a
  *     score transforms only the clone, two blocks to an FFT;
- *   - FIR A played directly, four outputs at a time (fir_direct), and the saturator's exponentials in float
- *     (fit_model_nonlinear_fast);
+ *   - the clone played by the Clone block's own engine (Clone Fast: FIR A by FFT, the IIRs as state variable filters,
+ *     the saturator's resamplers as wavefronts, its exponentials by a polynomial), about 3x quicker than the analysis'
+ *     model played directly, and what the slot will play;
  *   - the delay's search a coarse step first (TUNE_DELAY_STEP).
  */
 #include "capture/fit_internal.h"
+#include "blocks/clone/clone_fast.h"
 #include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
 
 #define TUNE_RATE 44100
@@ -106,6 +109,7 @@ struct tune {
     float *fre, *fim;                   /* an FFT's work arrays (TUNE_NFFT) */
     double *acc;                        /* the correlations' spectra (4 x TUNE_BINS: r re, im, c re, im) */
     float *z, *eq, *fir_a, *fir_b;      /* z: the clone without FIR B on the search's parts, weighted */
+    void *play;                         /* the clone's player (clone_fast.h) */
     double *r, *c, *lv_f, *lv_b, *lv_x; /* the correlations; Levinson's vectors */
     int evals, budget;
     int stop;                           /* the caller's progress hook asked to end (fit_progress) */
@@ -282,69 +286,21 @@ static void tune_model(struct tune *t, const double *q, struct fit_iir *iir, flo
     iir->a2 = (1.0 - al) / a0n;
 }
 
-/* z[0..n) filtered by h[len] from rest, in place, directly: each output the sum of h[j] z[i - j] in the order of j,
-   from 0. From the end back, so each output overwrites an input no later output needs; four outputs at a time where
-   all taps reach, sharing each tap's load, the four inputs they need turning round four registers (on the pedal
-   about four times quicker than one output at a time, and than fit_fir_apply's partitioned FFTs, for 256 taps). */
-static void fir_direct(const float *h, int len, float *z, int n)
+/* z[n] = x through the clone without FIR B (the input IIR, FIR A (len_a), the saturator at 4x, the output IIR) as the
+   Clone slot plays it: Clone Fast's own code (blocks/clone/clone_fast.h); -1 (z silent): an IIR not a stable biquad,
+   which the slot would play silent too */
+static int tune_play(struct tune *t, const struct fit_iir *in, const float *fir_a, int len_a, const float *x, int n,
+                     float *z)
 {
-    int i = n - 1;
-    if ((len & 3) == 0)
-        for (; i - 3 >= len - 1; i -= 4) {
-            const float *x = z + i;         /* output i - k needs x[-k - j] */
-            float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
-            float a = x[0], b = x[-1], c = x[-2], d;
-            for (int j = 0; j < len; j += 4) {
-                float h0 = h[j], h1 = h[j + 1], h2 = h[j + 2], h3 = h[j + 3];
-                d = x[-j - 3];
-                s0 = s0 + h0 * a;
-                s1 = s1 + h0 * b;
-                s2 = s2 + h0 * c;
-                s3 = s3 + h0 * d;
-                a = x[-j - 4];
-                s0 = s0 + h1 * b;
-                s1 = s1 + h1 * c;
-                s2 = s2 + h1 * d;
-                s3 = s3 + h1 * a;
-                b = x[-j - 5];
-                s0 = s0 + h2 * c;
-                s1 = s1 + h2 * d;
-                s2 = s2 + h2 * a;
-                s3 = s3 + h2 * b;
-                c = x[-j - 6];
-                s0 = s0 + h3 * d;
-                s1 = s1 + h3 * a;
-                s2 = s2 + h3 * b;
-                s3 = s3 + h3 * c;
-            }
-            z[i] = s0;
-            z[i - 1] = s1;
-            z[i - 2] = s2;
-            z[i - 3] = s3;
-        }
-    for (; i >= 0; i--) {                   /* the start, where not all taps reach (and any len) */
-        int m = i + 1 < len ? i + 1 : len;
-        float s = 0.0f;
-        for (int j = 0; j < m; j++)
-            s = s + h[j] * z[i - j];
-        z[i] = s;
-    }
-}
-
-/* z[n] = x through the clone without FIR B: the input IIR, FIR A (len_a), the saturator at 4x, the output IIR */
-static void tune_play(struct tune *t, const struct fit_iir *in, const float *fir_a, int len_a, const float *x, int n,
-                      float *z)
-{
-    fit_iir_run(in, x, z, n);
     uint32_t t0 = now();
-    fir_direct(fir_a, len_a, z, n);
-    uint32_t t1 = now();
-    fit_model_nonlinear_fast(&t->f, z, n, z);
-    t->info->ms_fir += t1 - t0;
-    t->info->ms_nl += now() - t1;
-    fit_iir_run(&t->rec->iir_out, z, z, n);
+    int bad = clone_fast_play_init(t->play, &in->b0, fir_a, len_a, t->f.sat, &t->rec->iir_out.b0);
+    if (bad)
+        memset(z, 0, (size_t)n * 4u);
+    else
+        clone_fast_play(t->play, x, z, n);
+    t->info->ms_fir += now() - t0;
+    return bad;
 }
-
 /* ================================================================== FIR B by least squares */
 
 /* the float FFT of TUNE_NFFT points in place (the correlations': float is enough there, and on the pedal several
@@ -587,11 +543,11 @@ static double score(struct tune *t, const double *q)
     uint32_t t0 = now();
     tune_model(t, q, &in, t->fir_a);
     uint32_t t1 = now();
-    tune_play(t, &in, t->fir_a, TUNE_FIR_A, t->d.x, t->d.n, t->z);
+    int bad = tune_play(t, &in, t->fir_a, TUNE_FIR_A, t->d.x, t->d.n, t->z);
     data_weigh(&t->d, t->z);
     t->info->ms_model += t1 - t0;
     t->info->ms_play += now() - t1;
-    double s = fit_fir_b(t, t->fir_b);
+    double s = bad ? TUNE_BAD : fit_fir_b(t, t->fir_b);
     if (!(s == s))
         s = TUNE_BAD;
     if (s < t->best) {
@@ -800,9 +756,9 @@ static double check_clone(struct tune *t, const struct tune_data *d, const struc
                           int len_a, const float *fir_b, int len_b, double *gain)
 {
     float *y = fit_alloc((uint32_t)d->n * 4u);
-    tune_play(t, in, fir_a, len_a, d->x, d->n, y);
+    int bad = tune_play(t, in, fir_a, len_a, d->x, d->n, y);
     fit_fir_apply(&t->f, fir_b, len_b, y, d->n, y);
-    double s = check_score(d, y, gain);
+    double s = bad ? TUNE_BAD : check_score(d, y, gain);
     fit_free(y);
     return s == s ? s : TUNE_BAD;
 }
@@ -856,6 +812,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
     t->acc = fit_alloc_fast(4u * TUNE_BINS * 8u);
     t->spec[0] = fit_alloc_fast(4u * TUNE_BINS * 4u);
     t->spec[1] = fit_alloc_fast(4u * TUNE_BINS * 4u);
+    t->play = fit_alloc_fast(clone_fast_play_size());
 
     /* the delay: the start's clone (flat EQ) scored against the recording at each delay (the parts' weights those of
        delay 0 throughout, then set for the delay chosen) */
@@ -966,6 +923,7 @@ int fit_tune(const float *sent, const float *ret, int n, int latency, int fs, in
     fit_free(t->acc);
     fit_free(t->spec[0]);
     fit_free(t->spec[1]);
+    fit_free(t->play);
     fit_free(t->eq);
     fit_free(t->fir_a);
     fit_free(t->fir_b);

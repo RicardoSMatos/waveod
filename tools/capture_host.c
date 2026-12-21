@@ -4,7 +4,9 @@
  * pedal). Build (32- or 64-bit; -ffp-contract=off matters: no fused multiply-adds, as on the pedal):
  *
  *   zig cc -target x86-windows-gnu -O2 -DWAVEOD_HOST -ffp-contract=off -msse2 -mfpmath=sse -fno-strict-aliasing
- *          -I src tools/capture_host.c -o out/capture_host.exe
+ *          -I src tools/capture_host.c src/blocks/clone/clone_fast.c -o out/capture_host.exe
+ *
+ * (clone_fast.c apart: the tuning plays the clone with its code, and its names clash with clone.c's, included here)
  *
  *   capture_host signal TYPE LEVEL OUT.f32               the test signal (CAPTURE_FRAMES samples)
  *   capture_host device CAPTURE IN.f32 LATENCY OUT.f32   IN played through a Clone capture, LATENCY samples late

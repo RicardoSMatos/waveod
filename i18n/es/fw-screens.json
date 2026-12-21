@@ -275,7 +275,7 @@
   "fw.capture.amp_cab": "Ampli + caja",
   "fw.capture.button": "Capturar",
   "fw.capture.replace": "¿Reemplazar?",
-  "fw.capture.hint_connect": "FX SEND a la entrada del equipo, su salida a FX RETURN. El pedal calla mientras captura (unos 7 min) y se pierde el bucle del looper.",
+  "fw.capture.hint_connect": "FX SEND a la entrada del equipo, su salida a FX RETURN. El pedal calla mientras captura (unos 5 min) y se pierde el bucle del looper.",
   "fw.capture.hint_replace": "%s está en esta ranura: pulsa otra vez para reemplazarla.",
   "fw.capture.hint_nam": "Esta ranura tiene una captura NAM: el clon solo la toca en un preset.",
   "fw.capture.cancel_hint": "EXIT cancela",

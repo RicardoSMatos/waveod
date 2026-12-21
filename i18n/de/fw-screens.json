@@ -275,7 +275,7 @@
   "fw.capture.amp_cab": "Amp + Box",
   "fw.capture.button": "Aufnehmen",
   "fw.capture.replace": "Ersetzen?",
-  "fw.capture.hint_connect": "FX SEND zum Geräteeingang, Ausgang zu FX RETURN. Das Pedal ist beim Aufnehmen (ca. 7 Min.) stumm, die Looper-Schleife geht verloren.",
+  "fw.capture.hint_connect": "FX SEND zum Geräteeingang, Ausgang zu FX RETURN. Das Pedal ist beim Aufnehmen (ca. 5 Min.) stumm, die Looper-Schleife geht verloren.",
   "fw.capture.hint_replace": "%s liegt in diesem Platz: zum Ersetzen erneut drücken.",
   "fw.capture.hint_nam": "In diesem Platz liegt eine NAM-Aufnahme: der Klon spielt sie nur in einem Preset.",
   "fw.capture.cancel_hint": "EXIT bricht ab",

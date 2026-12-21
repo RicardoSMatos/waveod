@@ -86,7 +86,8 @@ struct fit_tune_info {
     uint32_t ms_model, ms_play;         /* in the scores the clone's making and its playing, the correlations */
     uint32_t ms_corr, ms_solve;         /* and Levinson, */
     uint32_t ms_check;                  /* the check */
-    uint32_t ms_fir, ms_nl;             /* in all playing (the check's too): FIR A, the saturator with its resamplers */
+    uint32_t ms_fir, ms_nl;             /* in all playing (the check's too): the whole clone (Clone Fast's player, one
+                                           piece); ms_nl 0, kept for the reply's layout */
 };
 
 /* the clock fit_tune reads for those figures (ms; the caller's: 0 for none) */

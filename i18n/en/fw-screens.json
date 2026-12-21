@@ -275,7 +275,7 @@
   "fw.capture.amp_cab": "Amp + cab",
   "fw.capture.button": "Capture",
   "fw.capture.replace": "Replace?",
-  "fw.capture.hint_connect": "FX SEND to the device's input, its output to FX RETURN. The pedal is silent while it captures (about 7 minutes) and the looper's loop is lost.",
+  "fw.capture.hint_connect": "FX SEND to the device's input, its output to FX RETURN. The pedal is silent while it captures (about 5 minutes) and the looper's loop is lost.",
   "fw.capture.hint_replace": "%s is in this slot: press again to replace it.",
   "fw.capture.hint_nam": "A NAM capture is in this slot: Clone plays it only in a preset.",
   "fw.capture.cancel_hint": "EXIT cancels",

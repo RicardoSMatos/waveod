@@ -21,6 +21,7 @@
  * The partitions of both IRs share one room (ROOM): the original's captures take up to 16 + 16 (IR 2 cut at 1024
  * taps, as the original), waveod's up to 4 + 30 (IR 2 up to 1920).
  */
+#include "clone_fast.h"
 #include "clone_fft.h"
 #include "clone_long.h"
 
@@ -188,8 +189,9 @@ static void irfft_tail(float *Y, float *out)
 
 /* ---------------------------------------------------------------- the convolutions */
 
-SDRAM_FUNC static void conv_init(struct fconv *c, float *at, const uint8_t *d, uint32_t size, int32_t off, uint32_t len,
-                      int room)
+/* the IR's taps from a slot's bytes (d, size, off) or from floats (taps) */
+SDRAM_FUNC static void conv_init(struct fconv *c, float *at, const uint8_t *d, uint32_t size, int32_t off,
+                                 const float *taps, uint32_t len, int room)
 {
     int parts = (int)((len + 63u) / 64u);
     c->parts = parts > room ? room : parts;
@@ -200,8 +202,10 @@ SDRAM_FUNC static void conv_init(struct fconv *c, float *at, const uint8_t *d, u
     for (int p = 0; p < c->parts; p++) {
         float x[2 * BLOCK], X[SPEC];
         uint32_t n = len - 64u * (uint32_t)p;
-        for (int j = 0; j < 2 * BLOCK; j++)
-            x[j] = j < BLOCK && (uint32_t)j < n ? ir_at(d, size, off, (uint32_t)(64 * p + j)) * (1.0f / 512.0f) : 0.0f;
+        for (int j = 0; j < 2 * BLOCK; j++) {
+            uint32_t i = (uint32_t)(64 * p + j);
+            x[j] = j < BLOCK && (uint32_t)j < n ? (taps ? taps[i] : ir_at(d, size, off, i)) * (1.0f / 512.0f) : 0.0f;
+        }
         rfft(x, X);
         for (int g = 0; g < GROUPS; g++)
             __builtin_memcpy(h + (g * c->parts + p) * 8, X + 8 * g, 8 * sizeof(float));
@@ -336,7 +340,8 @@ static void mac_all(const float *fdl, const float *ir, int P, int head, float *Y
 }
 #endif
 
-static void conv_run(struct fconv *c, float *w)
+/* noinline: one copy, which the capture's player (clone_fast_play) calls too */
+static __attribute__((noinline)) void conv_run(struct fconv *c, float *w)
 {
     int P = c->parts;
     if (P == 0) {
@@ -441,7 +446,12 @@ static inline __attribute__((always_inline)) void cascades(const float *ca, floa
 static inline float fast_exp2(float z)
 {
     z = __builtin_fminf(__builtin_fmaxf(z, -126.0f), 127.0f);     /* VMAXNM, VMINNM: no flags */
+#if defined(__arm__)
     float n = __builtin_roundevenf(z), f = z - n;                  /* VRINTN */
+#else
+    float n = (z + 12582912.0f) - 12582912.0f, f = z - n;          /* the same: to nearest, ties to even (a PC without
+                                                                      SSE4.1 has no roundevenf) */
+#endif
     float p = 1.5403530393381606e-4f;
     p = st_fma(p, f, 1.3333558146428443e-3f);
     p = st_fma(p, f, 9.6181291076284772e-3f);
@@ -459,7 +469,7 @@ static inline float fast_exp2(float z)
     return p * e;
 }
 
-static void saturate(struct fstate *s, float *w)
+static __attribute__((noinline)) void saturate(struct fstate *s, float *w)
 {
     float u[2 * BLOCK], os[4 * BLOCK], v[2 * BLOCK], va[2 * BLOCK], vb[2 * BLOCK], wa[BLOCK], wb[BLOCK];
     const float *cu = CLONE_UP_IIR, *cd = CLONE_DOWN_IIR;
@@ -601,7 +611,7 @@ SDRAM_FUNC static int svf_set(struct fsvf *f, const double *c)
     return 0;
 }
 
-static void svf_run(struct fsvf *f, float *w)
+static __attribute__((noinline)) void svf_run(struct fsvf *f, float *w)
 {
     const float g = f->g, gk = f->gk, d = f->d, ch = f->hp, cb = f->bp, cl = f->lp;
     float s1 = f->s1, s2 = f->s2;
@@ -697,8 +707,8 @@ SDRAM_FUNC static int init(void *state, void *buffer, const struct wvfx_env *env
     int wvcl = clone_long_is(d, size);
     int room1 = wvcl ? LONG_PARTS1 : ORIG_PARTS;
     uint32_t cap2 = wvcl ? LONG_IR2 : ORIG_IR2;
-    conv_init(&s->c1, spectra(s), d, size, (int32_t)rd32(d, size, 0x78), len1, room1);
-    conv_init(&s->c2, spectra(s) + 2 * s->c1.parts * SPEC, d, size, (int32_t)rd32(d, size, 0x80),
+    conv_init(&s->c1, spectra(s), d, size, (int32_t)rd32(d, size, 0x78), 0, len1, room1);
+    conv_init(&s->c2, spectra(s) + 2 * s->c1.parts * SPEC, d, size, (int32_t)rd32(d, size, 0x80), 0,
               len2 > cap2 ? cap2 : len2, ROOM - s->c1.parts);
 #ifdef CLONE_FAST_POOLS
     if (env->max_frames)                                /* in a chain (the capture screen's A/B keeps to its state) */
@@ -795,6 +805,66 @@ static void process(void *state, const struct wvfx_io *io)
         s->mix = glide(s->mix, s->on, 0.009999999776482582f);
         pio[0] = st_fma(w[i] - pio[0], s->mix, pio[0]);
         pio[1] = st_fma(w[i] - pio[1], s->mix, pio[1]);
+    }
+}
+
+/* ---------------------------------------------------------------- the capture's player (clone_fast.h) */
+
+struct fplay {
+    struct fstate s;
+    float spectra[2 * (CLONE_FAST_PLAY_TAPS / BLOCK) * SPEC];   /* FIR A's delay line and spectra */
+};
+
+/* the caller's memory aligned up to the state's 32 bytes */
+static struct fplay *fplay_at(void *p)
+{
+    return (struct fplay *)(((uintptr_t)p + 31u) & ~(uintptr_t)31u);
+}
+
+uint32_t clone_fast_play_size(void)
+{
+    return (uint32_t)sizeof(struct fplay) + 31u;
+}
+
+SDRAM_FUNC int clone_fast_play_init(void *p, const double *iir_in, const float *fir_a, int len_a, const float *sat,
+                                    const double *iir_out)
+{
+    struct fplay *q = fplay_at(p);
+    struct fstate *s = &q->s;
+    __builtin_memset(q, 0, sizeof *q);
+    const double *iir[2] = { iir_in, iir_out };
+    for (int k = 0; k < 2; k++) {
+        const double *c = iir[k];
+        s->iir_on[k] = !(c[0] == 1.0 && c[1] == 0.0 && c[2] == 0.0 && c[3] == 0.0 && c[4] == 0.0);
+        if (s->iir_on[k] && svf_set(&s->iir[k], c))
+            return -1;
+    }
+    s->pa = sat[0];                                     /* init's, from the slot's A+, A-, k+, k- */
+    s->na = -sat[1];
+    s->pk = -sat[2];
+    s->nk = sat[3];
+    if (len_a > CLONE_FAST_PLAY_TAPS)
+        len_a = CLONE_FAST_PLAY_TAPS;
+    conv_init(&s->c1, q->spectra, 0, 0, 0, fir_a, len_a > 0 ? (uint32_t)len_a : 0u, CLONE_FAST_PLAY_TAPS / BLOCK);
+    return 0;
+}
+
+SDRAM_FUNC void clone_fast_play(void *p, const float *x, float *z, int n)
+{
+    struct fstate *s = &fplay_at(p)->s;
+    float w[BLOCK];
+    for (int i = 0; i < n; i += BLOCK) {
+        int m = n - i < BLOCK ? n - i : BLOCK;
+        __builtin_memcpy(w, x + i, (uint32_t)m * sizeof(float));
+        if (m < BLOCK)
+            __builtin_memset(w + m, 0, (uint32_t)(BLOCK - m) * sizeof(float));
+        if (s->iir_on[0])
+            svf_run(&s->iir[0], w);
+        conv_run(&s->c1, w);
+        saturate(s, w);
+        if (s->iir_on[1])
+            svf_run(&s->iir[1], w);
+        __builtin_memcpy(z + i, w, (uint32_t)m * sizeof(float));
     }
 }
 

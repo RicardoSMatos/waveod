@@ -33,8 +33,8 @@
 
 /* the stages' share of the time on the pedal (ms): the bar moves at about the same pace throughout */
 #define T_REC       52000u
-#define T_FIT       92000u
-#define T_TUNE      300000u
+#define T_FIT       80000u                  /* 70 .. 82 s */
+#define T_TUNE      145000u                 /* 200 scores: 134 s without a cabinet, 147 s with one */
 #define T_TOTAL     (T_REC + T_FIT + T_TUNE)
 
 static struct {
