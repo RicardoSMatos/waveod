@@ -2,7 +2,8 @@
  * MENU › Utilities › Capture (app/capture_job.h): a device in the FX loop (an amp, a preamp, a drive) captured into a
  * Clone slot, in the rounded style (ui/theme.h):
  *
- *   - the slot on a card: its number, its name (a tap renames it), what it holds; ‹ › or the knobs pick another;
+ *   - the slot on a card: its number, its name (a tap renames it), what it holds; ‹ › or the knobs pick another, the
+ *     list button opens every slot in a sheet (number, name, what it holds) to pick one;
  *   - "Listen to": the device through FX SEND / RETURN or the slot's clone, with the guitar (engine/capture_monitor.h:
  *     the preset is set aside while this screen is open and comes back as it was);
  *   - "Device type": an amp alone or with its cabinet (the analysis' output stage);
@@ -13,7 +14,8 @@
  * a bar and the time left; EXIT stops it. Then the result, and the A/B on the new clone.
  *
  * Controls: MENU turns or knob 1 = slot, knob 2 = listen to, knob 3 = device type, MENU press = capture, EXIT or
- * GLOBAL = back. Touch: ‹ ›, the name, the segments, the button.
+ * GLOBAL = back. Touch: the list, ‹ ›, the name, the segments, the button. In the list: MENU turns or knob 1 = the
+ * cursor, MENU press = take it (Close on the last stop), EXIT = close.
  */
 #include "app/capture_job.h"
 #include "blocks/clone/clone_long.h"
@@ -29,7 +31,9 @@
 #include "ui/i18n.h"
 #include "ui/theme.h"
 #include "ui/ui_internal.h"
+#include "ui/widgets/list_col.h"
 #include "ui/widgets/segs.h"
+#include "ui/widgets/sheet.h"
 #include "ui/widgets/top_bar.h"
 #include <string.h>
 #include "platform/sdram.h"
@@ -52,13 +56,26 @@
 #define BAR_Y     (UI_H - 10 - LH_12 - 4 - BAR_H)
 #define BAR_H     8
 #define FOOT_Y    (BAR_Y + BAR_H + 4)
+#define L_ROW_H   34                            /* the list sheet's rows */
+#define L_VIS     5
+#define L_NO_W    34                            /* a row's number, then its name, then what it holds */
+#define L_KIND_W  70
+#define L_IN      (12 - LIST_COL_RING)
+#define L_ROW_W   (UI_W - 2 * SHEET_PAD - LIST_COL_PAD - LIST_COL_END)
+#define L_NAME_W  (L_ROW_W - 2 * LIST_COL_RING - 2 * L_IN - L_NO_W - L_KIND_W - 8)
+#define L_OUTSIDE 1
 
 enum { L_DEVICE, L_CLONE };
 enum kind { K_EMPTY, K_CLONE, K_NAM };
 
 static struct {
     struct ui_ctx *ui;
-    lv_obj_t *card, *slot_no, *slot_name, *slot_kind, *prev, *next;
+    lv_obj_t *card, *slot_no, *slot_name, *slot_kind, *list, *prev, *next;
+    struct sheet sh;                /* the list of slots (on the top layer: made once) */
+    struct list_col lc;
+    lv_obj_t *row_no[LIST_COL_MAX], *row_kind[LIST_COL_MAX];
+    const lv_font_t *l_font;
+    int l_cur, l_top, l_h, l_end;   /* the cursor (IR_CLONE_SLOTS: Close), the first row shown, the sheet as set */
     lv_obj_t *cap_listen, *cap_type;
     struct segs listen, type;
     lv_obj_t *hint, *stage, *button, *button_text;
@@ -228,7 +245,126 @@ static void capture(struct ui_ctx *ui)
     ui->rev++;
 }
 
+/* ---------------------------------------------------------------- the list of slots */
+
+static void list_open(struct ui_ctx *ui)
+{
+    int all_fit = 1;
+    char name[40];
+    for (int i = 0; i < IR_CLONE_SLOTS && all_fit; i++) {
+        slot_name(i, name, sizeof name);
+        all_fit = list_col_fits(name, L_NAME_W);
+    }
+    s.l_font = list_col_font(all_fit);
+    s.l_cur = s.slot;
+    s.l_top = s.l_cur - s.lc.vis / 2;       /* the slot in the middle, where it can be */
+    list_col_clamp(&s.l_top, s.lc.vis, IR_CLONE_SLOTS);
+    s.l_h = -1;                             /* the language may have changed: set again */
+    sheet_open(&s.sh);
+    ui->rev++;
+}
+
+static void list_take(struct ui_ctx *ui, int i)
+{
+    sheet_close(&s.sh);
+    if (i >= 0 && i < IR_CLONE_SLOTS && i != s.slot) {
+        s.slot = i;
+        monitor_load();
+        changed(ui);
+    }
+    ui->rev++;
+}
+
+static void on_sheet(struct ui_ctx *ui, const struct gesture *g)
+{
+    if (g->kind == GESTURE_TAP)
+        list_take(ui, -1);
+}
+
+static void on_list_rows(struct ui_ctx *ui, const struct gesture *g)
+{
+    struct gesture at = *g;                 /* the list sits in the sheet: its rows from the sheet's top */
+    at.y -= lv_obj_get_y(s.sh.box);
+    int i = list_col_touch(&s.lc, &at, &s.l_top, IR_CLONE_SLOTS);
+    if (i >= 0)
+        list_take(ui, i);
+    else if (i == -2)
+        ui->rev++;
+}
+
+static void list_refresh(void)
+{
+    int h = SHEET_BODY_Y + 2 * LIST_COL_PAD + s.lc.vis * L_ROW_H + SHEET_BOTTOM, end = s.l_cur >= IR_CLONE_SLOTS;
+    if (h != s.l_h || end != s.l_end) {     /* sheet_set lays Close out again: only on a change */
+        s.l_h = h;
+        s.l_end = end;
+        sheet_set(&s.sh, h, T(MSG_CAPTURE_LIST_TITLE), T(MSG_TOP_CLOSE), end);
+    }
+    list_col_clamp(&s.l_top, s.lc.vis, IR_CLONE_SLOTS);
+    char no[8], name[40];
+    for (int r = 0; r < s.lc.vis; r++) {
+        int i = s.l_top + r;
+        enum kind k = slot_kind(i);
+        int lit = i == s.slot;
+        list_col_paint(&s.lc, r, lit ? C_ACCENT_BG : 0, i == s.l_cur);
+        lv_snprintf(no, sizeof no, "%d", i + 1);
+        theme_set_text(s.row_no[r], no);
+        theme_set_color(s.row_no[r], lit ? C_ACCENT : C_SECOND);
+        slot_name(i, name, sizeof name);
+        list_col_name(&s.lc, r, s.l_font, L_IN + L_NO_W, L_NAME_W, k == K_EMPTY ? T(MSG_CAPTURE_EMPTY) : name);
+        theme_set_color(s.lc.rows[r].name, k == K_EMPTY ? C_QUIET : lit ? C_ACCENT : C_PRIMARY);
+        theme_set_text(s.row_kind[r], k == K_NAM ? T(MSG_CAPTURE_KIND_NAM) : k == K_CLONE ? T(MSG_CAPTURE_KIND_CLONE) : "");
+        lv_obj_align(s.row_kind[r], LV_ALIGN_RIGHT_MID, -L_IN, 0);
+    }
+    list_col_thumb(&s.lc, s.l_top, IR_CLONE_SLOTS);
+}
+
+static int list_input(struct ui_ctx *ui, const struct input_event *ev)
+{
+    int d = ui_turned(ev, ENC_MENU);
+    if (!d)
+        d = ui_turned(ev, ENC_KNOB1);
+    if (d) {
+        s.l_cur += ev->fast ? ev->fast : d;
+        s.l_cur = s.l_cur < 0 ? 0 : s.l_cur > IR_CLONE_SLOTS ? IR_CLONE_SLOTS : s.l_cur;
+        if (s.l_cur < IR_CLONE_SLOTS)
+            list_col_keep(&s.l_top, s.l_cur, s.lc.vis, IR_CLONE_SLOTS);
+        ui->rev++;
+        return 1;
+    }
+    if (ui_pressed(ev, BTN_MENU)) {
+        list_take(ui, s.l_cur);
+        return 1;
+    }
+    if (ui_pressed(ev, BTN_EXIT) || ui_pressed(ev, BTN_GLOBAL)) {
+        list_take(ui, -1);
+        return 1;
+    }
+    return 1;                               /* the screen under it takes nothing while it is open */
+}
+
+static void list_create_once(void)
+{
+    if (s.sh.dim)
+        return;
+    sheet_create(&s.sh, on_sheet, L_OUTSIDE);
+    list_col_create(&s.lc, s.sh.box, SHEET_PAD, SHEET_BODY_Y, UI_W - 2 * SHEET_PAD, L_ROW_H, L_VIS, on_list_rows);
+    theme_set_bg(s.lc.card, C_RAISED);
+    for (int r = 0; r < LIST_COL_MAX; r++) {
+        lv_obj_t *box = s.lc.rows[r].box;
+        s.row_no[r] = theme_label(box, &font_body_16, C_SECOND, 0);
+        lv_obj_set_pos(s.row_no[r], L_IN, (list_col_in_h(&s.lc) - lv_font_get_line_height(&font_body_16)) / 2);
+        s.row_kind[r] = theme_label(box, &font_label_14, C_SECOND, 0);
+    }
+}
+
 /* ---------------------------------------------------------------- touch */
+
+static void on_list(struct ui_ctx *ui, const struct gesture *g)
+{
+    if (g->kind == GESTURE_TAP)
+        list_open(ui);
+}
 
 static void on_prev(struct ui_ctx *ui, const struct gesture *g)
 {
@@ -296,11 +432,12 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     lv_obj_set_pos(s.slot_no, 12, 6);
     s.slot_name = theme_label(s.card, &font_value_20, C_PRIMARY, 0);
     lv_label_set_long_mode(s.slot_name, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(s.slot_name, W0 - 2 * ARROW_W - 130, lv_font_get_line_height(&font_value_20));
+    lv_obj_set_size(s.slot_name, W0 - 3 * ARROW_W - 136, lv_font_get_line_height(&font_value_20));
     lv_obj_set_pos(s.slot_name, 12, 22);
     lv_obj_add_flag(s.slot_name, LV_OBJ_FLAG_CLICKABLE);
     gesture_bind(s.slot_name, on_name, 0);
     s.slot_kind = theme_label(s.card, &font_label_14, C_SECOND, 0);
+    s.list = arrow(s.card, W0 - 2 * RING - 3 * ARROW_W - 16, &icon_menu, on_list);
     s.prev = arrow(s.card, W0 - 2 * RING - 2 * ARROW_W - 10, &icon_prev_16, on_prev);
     s.next = arrow(s.card, W0 - 2 * RING - ARROW_W - 4, &icon_next_16, on_next);
 
@@ -344,6 +481,7 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     s.slot = IR_CLONE_SLOTS - 1;
     s.confirm = -1;
     s.loaded_slot = -1;
+    list_create_once();
 }
 
 static void enter(struct ui_ctx *ui)
@@ -367,6 +505,7 @@ static void enter(struct ui_ctx *ui)
 static void leave(struct ui_ctx *ui)
 {
     (void)ui;
+    sheet_close(&s.sh);
     capmon_set(CAPMON_OFF);                 /* the preset plays again, as it was */
     capture_job_on_draw(0);
 }
@@ -445,7 +584,8 @@ static void refresh(struct ui_ctx *ui)
     theme_set_text(s.slot_name, k == K_EMPTY ? T(MSG_CAPTURE_EMPTY) : name);
     theme_set_color(s.slot_name, k == K_EMPTY ? C_QUIET : C_PRIMARY);
     theme_set_text(s.slot_kind, k == K_NAM ? T(MSG_CAPTURE_KIND_NAM) : k == K_CLONE ? T(MSG_CAPTURE_KIND_CLONE) : "");
-    lv_obj_align(s.slot_kind, LV_ALIGN_RIGHT_MID, -(2 * ARROW_W + 24), 0);
+    lv_obj_align(s.slot_kind, LV_ALIGN_RIGHT_MID, -(3 * ARROW_W + 30), 0);
+    show(s.list, !on);
     show(s.prev, !on);
     show(s.next, !on);
 
@@ -514,6 +654,10 @@ static void refresh(struct ui_ctx *ui)
     theme_set_text(s.foot_l, l);
     theme_set_text(s.foot_r, r);
     lv_obj_align(s.foot_r, LV_ALIGN_TOP_RIGHT, -X0 - 2, FOOT_Y);
+    if (on && sheet_shown(&s.sh))
+        sheet_close(&s.sh);                 /* a capture booked from the editor meanwhile */
+    if (sheet_shown(&s.sh))
+        list_refresh();
 }
 
 static int input(struct ui_ctx *ui, const struct input_event *ev)
@@ -522,6 +666,8 @@ static int input(struct ui_ctx *ui, const struct input_event *ev)
     capture_job_get(&st);
     if (busy(&st))
         return 1;                           /* the job reads EXIT itself */
+    if (sheet_shown(&s.sh))
+        return list_input(ui, ev);
     int d = ui_turned(ev, ENC_MENU);
     if (!d)
         d = ui_turned(ev, ENC_KNOB1);

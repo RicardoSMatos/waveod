@@ -265,6 +265,7 @@
   "fw.capture.title": "Cattura",
   "fw.capture.slot": "Clone %d",
   "fw.capture.empty": "Vuoto",
+  "fw.capture.list_title": "Scegli uno slot",
   "fw.capture.kind_clone": "Cattura",
   "fw.capture.kind_nam": "NAM",
   "fw.capture.listen": "Ascolta",
