@@ -669,10 +669,16 @@ SDRAM_FUNC static void to_itcm(struct fstate *s)
 #endif
 /* ---------------------------------------------------------------- the block */
 
+/* the pools give 8-byte alignment: the state is aligned up to its 32 bytes (the block's state_size has the room) */
+static inline struct fstate *fstate_at(void *p)
+{
+    return (struct fstate *)(((uintptr_t)p + 31u) & ~(uintptr_t)31u);
+}
+
 SDRAM_FUNC static int init(void *state, void *buffer, const struct wvfx_env *env, const float *k)
 {
     (void)buffer;
-    struct fstate *s = state;
+    struct fstate *s = fstate_at(state);
     __builtin_memset(s, 0, STATE_SIZE);
     s->gain = level_of(k[0]);
     s->vol = level_of(k[1]);
@@ -742,7 +748,7 @@ static void rest(struct fstate *s)
 }
 static void process(void *state, const struct wvfx_io *io)
 {
-    struct fstate *s = state;
+    struct fstate *s = fstate_at(state);
     const float *k = io->knobs;
     s->gain_t = level_of(k[0]);
     s->vol_t = level_of(k[1]);
@@ -878,7 +884,7 @@ const struct wvfx_desc clone_fast_block = {
     .name = "Clone Fast",
     .category = "",
     .params = 0,
-    .state_size = STATE_SIZE,
+    .state_size = STATE_SIZE + 31u,
     .buffer_size = 0,
     .init = init,
     .process = process,

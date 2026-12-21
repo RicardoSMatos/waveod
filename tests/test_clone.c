@@ -17,6 +17,13 @@ extern const struct wvfx_desc clone_block, clone_long_block, clone_fast_block;
 #define CAP_SIZE 0x2288
 #define N (64 * 160)
 
+/* a block's state with no more than the pools' 8-byte alignment (calloc's 16 would hide a block that needs more) */
+static void *state_alloc(uint32_t size, void **raw)
+{
+    *raw = calloc(1, size + 9);
+    return (uint8_t *)*raw + 8;                     /* only 8-byte aligned, like the pools: the blocks align up */
+}
+
 static void put32(uint8_t *b, uint32_t at, uint32_t v) { memcpy(b + at, &v, 4); }
 static void putf(uint8_t *b, uint32_t at, float v) { memcpy(b + at, &v, 4); }
 
@@ -50,7 +57,7 @@ static float tap_room(int i) { return (float)(exp(-i / 600.0) * sin(i * 0.11)) *
 static void render_in(const struct wvfx_desc *d, const uint8_t *cap, uint32_t size, float *out, int n,
                       uint16_t frames)
 {
-    void *state = calloc(1, d->state_size);
+    void *raw, *state = state_alloc(d->state_size, &raw);
     float knobs[WVFX_KNOBS] = {50, 50, 50, 50, 50};
     struct wvfx_env env = {WVFX_ABI, 44100.0f, frames, 0, 0, cap, size};
     d->init(state, 0, &env, knobs);
@@ -68,7 +75,7 @@ static void render_in(const struct wvfx_desc *d, const uint8_t *cap, uint32_t si
         for (int i = 0; i < 64; i++)
             out[t + i] = io[2 * i];
     }
-    free(state);
+    free(raw);
 }
 
 static void render(const struct wvfx_desc *d, const uint8_t *cap, uint32_t size, float *out, int n)
@@ -89,7 +96,7 @@ static float render_input(int k, int n)
 /* the block's left output with Bass, Middle, Treble at tone[]; toggle: on, off from n / 4 to n / 2, on again */
 static void render_knobs(const struct wvfx_desc *d, const uint8_t *cap, float *out, int n, const float *tone, int toggle)
 {
-    void *state = calloc(1, d->state_size);
+    void *raw, *state = state_alloc(d->state_size, &raw);
     float knobs[WVFX_KNOBS] = {50, 50, tone[0], tone[1], tone[2]};
     struct wvfx_env env = {WVFX_ABI, 44100.0f, 64, 0, 0, cap, 0x2000};
     d->init(state, 0, &env, knobs);
@@ -103,7 +110,7 @@ static void render_knobs(const struct wvfx_desc *d, const uint8_t *cap, float *o
         for (int i = 0; i < 64; i++)
             out[t + i] = io[2 * i];
     }
-    free(state);
+    free(raw);
 }
 
 /* the error's energy over the reference's, in dB */
