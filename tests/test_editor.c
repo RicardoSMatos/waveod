@@ -11,6 +11,7 @@
 #include "fw/flash_map.h"
 #include "fw/ir_fs.h"
 #include "fw/ir_store.h"
+#include "fw/wv_store.h"
 #include "host/host.h"
 #include "platform/flash.h"
 #include "test.h"
@@ -50,7 +51,12 @@ static void test_fs(void)
     uint8_t *flash = host_flash_image();
     memset(flash + FLASH_USER_IR_FS, 0xff, FLASH_USER_IR_FS_SIZE);
     memset(flash + FLASH_CLONE_FS, 0xff, FLASH_CLONE_FS_SIZE);
+    memset(flash + FLASH_CLONE_EXT, 0xff, FLASH_CLONE_EXT_SIZE);
+    memset(flash + FLASH_WV_STORE, 0xff, FLASH_WV_STORE_SIZE);
+    wvs_open();
     irfs_mount();
+    for (int k = 0; k < IR_CLONE_EXT_SLOTS; k++)
+        ir_clone_ext_forget(k);
     static uint8_t ir[IRFS_USER_DATA], cap[IRFS_CLONE_DATA];
     for (unsigned i = 0; i < sizeof ir; i++)
         ir[i] = (uint8_t)(i * 13);
@@ -84,10 +90,11 @@ static void test_fs(void)
     CHECK(at && memcmp(flash + at, cap, sizeof cap) == 0 && ir_fs_name(1, 15, name) == 0 &&
           strcmp(name, "Plexi 16") == 0, "its data and name read back (%s)", name);
     CHECK(ir_clone_data(&d, 16) == 0 && ir_fs_name(1, 16, name) != 0, "slot 17 stays empty");
-    CHECK(irfs_write(IRFS_CLONE, 20, "x", cap, 16) != 0 && ir_clone_data(&d, 20) == 0, "slot 21 does not exist");
+    CHECK(irfs_write(IRFS_CLONE, IR_CLONE_SLOTS, "x", cap, 16) != 0 && ir_clone_data(&d, IR_CLONE_SLOTS) == 0,
+          "slot 34 does not exist");
     CHECK(irfs_rename(IRFS_CLONE, 15, "Plexi B") == 0 && ir_fs_name(1, 15, name) == 0 && strcmp(name, "Plexi B") == 0
           && ir_clone_data(&d, 15) == at, "a rename keeps the data");
-    for (int s = 0; s < IR_CLONE_SLOTS; s++) {             /* every slot at once: 20 of the 25 blocks */
+    for (int s = 0; s < IR_CLONE_SLOTS; s++) {             /* every slot at once: 24 of the 25 blocks, the 10 past the IRs */
         cap[1] = (uint8_t)s;
         irfs_write(IRFS_CLONE, s, "All", cap, sizeof cap);
     }
@@ -102,13 +109,133 @@ static void test_fs(void)
         cap[1] = (uint8_t)(s + 200);
         same &= a && memcmp(flash + a, cap, sizeof cap) == 0;
     }
-    CHECK(same, "all 20 hold their last capture");
+    CHECK(same, "all 33 hold their last capture");
     irfs_mount();                                           /* as after a restart */
+    wvs_open();
     CHECK(irfs_write(IRFS_CLONE, 19, "After", cap, sizeof cap) == 0 && ir_fs_name(1, 19, name) == 0 &&
           strcmp(name, "After") == 0, "and after a fresh mount");
+    cap[1] = (uint8_t)(32 + 200);
+    CHECK(ir_clone_data(&d, 32) && memcmp(flash + ir_clone_data(&d, 32), cap, sizeof cap) == 0,
+          "slot 33 too (its directory in waveod's store)");
 }
 
-/* the catalog lists 20 Clone items: the directory's 10, then 10 with the directory's ids continued (with the
+/* Clone slots 25..33, past the factory IRs: rewritten in place, their directory a record of waveod's store */
+static void test_fs_ext(void)
+{
+    uint8_t *flash = host_flash_image();
+    memset(flash + FLASH_CLONE_FS, 0xff, FLASH_CLONE_FS_SIZE);
+    memset(flash + FLASH_CLONE_EXT, 0xff, FLASH_CLONE_EXT_SIZE);
+    memset(flash + FLASH_WV_STORE, 0xff, FLASH_WV_STORE_SIZE);
+    wvs_open();
+    irfs_mount();
+    for (int k = 0; k < IR_CLONE_EXT_SLOTS; k++)
+        ir_clone_ext_forget(k);
+    struct ir_dir d;
+    memset(&d, 0, sizeof d);
+    static uint8_t cap[IRFS_CLONE_DATA];
+    for (unsigned i = 0; i < sizeof cap; i++)
+        cap[i] = (uint8_t)(i * 7 + 3);
+    char name[18];
+    int ok = 1;
+    for (int s = IR_CLONE_FS_SLOTS; s < IR_CLONE_SLOTS; s++)
+        ok &= ir_clone_data(&d, s) == 0 && ir_fs_name(1, s, name) != 0;
+    CHECK(ok, "slots 25..33 start empty");
+    CHECK(irfs_write(IRFS_CLONE, 29, "Ext 30", cap, 5000) == 0, "slot 30 is written");
+    uint32_t at = ir_clone_data(&d, 29);
+    CHECK(at == FLASH_CLONE_EXT + 5 * FLASH_CLONE_EXT_BLOCK && memcmp(flash + at, cap, 5000) == 0 &&
+          ir_fs_name(1, 29, name) == 0 && strcmp(name, "Ext 30") == 0, "in its own block, with its name (%s)", name);
+    CHECK(irfs_rename(IRFS_CLONE, 29, "Renamed 30") == 0 && ir_fs_name(1, 29, name) == 0 &&
+          strcmp(name, "Renamed 30") == 0 && ir_clone_data(&d, 29) == at, "a rename keeps the data");
+    CHECK(irfs_rename(IRFS_CLONE, 30, "x") != 0, "an empty slot is not renamed");
+    wvs_open();                                             /* as after a restart */
+    irfs_mount();
+    ir_clone_ext_forget(5);
+    CHECK(ir_clone_data(&d, 29) == at && ir_fs_name(1, 29, name) == 0 && strcmp(name, "Renamed 30") == 0,
+          "after a restart");
+    flash[at + 4999] ^= 0x10;                               /* the block no longer matches its record */
+    ir_clone_ext_forget(5);
+    CHECK(ir_clone_data(&d, 29) == 0 && ir_fs_name(1, 29, name) != 0, "a block that does not match reads as empty");
+    flash[at + 4999] ^= 0x10;
+    ir_clone_ext_forget(5);
+    CHECK(ir_clone_data(&d, 29) == at, "and as itself again when it does");
+    /* a write cut after the erase: the old record names bytes that are gone */
+    for (uint32_t s = 0; s < FLASH_CLONE_EXT_BLOCK; s += FLASH_SECTOR_SIZE)
+        flash_erase_sector(at + s);
+    ir_clone_ext_forget(5);
+    CHECK(ir_clone_data(&d, 29) == 0, "a write cut by a power failure leaves the slot empty");
+    CHECK(irfs_write(IRFS_CLONE, 32, "Full", cap, sizeof cap) == 0 && ir_clone_data(&d, 32) &&
+          memcmp(flash + ir_clone_data(&d, 32), cap, sizeof cap) == 0, "slot 33 takes 8 KB");
+    CHECK(irfs_delete_clone(32) == 0 && ir_clone_data(&d, 32) == 0 && ir_fs_name(1, 32, name) != 0,
+          "a deleted one is empty");
+    CHECK(irfs_write(IRFS_CLONE, 24, "Big", cap, sizeof cap + 100) == 0 &&
+          memcmp(flash + ir_clone_data(&d, 24), cap, sizeof cap) == 0, "more than 8 KB keeps the first 8 KB");
+    ok = 1;
+    for (uint32_t i = FLASH_CLONE_FS; i < FLASH_CLONE_FS + FLASH_CLONE_FS_SIZE; i++)
+        ok &= flash[i] == 0xff;
+    CHECK(ok, "the Clone file system is not touched");
+
+    /* a full store: a slot without a record yet is refused before its block is touched; a slot that has one
+       still takes a new capture (the store replaces a record in its room) */
+    cap[1] = 0x5a;
+    CHECK(irfs_write(IRFS_CLONE, 29, "Keep", cap, 6000) == 0, "slot 30 written again");
+    static uint8_t rec[4000];
+    int full = 0;
+    for (int key = 0; key < WVS_KEYS && !full; key++) {
+        memset(rec, key, sizeof rec);
+        full = wvs_put(WVS_PRESET, key, rec, sizeof rec) == -2;
+    }
+    for (int key = 0; key < WVS_KEYS && wvs_put(WVS_DRUM, key, rec, 64) == 0; key++)
+        ;                                                   /* and to the last bytes */
+    CHECK(full, "the store fills up");
+    uint32_t at28 = ir_clone_ext_at(3);
+    memset(flash + at28, 0x77, 100);                        /* what an old build left there */
+    ir_clone_ext_forget(3);
+    CHECK(irfs_write(IRFS_CLONE, 27, "New", cap, 6000) != 0 && ir_clone_data(&d, 27) == 0 &&
+          flash[at28] == 0x77 && flash[at28 + 99] == 0x77, "a new slot is refused and its block not erased");
+    cap[1] = 0xa5;
+    CHECK(irfs_write(IRFS_CLONE, 29, "Again", cap, 6000) == 0, "slot 30 rewritten in the full store");
+    ir_clone_ext_forget(5);
+    at = ir_clone_data(&d, 29);
+    CHECK(at && memcmp(flash + at, cap, 6000) == 0 && ir_fs_name(1, 29, name) == 0 && strcmp(name, "Again") == 0,
+          "and reads back (%s)", name);
+    memset(flash + FLASH_WV_STORE, 0xff, FLASH_WV_STORE_SIZE);
+    wvs_open();
+    for (int k = 0; k < IR_CLONE_EXT_SLOTS; k++)
+        ir_clone_ext_forget(k);
+
+    /* the original's slot 4 deleted: after a restart its block is free, but the original would free it again on
+       its next write of slot 4, so waveod's slots never take it */
+    for (int s = 0; s < IR_CLONE_FS_SLOTS; s++) {
+        cap[1] = (uint8_t)s;
+        irfs_write(IRFS_CLONE, s, "Fill", cap, sizeof cap);
+    }
+    uint32_t stale = ir_clone_data(&d, 3);
+    CHECK(stale && irfs_delete_clone(3) == 0, "slot 4 deleted");
+    irfs_mount();                                           /* as after a restart */
+    ok = 1;
+    for (int round = 0; round < 3; round++)
+        for (int s = IR_CLONE_COUNT; s < IR_CLONE_FS_SLOTS; s++) {
+            cap[1] = (uint8_t)(s + 50 * round);
+            ok &= irfs_write(IRFS_CLONE, s, "Own", cap, sizeof cap) == 0 && ir_clone_data(&d, s) != stale;
+        }
+    CHECK(ok, "slots 11..24 rewritten over and over, never in the deleted slot's block");
+    cap[1] = 0xb4;
+    CHECK(irfs_write(IRFS_CLONE, 3, "Back", cap, sizeof cap) == 0 && ir_clone_data(&d, 3), "slot 4 written again");
+    uint32_t back = ir_clone_data(&d, 3);
+    cap[1] = (uint8_t)(10 + 100);
+    CHECK(irfs_write(IRFS_CLONE, 10, "Own", cap, sizeof cap) == 0 && ir_clone_data(&d, 10) != back,
+          "a slot of waveod's never takes a block in use, even one the original's rewrite marked free");
+    cap[1] = 0xb4;
+    CHECK(memcmp(flash + back, cap, sizeof cap) == 0, "slot 4 keeps its capture");
+    ok = 1;
+    for (int s = IR_CLONE_COUNT; s < IR_CLONE_FS_SLOTS; s++) {
+        cap[1] = (uint8_t)(s + 100);
+        ok &= ir_clone_data(&d, s) && memcmp(flash + ir_clone_data(&d, s), cap, sizeof cap) == 0;
+    }
+    CHECK(ok, "slots 11..24 kept their captures");
+}
+
+/* the catalog lists 33 Clone items: the directory's 10, then 23 with the directory's ids continued (with the
    firmware's library and IR directory: after host_flash_load_firmware) */
 static void clone_catalog(void)
 {
@@ -129,7 +256,7 @@ static void clone_catalog(void)
     CHECK(ok, "their ids are 0x0F000000 + slot (the directory's for the first 10)");
     for (int i = IR_CLONE_COUNT; i < IR_CLONE_SLOTS; i++)
         ok &= ir_dir_find(&cat.irs, IR_CLONE_ID(i)) < 0;
-    CHECK(ok, "no directory entry has the ids of slots 11..20");
+    CHECK(ok, "no directory entry has the ids of slots 11..33");
     CHECK(catalog_item(&cat, MENU_CLONE, 12, &it) == 0 && strcmp(it.name, "Clone 13") == 0,
           "an empty slot past 10 is named like the directory's (%s)", it.name);
     CHECK(catalog_item(&cat, MENU_CLONE, 19, &it) == 0 && strcmp(it.name, "After") == 0,
@@ -139,21 +266,37 @@ static void clone_catalog(void)
           "a preset's id 0x0F000011 finds slot 18 (%d)", index);
     CHECK(catalog_data(&cat, MENU_CLONE, 17) == ir_clone_data(&cat.irs, 17) && catalog_data(&cat, MENU_CLONE, 17),
           "and its data");
-    CHECK(catalog_item(&cat, MENU_CLONE, IR_CLONE_SLOTS, &it) != 0, "no item 21");
+    CHECK(irfs_write(IRFS_CLONE, 29, "Past IRs", cap, 7000) == 0 && catalog_item(&cat, MENU_CLONE, 29, &it) == 0 &&
+          strcmp(it.name, "Past IRs") == 0, "slot 30, past the IRs, by its stored name (%s)", it.name);
+    menu = MENU_CLONE;
+    index = -1;
+    CHECK(catalog_resolve(&cat, &menu, IR_CLONE_ID(29), &index) == RESOLVE_EXACT && menu == MENU_CLONE &&
+          index == 29 && catalog_data(&cat, MENU_CLONE, 29) == ir_clone_data(&cat.irs, 29) &&
+          catalog_data(&cat, MENU_CLONE, 29) == FLASH_CLONE_EXT + 5 * FLASH_CLONE_EXT_BLOCK,
+          "a preset's id 0x0F00001D finds it and its data (%d)", index);
+    CHECK(catalog_item(&cat, MENU_CLONE, IR_CLONE_SLOTS, &it) != 0, "no item 34");
 }
 
-/* the two areas as they were around fn, for the tests after it */
+/* the areas as they were around fn (both Clone areas, the user IRs, waveod's store), for the tests after it */
 static void keeping_areas(void (*fn)(void))
 {
-    static uint8_t user[FLASH_USER_IR_FS_SIZE], clone[FLASH_CLONE_FS_SIZE];
+    static uint8_t user[FLASH_USER_IR_FS_SIZE], clone[FLASH_CLONE_FS_SIZE], ext[FLASH_CLONE_EXT_SIZE],
+        store[FLASH_WV_STORE_SIZE];
     uint8_t *flash = host_flash_image();
     memcpy(user, flash + FLASH_USER_IR_FS, sizeof user);
     memcpy(clone, flash + FLASH_CLONE_FS, sizeof clone);
+    memcpy(ext, flash + FLASH_CLONE_EXT, sizeof ext);
+    memcpy(store, flash + FLASH_WV_STORE, sizeof store);
     irfs_mount();
     fn();
     memcpy(flash + FLASH_USER_IR_FS, user, sizeof user);
     memcpy(flash + FLASH_CLONE_FS, clone, sizeof clone);
+    memcpy(flash + FLASH_CLONE_EXT, ext, sizeof ext);
+    memcpy(flash + FLASH_WV_STORE, store, sizeof store);
+    wvs_open();
     irfs_mount();
+    for (int k = 0; k < IR_CLONE_EXT_SLOTS; k++)
+        ir_clone_ext_forget(k);
 }
 
 void test_clone_catalog(void)
@@ -165,6 +308,7 @@ void test_editor(void)
 {
     test_lzo();
     keeping_areas(test_fs);
+    keeping_areas(test_fs_ext);
 }
 
 int irfs_apply(const char *in_path, const char *ops_path, const char *out_path)

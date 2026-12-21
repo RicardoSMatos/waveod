@@ -21,7 +21,7 @@ from waveod_studio.usb import fastupdate as F, htmidi, qmeupdate as U  # noqa: E
 
 ce.htmidi = htmidi
 BASE = (0x20000, 0x480000, 0x700000, 0x440000)          # the sections in the file's order
-PARTS = ((0x20000, 0x2A0000), (0x440000, 0x753000))     # all they may touch
+PARTS = ((0x20000, 0x2A0000), (0x440000, 0x73F000))     # all they may touch (the IRs end at 0x73F000)
 MARK = b'\x5a\x5a\x5a\x5a\xff\xff\xff\xff'
 
 

@@ -121,6 +121,23 @@ def _clone_reader(pedal):
     return lambda off, n: pedal.dump(irs.CLONE_FS_BASE + off, n)
 
 
+def _clone_data(pedal, wanted, state=None):
+    """{slot: None or dict(name, data)} for the Clone slots in `wanted`: the file system's read from the flash
+    (irs.clone_slots), slots 25..33 from their own blocks, what they hold and their names as clones() reports them
+    (state: its entries by slot, read when not given)"""
+    wanted = list(wanted)
+    fs = [n for n in wanted if n < irs.CLONE_FS_SLOTS]
+    out = irs.clone_slots(_clone_reader(pedal), fs) if fs else {}
+    ext = [n for n in wanted if n >= irs.CLONE_FS_SLOTS]
+    if ext and state is None:
+        state = {e['slot']: e for e in pedal.clones()}
+    for n in ext:
+        e = state.get(n)
+        out[n] = None if not e or e['kind'] == P.CLONE_EMPTY else dict(
+            name=e['name'] if e['named'] else '', data=bytes(pedal.dump(irs.clone_ext_at(n), irs.CLONE_DATA)))
+    return out
+
+
 # ---------------------------------------------------------------------- export
 def export(pedal, index, path, progress=None, library=None):
     """Stored preset `index` and what it uses into a pack at `path`; the manifest. progress(done, total) counts the
@@ -148,7 +165,7 @@ def export(pedal, index, path, progress=None, library=None):
 
     if need['clones']:
         state = {e['slot']: e for e in pedal.clones()}
-        got = irs.clone_slots(_clone_reader(pedal), sorted(need['clones']))     # None: no entry (factory or empty)
+        got = _clone_data(pedal, sorted(need['clones']), state)      # None: no entry (factory or empty)
         for n in sorted(need['clones']):
             e = state.get(n) or dict(kind=P.CLONE_EMPTY, named=False, name='')
             item = dict(slot=n, id=clone_at.get(n, 0), name=e['name'], used_by=need['clones'][n])
@@ -318,7 +335,7 @@ def survey(pedal, pk, library=None):
     if any(c.get('file') and c.get('kind') != 'nam' for c in man['clones']):
         want |= {e['slot'] for e in t['clones'] if e['kind'] in BYTE_KINDS}
     if want:
-        got = irs.clone_slots(_clone_reader(pedal), sorted(want))
+        got = _clone_data(pedal, sorted(want), {e['slot']: e for e in t['clones']})
         t['clone_data'] = {n: g['data'] for n, g in got.items() if g}
     if man['irs']:
         t['irs'] = pedal.user_irs()

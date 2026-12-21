@@ -54,12 +54,12 @@ LCDIF_CUR, LCDIF_NEXT = 0x402b8040, 0x402b8050
 FLEXSPI = 0x402a8000
 FLEXSPI_INTR, FLEXSPI_IPCR0, FLEXSPI_IPCR1, FLEXSPI_IPCMD = FLEXSPI + 0x14, FLEXSPI + 0xa0, FLEXSPI + 0xa4, FLEXSPI + 0xb0
 WRITABLE = 0x780000                 # the record store (the snapshot "reboot" keeps)
-WRITE_AREAS = ((0x753000, 0x800000), (0x2A0000, 0x440000))   # user IRs + record store; waveod's effect library,
+WRITE_AREAS = ((0x740000, 0x800000), (0x2A0000, 0x440000))   # Clone slots 25..33, user IRs, record store; waveod's effect library,
                                                               # its store + Clone captures (src/platform/flash.h)
 # the firmware's own areas (the application up to waveod's library; factory presets, effects and factory IRs up to
-# the user IRs): only the update the application writes itself goes there (src/fw/fw_update.c), and only with the
+# waveod's Clone slots 25..33): only the update the application writes itself goes there (src/fw/fw_update.c), and only with the
 # bootloader locked in the chip. The 64 KB block erase (D8h) is its alone.
-UPDATE_AREAS = ((0x20000, 0x2A0000), (0x440000, 0x753000))
+UPDATE_AREAS = ((0x20000, 0x2A0000), (0x440000, 0x740000))
 DMA_INT, DMA_CITER0 = 0x400e8024, 0x400e9016
 AIRCR, CFSR = 0xe000ed0c, 0xe000ed28
 RTWDOG_CS, RTWDOG_CNT, RTWDOG_TOVAL = 0x400bc000, 0x400bc004, 0x400bc008

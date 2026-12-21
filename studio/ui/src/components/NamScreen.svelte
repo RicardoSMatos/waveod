@@ -1,5 +1,5 @@
 <!--
-  The Clone slots (20; 10 on a firmware before waveod's own 10): what each holds (empty, the original's capture, a NAM capture and the rate it runs at), and a
+  The Clone slots (33; 20 or 10 on earlier firmware): what each holds (empty, the original's capture, a NAM capture and the rate it runs at), and a
   .nam going into one after saying exactly what the slot loses. A slot is the player's own capture: never a click away
   from being overwritten.
 -->

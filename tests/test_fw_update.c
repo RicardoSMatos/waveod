@@ -24,7 +24,7 @@ static uint8_t *flash, *ram;
 #define ROOM 0x200000u
 
 static const uint32_t base[FWU_SECTIONS] = { 0x20000u, 0x480000u, 0x700000u, 0x440000u };
-static const uint32_t limit[FWU_SECTIONS] = { 0x2A0000u, 0x700000u, 0x753000u, 0x480000u };
+static const uint32_t limit[FWU_SECTIONS] = { 0x2A0000u, 0x700000u, 0x73F000u, 0x480000u };
 
 static void noise(uint8_t *p, uint32_t n, uint32_t seed)
 {
@@ -113,7 +113,7 @@ static int holds(const struct image *im)
 static int outside_kept(const uint8_t *snap)
 {
     return memcmp(flash, snap, 0x20000u) == 0 && memcmp(flash + 0x2A0000u, snap + 0x2A0000u, 0x1A0000u) == 0 &&
-           memcmp(flash + 0x753000u, snap + 0x753000u, FLASH_SIZE - 0x753000u) == 0;
+           memcmp(flash + 0x740000u, snap + 0x740000u, FLASH_SIZE - 0x740000u) == 0;
 }
 
 static int send(const struct image *im)
@@ -156,14 +156,16 @@ static void test_refusals(const struct image *old, const uint8_t *snap)
         CHECK(b == base[s] && l == limit[s], "part %d is %#x-%#x", s, (unsigned)b, (unsigned)l);
     }
     /* the platform's own rules, whatever the engine asks */
-    static const uint32_t never[] = { 0, 0x1000, 0x10000, 0x1f000, 0x2A0000, 0x3A3000, 0x40A000, 0x43f000, 0x753000,
+    static const uint32_t never[] = { 0, 0x1000, 0x10000, 0x1f000, 0x2A0000, 0x3A3000, 0x40A000, 0x43f000, 0x740000,
+                                      0x752000, 0x753000,
                                       0x780000, 0x7ff000 };
     for (unsigned i = 0; i < sizeof never / sizeof never[0]; i++)
         CHECK(flash_update_erase(never[i], FLASH_SECTOR_SIZE) == -1 && flash_update_program(never[i], byte, 1) == -1,
               "%#x is not the update's", (unsigned)never[i]);
     CHECK(flash_update_erase(0x10000, FLASH_BLOCK_SIZE) == -1 && flash_update_erase(0x290000 + 0x10000, 0x10000) == -1 &&
-          flash_update_erase(0x750000, FLASH_BLOCK_SIZE) == -1 && flash_update_erase(0x430000, FLASH_BLOCK_SIZE) == -1,
-          "no block erase over the bootloader, the library, the user IRs or the captures");
+          flash_update_erase(0x750000, FLASH_BLOCK_SIZE) == -1 && flash_update_erase(0x430000, FLASH_BLOCK_SIZE) == -1 &&
+          flash_update_erase(0x740000, FLASH_BLOCK_SIZE) == -1,
+          "no block erase over the bootloader, the library, the user IRs or the captures (both areas)");
     CHECK(flash_update_program(0x1ffff, byte, 2) == -1 && flash_update_program(0x29ffff, byte, 2) == -1 &&
           flash_update_program(0x752fff, byte, 2) == -1 && flash_update_program(0x43ffff, byte, 2) == -1,
           "nothing across a part's border");
@@ -304,7 +306,7 @@ static void test_plans(const struct image *old, const uint8_t *snap)
     /* a different image everywhere, shorter and longer sections */
     install(old);
     struct image new;
-    uint32_t size[FWU_SECTIONS] = { 0x2b123, 0x2e800, 0x53000, 0x3f001 };
+    uint32_t size[FWU_SECTIONS] = { 0x2b123, 0x2e800, 0x3f000, 0x3f001 };
     make(&new, size, 77);
     int r = run(&new, &st);
     CHECK(r == FWU_DONE && st.have == 0 && st.error == 0 && st.done == st.total && st.block_erases >= 12 &&
@@ -316,13 +318,13 @@ static void test_plans(const struct image *old, const uint8_t *snap)
     fwu_status(&st);
     CHECK(st.have == 0x0f, "which the flash now holds");
 
-    /* the factory IRs' part ends in the middle of a block (0x753000: the user IRs): sectors there, never a block */
+    /* the factory IRs' part ends in the middle of a block (0x73F000: then one sector, then Clone slots 25..33): sectors there, never a block */
     install(old);
     memcpy(flash + FLASH_IR_LIBRARY, new.data[FWU_IR], new.size[FWU_IR]);
     uint32_t blocks = host_flash_block_erases;
     r = run(old, &st);
-    CHECK(r == FWU_DONE && st.have == 0x0b && host_flash_block_erases - blocks == 5 && st.sector_erases == 3 + 1 &&
-          outside_kept(snap) && holds(old), "IRs up to 0x753000: %u blocks, %u sectors",
+    CHECK(r == FWU_DONE && st.have == 0x0b && host_flash_block_erases - blocks == 3 && st.sector_erases == 15 + 1 &&
+          outside_kept(snap) && holds(old), "IRs up to 0x73F000: %u blocks, %u sectors",
           (unsigned)(host_flash_block_erases - blocks), (unsigned)st.sector_erases);
 
     drop(&new);
@@ -403,7 +405,7 @@ void test_fw_update(void)
     for (int s = 0; s < FWU_SECTIONS; s++)
         memset(flash + base[s], 0xff, limit[s] - base[s]);
     struct image old;
-    uint32_t size[FWU_SECTIONS] = { 0x23456, 0x31000, 0x52800, 0x40000 };
+    uint32_t size[FWU_SECTIONS] = { 0x23456, 0x31000, 0x3e800, 0x40000 };
     make(&old, size, 1);
     install(&old);
     memcpy(snap, flash, FLASH_SIZE);

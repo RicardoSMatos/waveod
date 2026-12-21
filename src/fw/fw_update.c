@@ -33,15 +33,18 @@ static const struct {
 } parts[FWU_SECTIONS] = {
     [FWU_MCU]  = { FLASH_APP, FLASH_WV_LIBRARY },
     [FWU_DSP]  = { FLASH_LIBRARY, FLASH_LIBRARY + FLASH_LIBRARY_MAX },
-    [FWU_IR]   = { FLASH_IR_LIBRARY, FLASH_USER_IR_FS },
+    [FWU_IR]   = { FLASH_IR_LIBRARY, FLASH_IR_LIBRARY + FLASH_IR_LIBRARY_MAX },   /* never the Clone slots past it */
     [FWU_BANK] = { FLASH_FACTORY_BANK, FLASH_LIBRARY },
 };
 
 _Static_assert(FLASH_APP % FWU_BLOCK == 0 && FLASH_LIBRARY % FWU_BLOCK == 0 && FLASH_IR_LIBRARY % FWU_BLOCK == 0 &&
                FLASH_FACTORY_BANK % FWU_BLOCK == 0, "the parts start on a 64 KB block");
-_Static_assert((FLASH_WV_LIBRARY - FLASH_APP + FLASH_LIBRARY_MAX + FLASH_USER_IR_FS - FLASH_IR_LIBRARY +
+_Static_assert((FLASH_WV_LIBRARY - FLASH_APP + FLASH_LIBRARY_MAX + FLASH_IR_LIBRARY_MAX +
                 FLASH_LIBRARY - FLASH_FACTORY_BANK) / FWU_SECTOR == FWU_MAX_SECTORS, "FWU_MAX_SECTORS");
 _Static_assert(FLASH_LIBRARY + FLASH_LIBRARY_MAX == FLASH_IR_LIBRARY, "the effect library ends at the IRs");
+_Static_assert(FLASH_IR_LIBRARY + FLASH_IR_LIBRARY_MAX + FLASH_SECTOR_SIZE == FLASH_CLONE_EXT &&
+               FLASH_CLONE_EXT == FLASH_WRITABLE_START && FLASH_CLONE_EXT + FLASH_CLONE_EXT_SIZE <= FLASH_USER_IR_FS,
+               "one sector between the IRs and the Clone slots (the bootloader's last packet reaches it)");
 
 enum { PH_UNMARK, PH_SECTORS, PH_CHECK, PH_MARK };
 

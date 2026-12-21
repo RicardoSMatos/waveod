@@ -1,6 +1,8 @@
 #include "fw/ir_store.h"
 #include "fw/bytes.h"
+#include "fw/crc32.h"
 #include "fw/flash_map.h"
+#include "fw/wv_store.h"
 #include "platform/flash.h"
 #include <string.h>
 
@@ -88,7 +90,7 @@ struct small_fs {
 };
 
 static const struct small_fs user_ir_fs = { FLASH_USER_IR_FS, FLASH_USER_IR_FS_SIZE, 0x0d, 0, 0x0b, IR_USER_COUNT };
-static const struct small_fs clone_fs = { FLASH_CLONE_FS, FLASH_CLONE_FS_SIZE, 0x08, 0x0a, 0x07, IR_CLONE_SLOTS };
+static const struct small_fs clone_fs = { FLASH_CLONE_FS, FLASH_CLONE_FS_SIZE, 0x08, 0x0a, 0x07, IR_CLONE_FS_SLOTS };
 
 /* directory entry n of a small file system (marked 'Z'), or 0 */
 static const uint8_t *fs_entry(const struct small_fs *fs, int n)
@@ -131,16 +133,67 @@ uint32_t ir_user_data(int n)
     return fs_data(&user_ir_fs, n);
 }
 
+/* ---------------------------------------------------------------- Clone slots 25..33 (FLASH_CLONE_EXT) */
+
+#define EXT_HOLDS   0x01u
+
+/* the CRC check of each slot's block, kept while its record's length and CRC stay the same (fw/ir_fs.c forgets it
+   when it rewrites the block); 0 = not checked */
+static struct {
+    uint32_t len, crc;
+    uint8_t state;                              /* 0 not checked, 1 matches, 2 does not */
+} ext_check[IR_CLONE_EXT_SLOTS];
+
+uint32_t ir_clone_ext_at(int k)
+{
+    return FLASH_CLONE_EXT + (uint32_t)k * FLASH_CLONE_EXT_BLOCK;
+}
+
+void ir_clone_ext_forget(int k)
+{
+    if (k >= 0 && k < IR_CLONE_EXT_SLOTS)
+        ext_check[k].state = 0;
+}
+
+/* slot 24 + k's record when it holds a capture whose block matches it, else 0 */
+static const uint8_t *ext_record(int k)
+{
+    unsigned n;
+    const uint8_t *r = k >= 0 && k < IR_CLONE_EXT_SLOTS ? wvs_get(WVS_MAP, WVS_CLONE_EXT + k, &n) : 0;
+    if (!r || n < IR_CLONE_EXT_REC || r[0] != 1 || !(r[1] & EXT_HOLDS) || rd32(r + 4) > FLASH_CLONE_EXT_BLOCK)
+        return 0;
+    uint32_t len = rd32(r + 4), crc = rd32(r + 8);
+    if (!ext_check[k].state || ext_check[k].len != len || ext_check[k].crc != crc) {
+        const uint8_t *p = flash_ptr(ir_clone_ext_at(k), FLASH_CLONE_EXT_BLOCK);
+        ext_check[k].len = len;
+        ext_check[k].crc = crc;
+        ext_check[k].state = p && crc32(0, p, len) == crc ? 1 : 2;
+    }
+    return ext_check[k].state == 1 ? r : 0;
+}
+
 uint32_t ir_clone_data(const struct ir_dir *d, int n)
 {
     if (n < 0 || n >= IR_CLONE_SLOTS)
         return 0;
+    if (n >= IR_CLONE_FS_SLOTS)
+        return ext_record(n - IR_CLONE_FS_SLOTS) ? ir_clone_ext_at(n - IR_CLONE_FS_SLOTS) : 0;
     uint32_t off = fs_data(&clone_fs, n);           /* slots past the directory's have no factory data */
     return off || n >= IR_CLONE_COUNT ? off : dir_data(d, IR_DIR_CLONE_FIRST(d) + n);
 }
 
 int ir_fs_name(int clone, int n, char name[IR_FS_NAME_LEN + 1])
 {
+    if (clone && n >= IR_CLONE_FS_SLOTS) {
+        const uint8_t *r = ext_record(n - IR_CLONE_FS_SLOTS);
+        if (!r)
+            return -1;
+        int k = 0;
+        for (; k < IR_FS_NAME_LEN && r[12 + k]; k++)
+            name[k] = (char)r[12 + k];
+        name[k] = 0;
+        return 0;
+    }
     const uint8_t *e = fs_entry(clone ? &clone_fs : &user_ir_fs, n);
     if (!e)
         return -1;

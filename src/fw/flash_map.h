@@ -24,7 +24,17 @@
 #define FLASH_FACTORY_COUNT   120
 #define FLASH_LIBRARY         0x480000u   /* effect library (firmware section 1) */
 #define FLASH_LIBRARY_MAX     0x280000u
-#define FLASH_IR_LIBRARY      0x700000u   /* cabinet IR directory + data (firmware section 2) */
+#define FLASH_IR_LIBRARY      0x700000u   /* cabinet IR directory + data (firmware section 2), up to the Clone slots
+                                             past it: the original's section is 0x3F000 bytes, every update's too */
+#define FLASH_IR_LIBRARY_MAX  0x3F000u
+#define FLASH_CLONE_EXT       0x740000u   /* waveod's Clone slots 25..33 (fw/ir_store.h IR_CLONE_EXT_SLOTS): 9 blocks
+                                             of 8 KB that no update reaches. The bootloader erases only the sectors a
+                                             section's data reaches, rounded up to its 180-byte packets: the IRs'
+                                             0x3F000 bytes reach 0x73F048, so the sector at 0x73F000 is left out (and
+                                             the one at 0x752000, too small for a slot). Their directory is in
+                                             waveod's store (fw/wv_store.h WVS_CLONE_EXT) */
+#define FLASH_CLONE_EXT_SIZE  0x12000u
+#define FLASH_CLONE_EXT_BLOCK 0x2000u
 #define FLASH_USER_IR_FS      0x753000u   /* 20 user IRs (own file system), 0x2D000 bytes */
 #define FLASH_USER_IR_FS_SIZE 0x2D000u
 #define FLASH_RECORD_STORE    0x780000u   /* global settings, preset map and user presets */

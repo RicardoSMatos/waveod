@@ -10,9 +10,11 @@ waveod applies the same operations with `waveod-tests --irfs-apply IN OPS OUT`. 
   1. blank areas formatted by the original, N random writes / Clone renames / Clone deletes;
   2. the original mounts waveod's result and keeps going with N/2 more (the mount is compared too);
   3. user IR renames (FUN_000252D8, whose decompiled form seems to clear the data block: the code keeps it);
-  4. waveod's Clone slots 11..20 (fw/ir_store.h IR_CLONE_SLOTS, which the original never writes): waveod fills
-     them, the original mounts the result and works on its own 10 slots; both must end the same, and slots
-     11..20 (their entries and their data) must come out of the original untouched.
+  4. waveod's Clone slots 11..24 in the same file system (fw/ir_store.h IR_CLONE_FS_SLOTS, which the original never
+     writes): waveod fills them, the original mounts the result and works on its own 10 slots (deletes included,
+     whose blocks waveod's slots must never take); both must end the same, and slots 11..24 (their entries and
+     their data) must come out of the original untouched. (Slots 25..33 live in another area, which the original
+     never reads.)
 Needs the 'unicorn' package (PYTHONPATH) and the host build (tools/wvbuild.py).
 """
 import argparse
@@ -143,7 +145,10 @@ def compare(name, ours, theirs, skip=()):
     return False
 
 
-def clone_slots(image, first=10, last=20):
+OWN_FIRST, OWN_END = 10, 24         # waveod's slots in the Clone file system (fw/ir_store.h IR_CLONE_FS_SLOTS)
+
+
+def clone_slots(image, first=OWN_FIRST, last=OWN_END):
     """Clone slots first..last-1 as the image holds them: {slot: (entry bytes, data bytes)}, from directory part 0"""
     out = {}
     for s in range(3):
@@ -190,27 +195,27 @@ def main():
         ours = waveod_apply(ours, ops, tmp)
         ok &= compare('3. %d user IR renames' % len(ops), ours, bytes(stock.flash))
 
-        # waveod's slots 11..20 under the original, in rounds: waveod writes some of them (and works on the original's
+        # waveod's slots 11..24 under the original, in rounds: waveod writes some of them (and works on the original's
         # slots too), then the original mounts the result and works on its own
         for rnd in range(4):
             extra = [(0, 1, s, ('Extra %d.%d' % (s + 1, rnd)).encode().ljust(17, b'\0'),
                       bytes(rng.getrandbits(8) for _ in range(0x2000)))
-                     for s in (range(10, 20) if rnd == 0 else rng.sample(range(10, 20), 4))]
-            extra.append((1, 1, rng.randrange(10, 20), ('Renamed %d' % rnd).encode().ljust(17, b'\0'), b''))
+                     for s in (range(OWN_FIRST, OWN_END) if rnd == 0 else rng.sample(range(OWN_FIRST, OWN_END), 4))]
+            extra.append((1, 1, rng.randrange(OWN_FIRST, OWN_END), ('Renamed %d' % rnd).encode().ljust(17, b'\0'), b''))
             ours = waveod_apply(ours, extra + random_ops(rng, 10), tmp)
             kept = clone_slots(ours)
-            if len(kept) != 10:
-                print('4.%d waveod left %d of slots 11..20' % (rnd, len(kept)))
+            if len(kept) != OWN_END - OWN_FIRST:
+                print('4.%d waveod left %d of slots 11..24' % (rnd, len(kept)))
                 ok = False
             ops = random_ops(rng, a.ops // 2)
             stock.mount(ours)
             stock.apply(ops)
             theirs = bytes(stock.flash)
             ours = waveod_apply(ours, ops, tmp)
-            ok &= compare('4.%d %d operations of the original next to slots 11..20' % (rnd, len(ops)), ours, theirs)
+            ok &= compare('4.%d %d operations of the original next to slots 11..24' % (rnd, len(ops)), ours, theirs)
             after = clone_slots(theirs)
             same = after == kept
-            print('4.%d slots 11..20 after the original: %s' % (rnd, 'untouched' if same else 'CHANGED %s' % sorted(
+            print('4.%d slots 11..24 after the original: %s' % (rnd, 'untouched' if same else 'CHANGED %s' % sorted(
                 n + 1 for n in set(kept) | set(after) if kept.get(n) != after.get(n))))
             ok &= same
     sys.exit(0 if ok else 1)

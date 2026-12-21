@@ -15,7 +15,10 @@ region __drum_pack_start..__drum_pack_end of the SDRAM image.
 
 waveod only: the bootloader erases the 4 KB sectors a section's data reaches (research/NOTES.md, "Dump da flash"),
 so the MCU section must end below waveod's effect library at 0x2A0000 (and the preset store at 0x3A3000 after it)
-or an update would erase them. The firmware is refused when it would. (Matribox Studio's own packer, for the original app, is not this one.)
+or an update would erase them. The firmware is refused when it would. The same rule keeps the factory IRs (section 2,
+from BASE) within the original's 0x3F000 bytes: its last packet reaches one sector past them, and waveod's Clone
+slots 25..33 begin right after that (src/fw/flash_map.h FLASH_CLONE_EXT). (Matribox Studio's own packer, for the
+original app, is not this one.)
 """
 import argparse
 import os
@@ -27,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 FLASH_BASE = 0x20000
 WV_STORE = 0x3A3000             # waveod's preset store (src/fw/flash_map.h FLASH_WV_STORE)
 WV_LIBRARY = 0x2A0000           # waveod's effect library before it (FLASH_WV_LIBRARY): the image stays below
+IR_BASE, CLONE_EXT = 0x700000, 0x740000     # the factory IRs (section 2) and waveod's Clone slots past them
 MAX_PACKET = 0x100              # the bootloader writes whole packets (180 bytes on V1.0.0) and erases whole 4 KB sectors
 ITCM_LIMIT = 0x58000            # effect module code pool starts here
 SDRAM_BASE, SDRAM_LIMIT = 0x80000000, 0x81300000
@@ -147,6 +151,10 @@ def main():
     if reach > WV_LIBRARY:
         sys.exit('the application section (%d bytes) would reach %#x: the bootloader would erase sectors of the '
                  "effect library at %#x" % (len(secs[0]), reach, WV_LIBRARY))
+    ir_reach = (IR_BASE + -(-len(secs[2]) // 180) * 180 + 0xfff) & ~0xfff
+    if ir_reach > CLONE_EXT:
+        sys.exit('the factory IRs (%d bytes) would reach %#x: the bootloader would erase Clone slots at %#x' % (
+            len(secs[2]), ir_reach, CLONE_EXT))
     out = pack_frmw(header, secs)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     open(a.out, 'wb').write(out)

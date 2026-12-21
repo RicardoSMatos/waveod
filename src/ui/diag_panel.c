@@ -5,6 +5,7 @@
 #include "platform/flash.h"
 #include "platform/platform.h"
 #include "platform/safety.h"
+#include "fw/flash_map.h"
 #include "fw/preset_format.h"
 #include "platform/usb.h"
 #include "platform/time.h"
@@ -57,7 +58,8 @@ static void safety_line(char *out, unsigned size)
  * What the updates leave in the partitions, to learn whether the bootloader erases a whole partition or only
  * what it writes: the bytes other than 0xFF (KB) and the last one, in the app partition after this image (the
  * original's app is longer: anything left there is its), after the original's app, after the effect library
- * and after the factory IRs. Scanned once (a few MB of XIP reads).
+ * and after the factory IRs (Clone slots 25..33 begin one sector after them, fw/flash_map.h FLASH_CLONE_EXT: their captures count there).
+ * Scanned once (a few MB of XIP reads).
  */
 struct span {
     uint16_t name;                                  /* enum i18n_msg */
@@ -105,7 +107,7 @@ static void spans_line(char *out, unsigned size)
         sp[0] = (struct span){ .name = MSG_SYS_DIAG_SPAN_APP, .start = (end + 0xfff) & ~0xfffu, .end = 0x3A0000 };
         sp[1] = (struct span){ .name = MSG_SYS_DIAG_SPAN_APP_END, .start = 0x3A0000, .end = 0x40A000 };
         sp[2] = (struct span){ .name = MSG_SYS_DIAG_SPAN_EFFECTS, .start = (lib + 0xfff) & ~0xfffu, .end = 0x700000 };
-        sp[3] = (struct span){ .name = MSG_SYS_DIAG_SPAN_IR, .start = 0x73F000, .end = 0x753000 };
+        sp[3] = (struct span){ .name = MSG_SYS_DIAG_SPAN_IR, .start = FLASH_CLONE_EXT, .end = FLASH_CLONE_EXT + FLASH_CLONE_EXT_SIZE };
         for (int k = 0; k < 4; k++)
             span_scan(&sp[k]);
         done = 1;

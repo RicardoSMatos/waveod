@@ -65,6 +65,7 @@ Read with the original's formats (`src/fw`), plus waveod's own preset store:
 | Factory presets | 0x440000 | `presets.c` |
 | Effect library | 0x480000 | `library.c` |
 | IR directory + factory cabs | 0x700000 | `ir_store.c` |
+| Clone slots 25..33 (one 8 KB block each; directory in waveod's store) | 0x740000 | `ir_store.c` |
 | User IRs (own file system) | 0x753000 | `ir_store.c` |
 | Record store: settings, preset map, user presets (presets read only) | 0x780000 | `record_store.c`, `presets.c` |
 
@@ -121,8 +122,8 @@ first one are the original's app, which tells that the bootloader writes only wh
 
 ## Writing the flash
 
-Only data areas are ever written: waveod's preset store (0x3A3000), the Clone file system (0x40A000), the user IR
-file system (0x753000) and the record store (0x780000, the shared settings only). `platform/flash.h` refuses erase / program anywhere else on both platforms, so
+Only data areas are ever written: waveod's preset store (0x3A3000), the Clone file system (0x40A000), Clone slots
+25..33 (0x740000), the user IR file system (0x753000) and the record store (0x780000, the shared settings only). `platform/flash.h` refuses erase / program anywhere else on both platforms, so
 the bootloader, the application, the effects and the factory IRs and presets cannot be touched.
 
 The one exception is a firmware update the application writes itself ([update.md](update.md), `fw/fw_update.c`):
@@ -214,8 +215,8 @@ the factory IRs and presets, never the bootloader, and only while the flash chip
   same algorithm (`FUN_00025A84` / `FUN_00025D30` write: data to a free block, then the entry in place ('_' then 'Z')
   or a copy of the directory sector marked 0x5AFA with the old one marked 0x5AF8; renames copy the sector; a Clone
   deletion clears the entry's marker). `tools/check_irfs.py` compares the images with the original's code byte for
-  byte. waveod has 20 Clone slots, the original's 10 and 10 more in the same directory part that the original keeps
-  but never reads (docs/nam.md, "Twenty slots").
+  byte. waveod has 33 Clone slots: the original's 10, 14 more in the same directory part that the original keeps
+  but never reads, and 9 past the factory IRs (docs/nam.md, "33 slots").
 - **Device** (`board/qme200/flexspi.c`, `flash.c`): FlexSPI IP commands with four LUT sequences (write enable,
   read status, 4 KB erase, page program) added in slots the bootloader's memory-mapped read does not use;
   after each command the AHB buffers are reset so the memory map shows the new data (the MPU keeps the flash

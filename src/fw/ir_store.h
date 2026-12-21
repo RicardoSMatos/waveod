@@ -20,13 +20,32 @@
 #define IR_NAME_LEN     16
 
 /*
- * waveod's Clone slots: the original's 10, then 10 more in the same file system, entries 10..19 of its first
+ * waveod's Clone slots: the original's 10, then 14 more in the same file system, entries 10..23 of its first
  * directory part. The original keeps them as they are (its mount marks their blocks used, its writes and renames
- * copy the whole part: tools/check_irfs.py) and never reads them (it stops at 10). The directory has no entry for
- * them: their ids and names continue the Clone entries' (0x0F000000 + n, "Clone n + 1").
+ * copy the whole part: tools/check_irfs.py) and never reads them (it stops at 10). Its 25 data blocks hold the 24
+ * slots and one spare, which every rewrite needs (the data goes to a free block first).
+ *
+ * Then 9 more (25..33) in an area of their own past the factory IRs (fw/flash_map.h FLASH_CLONE_EXT): slot
+ * 24 + k in block k, rewritten in place, its directory a record of waveod's store (fw/wv_store.h WVS_CLONE_EXT + k,
+ * IR_CLONE_EXT_REC bytes):
+ *   u8 version 1, u8 flags (1 = holds a capture), u16 0, u32 length, u32 CRC-32 of those bytes of the block,
+ *   char name[18]
+ * A slot reads as empty unless its record says it holds a capture and the block's bytes match the CRC (a write cut
+ * by a power failure leaves an empty slot). The original never reads that area.
+ *
+ * The directory has no entry for the slots past 10: their ids and names continue the Clone entries'
+ * (0x0F000000 + n, "Clone n + 1").
  */
-#define IR_CLONE_SLOTS  20
-#define IR_CLONE_ID(n)  (0x0F000000u + (uint32_t)(n))
+#define IR_CLONE_FS_SLOTS   24
+#define IR_CLONE_EXT_SLOTS  9
+#define IR_CLONE_SLOTS      (IR_CLONE_FS_SLOTS + IR_CLONE_EXT_SLOTS)
+#define IR_CLONE_ID(n)      (0x0F000000u + (uint32_t)(n))
+#define IR_CLONE_EXT_REC    32
+
+/* Clone slot 24 + k's block (flash offset) and its record, the cached CRC check forgotten (fw/ir_fs.c, after it
+   rewrites the block). */
+uint32_t ir_clone_ext_at(int k);
+void ir_clone_ext_forget(int k);
 
 struct ir_dir {
     const uint8_t *base;

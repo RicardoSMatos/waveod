@@ -185,16 +185,24 @@ def user_slots(read):
 
 # ---------------------------------------------------------------------- the Clone file system (src/fw/ir_store.c)
 CLONE_FS_BASE, CLONE_FS_SIZE = 0x40A000, 0x36000    # src/fw/flash_map.h FLASH_CLONE_FS
-CLONE_SLOTS, CLONE_DATA = 20, 0x2000                # fw/ir_store.h IR_CLONE_SLOTS, fw/ir_fs.h IRFS_CLONE_DATA
+CLONE_FS_SLOTS, CLONE_SLOTS, CLONE_DATA = 24, 33, 0x2000   # fw/ir_store.h IR_CLONE_FS_SLOTS / IR_CLONE_SLOTS,
+                                                            # fw/ir_fs.h IRFS_CLONE_DATA
+CLONE_EXT_BASE = 0x740000                           # slots 25..33, one 8 KB block each (fw/flash_map.h FLASH_CLONE_EXT)
+
+
+def clone_ext_at(n):
+    """the flash offset of Clone slot n + 1's block, for n of 24..32 (whose directory is in waveod's store: what
+    clones() reports is what they hold)"""
+    return CLONE_EXT_BASE + (n - CLONE_FS_SLOTS) * CLONE_DATA
 
 
 def clone_slots(read, wanted=None):
-    """the Clone file system -> {slot: None or dict(name, data)} for the slots in `wanted` (default: all 20), read as
+    """the Clone file system -> {slot: None or dict(name, data)} for the slots in `wanted` (default: its 24), read as
     ir_store.c's fs_entry / fs_data read it: entry size at header byte 8, the sector's directory index at 7, data
-    blocks of u16 @0xA bytes after the three directory sectors. Every slot up to 20 is read (the header's capacity is
-    the original's 10). A slot of the original's 10 without an entry plays the factory capture of the IR directory,
+    blocks of u16 @0xA bytes after the three directory sectors. Every slot up to 24 is read (the header's capacity is
+    the original's 10); slots 25..33 are not in it (None: clone_ext_at). A slot of the original's 10 without an entry plays the factory capture of the IR directory,
     which this does not read (None). read(offset, n) gives bytes of the area (offsets from CLONE_FS_BASE)."""
-    wanted = list(range(CLONE_SLOTS) if wanted is None else wanted)
+    wanted = list(range(CLONE_FS_SLOTS) if wanted is None else wanted)
     out = {n: None for n in wanted}
     head = read(0, 0x10)
     if len(head) < 0x10 or struct.unpack_from('<H', head)[0] >> 7 != FS_MAGIC >> 7:
@@ -211,7 +219,7 @@ def clone_slots(read, wanted=None):
         if struct.unpack_from('<H', area, h)[0] == FS_MAGIC:
             dirs[area[h + 0x07]] = h                        # the last sector with that index wins
     for n in wanted:
-        h = dirs.get(n // per) if 0 <= n < CLONE_SLOTS else None
+        h = dirs.get(n // per) if 0 <= n < CLONE_FS_SLOTS else None
         if h is None:
             continue
         e = h + 0x10 + (n % per) * esize

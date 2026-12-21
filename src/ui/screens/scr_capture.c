@@ -67,6 +67,7 @@ static struct {
     int slot, listen_to, cab;
     int confirm;                    /* the slot a first press asked about, -1 none */
     uint32_t loaded_off;            /* the data the A/B's clone was loaded from (catalog_data), 0 none */
+    uint32_t loaded_gen;            /* fw/ir_fs.h irfs_generation then: Clone 25..33 are rewritten in place */
     int loaded_slot;
     int clone_ok;                   /* the A/B can play the slot's clone */
     uint32_t seen;                  /* capture_job_get's seq */
@@ -142,8 +143,9 @@ static void monitor_load(void)
 {
     uint32_t off;
     const uint8_t *p = slot_data(s.slot, &off);
-    if (off == s.loaded_off && s.slot == s.loaded_slot)
+    if (off == s.loaded_off && s.slot == s.loaded_slot && irfs_generation() == s.loaded_gen)
         return;
+    s.loaded_gen = irfs_generation();
     s.loaded_off = off;
     s.loaded_slot = s.slot;
     s.clone_ok = p && !nam_capture_is(p, IRFS_CLONE_DATA) && capmon_load(p, IRFS_CLONE_DATA) == 0;
@@ -389,7 +391,7 @@ static void tick(struct ui_ctx *ui)
         at = now;
         uint32_t off;
         slot_data(s.slot, &off);
-        if (off != s.loaded_off) {
+        if (off != s.loaded_off || irfs_generation() != s.loaded_gen) {
             monitor_load();
             ui->rev++;
         }

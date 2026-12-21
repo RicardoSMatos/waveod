@@ -11,10 +11,11 @@
  * What is written, and what never is:
  *   - the four sections of an update file, each inside its own part of the flash (fwu_part): the application
  *     0x020000-0x2A0000 (up to waveod's effect library), the factory presets 0x440000-0x480000, the effect
- *     library 0x480000-0x700000 and the factory IRs 0x700000-0x753000 (up to the user IRs);
+ *     library 0x480000-0x700000 and the factory IRs 0x700000-0x73F000 (the original's 0x3F000 bytes; waveod's Clone
+ *     slots 25..33 begin one sector after it, fw/flash_map.h FLASH_CLONE_EXT);
  *   - never the bootloader (0x000000-0x020000): no part reaches it, platform/flash.h's update calls refuse it,
  *     and nothing starts unless the chip itself has it locked (flash_lock_state);
- *   - never waveod's library and presets, the Clone captures, the user IRs or the record store.
+ *   - never waveod's library and presets, the Clone captures (both areas), the user IRs or the record store.
  *
  * Where the time goes (measured on the pedal): erasing a 4 KB sector takes 62 ms and a 64 KB block 270 ms,
  * programming 64 KB 106 ms, comparing with the flash almost nothing. So:
@@ -36,7 +37,7 @@ enum { FWU_MCU, FWU_DSP, FWU_IR, FWU_BANK };        /* the update file's order *
 #define FWU_SECTOR          0x1000u
 #define FWU_BLOCK           0x10000u
 #define FWU_MARK            0x5a5a5a5au             /* the bootloader's "application valid", then FFFFFFFF */
-#define FWU_MAX_SECTORS     1427u                   /* all four parts: 640 + 640 + 83 + 64 */
+#define FWU_MAX_SECTORS     1407u                   /* all four parts: 640 + 640 + 63 + 64 */
 
 enum fwu_state { FWU_IDLE, FWU_RECEIVING, FWU_WRITING, FWU_DONE, FWU_FAILED };
 

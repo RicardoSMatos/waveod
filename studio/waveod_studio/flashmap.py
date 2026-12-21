@@ -15,7 +15,8 @@ AREAS = (
     ('clone', 0x40A000, 0x440000),
     ('factory', 0x440000, 0x480000),
     ('effects', 0x480000, 0x700000),
-    ('factory_irs', 0x700000, 0x753000),
+    ('factory_irs', 0x700000, 0x740000),
+    ('clone_ext', 0x740000, 0x753000),
     ('user_irs', 0x753000, 0x780000),
     ('records', 0x780000, 0x800000),
 )

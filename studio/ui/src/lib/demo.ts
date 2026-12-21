@@ -310,8 +310,8 @@ export class DemoBackend implements Backend {
   /** a menu's items as the pedal has them: the captured catalog, the Clone slots, and waveod's installed modules */
   private menuItems(menu: number): CatalogItem[] {
     const items = clone(FIX.catalog[String(menu)] ?? []);
-    if (menu === 11)                                    // waveod's Clone slots 11..20, after the captured 10
-      for (let i = items.length; items.length && i < 20; i++)
+    if (menu === 11)                                    // waveod's Clone slots 11..33, after the captured 10
+      for (let i = items.length; items.length && i < 33; i++)
         items.push({ ...items[items.length - 1], index: i, id: 0x0f000000 + i, name: `Clone ${i + 1}` });
     // the user IR and Clone menus list the slots under the names they hold now, as the pedal does
     if (menu === 6) items.forEach((i) => { const s = this.irSlots[i.index]; if (s) i.name = s.name; });
@@ -756,10 +756,10 @@ export class DemoBackend implements Backend {
   }
 
   // ---------------------------------------------------------------- the NAM screen
-  // the captured pedal had the original's 10 Clone slots: waveod's 10 more (src/fw/ir_store.h), empty
+  // the captured pedal had the original's 10 Clone slots: waveod's 23 more (src/fw/ir_store.h), empty
   private slots: CloneSlot[] = (() => {
     const s = clone(FIX.nam?.slots ?? []);
-    for (let i = s.length; s.length && i < 20; i++)
+    for (let i = s.length; s.length && i < 33; i++)
       s.push({ slot: i, kind: 0, kind_text: '', named: false, name: `Clone ${i + 1}` });
     return s;
   })();

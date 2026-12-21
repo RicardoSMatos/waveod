@@ -26,6 +26,8 @@
                                            against (GLOBAL_CONTROLS_REV; none = 0) */
 #define WVS_FAVORITES   64              /* type WVS_MAP, keys 64..191: the favorites (model/favorites.h), one each */
 #define WVS_EQ_PROFILES 192             /* type WVS_MAP, keys 192..201: the global EQ's profiles (model/eq_profile.h) */
+#define WVS_CLONE_EXT   224             /* type WVS_MAP, keys 224..232: Clone slots 25..33, the directory of their area
+                                           (fw/ir_store.h IR_CLONE_EXT_SLOTS) */
 #define WVS_PRESET      1               /* key = preset record number (fw/wv_preset.h) */
 #define WVS_DRUM        2               /* key = place of a drum pattern of waveod's (model/drum_user.h) */
 #define WVS_KEYS        512             /* keys per type */

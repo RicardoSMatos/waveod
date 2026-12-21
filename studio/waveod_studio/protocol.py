@@ -19,7 +19,7 @@ LIB_SECTOR = 0x1000
 # the original's group 8 (src/editor/media_msgs.c): Clone slot names, data (answered CLONE_ACK), rename
 CLONE_NAMES, CLONE_DATA, CLONE_RENAME, CLONE_ACK = 0x18000000, 0x18000001, 0x18000002, 0x18000003
 ORIGINAL_CLONE_SLOTS = 10       # the names message (CLONE_NAMES) is the original's: its 10 slots
-CLONE_SLOTS = 20                # waveod's (src/fw/ir_store.h IR_CLONE_SLOTS); CLONES says how many a pedal has
+CLONE_SLOTS = 33                # waveod's (src/fw/ir_store.h IR_CLONE_SLOTS); CLONES says how many a pedal has
 IR_NAMES, IR_DATA, IR_RENAME, IR_ACK = 0x14000000, 0x14000001, 0x14000002, 0x14000003   # user IRs (irs.py)
 CLONES = 0x1F000010                                                 # protocol 6: what each Clone slot holds
 CLONE_EMPTY, CLONE_ORIGINAL, CLONE_NAM, CLONE_NAM_48K, CLONE_NAM_BROKEN, CLONE_LONG = range(6)   # LONG: protocol 27
@@ -458,7 +458,7 @@ class Pedal:
                 for i in range(ORIGINAL_CLONE_SLOTS)]
 
     def clones(self):
-        """what the Clone slots hold (protocol 6; 20 slots, 10 on a firmware before them: one entry of 40 bytes
+        """what the Clone slots hold (protocol 6; 33 slots, 20 or 10 on earlier firmware: one entry of 40 bytes
         each): kind (CLONE_*), named (stored with a name), name; for a NAM capture also sample_rate, loudness, crc,
         flags"""
         r = self.request(CLONES)
@@ -473,8 +473,8 @@ class Pedal:
         return out
 
     def write_clone(self, slot, name, data):
-        """store `data` (up to 0x2000 - 48 bytes: a capture from nam.capture) in Clone slot `slot` (0..19: one that
-        clones() lists, a firmware before the 20 slots ignores 10..19) under
+        """store `data` (up to 0x2000 - 48 bytes: a capture from nam.capture) in Clone slot `slot` (0..32: one that
+        clones() lists, earlier firmware ignores the slots it does not have) under
         `name`; the pedal rebuilds the chain. This replaces what the slot held."""
         if not 0 <= slot < CLONE_SLOTS:
             raise PedalError(tr('py.clone_slot_bad', n=slot))

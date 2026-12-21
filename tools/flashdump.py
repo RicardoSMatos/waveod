@@ -27,7 +27,8 @@ AREAS = (
     ('Clone captures', 0x40A000, 0x440000),
     ('factory presets (section 3)', 0x440000, 0x480000),
     ('effect library (section 1)', 0x480000, 0x700000),
-    ('factory IRs (section 2)', 0x700000, 0x753000),
+    ('factory IRs (section 2)', 0x700000, 0x740000),
+    ('Clone slots 25..33', 0x740000, 0x753000),
     ('user IRs', 0x753000, 0x780000),
     ('record store', 0x780000, 0x800000),
 )

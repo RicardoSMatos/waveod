@@ -144,7 +144,8 @@ class FakePedal:
         if menu == pack.MENU_IR:
             return [dict(index=k, id=IR_ID + k, kind='library', name='User IR %d' % (k + 1)) for k in range(irs.SLOTS)]
         if menu == pack.MENU_CLONE:
-            return [dict(index=k, id=CLONE_ID + k, kind='library', name='Clone %d' % (k + 1)) for k in range(20)]
+            return [dict(index=k, id=CLONE_ID + k, kind='library', name='Clone %d' % (k + 1))
+                    for k in range(irs.CLONE_SLOTS)]
         out = [dict(index=k, id=i, kind='builtin', name='Built-in %x' % i)
                for k, i in enumerate(self.builtin.get(menu, []))]
         out += [dict(index=len(out) + k, id=m.id, kind='module', name=m.name)
@@ -156,7 +157,7 @@ class FakePedal:
 
     def clones(self):
         out = []
-        for n in range(20):
+        for n in range(irs.CLONE_SLOTS):
             e = dict(slot=n, kind=P.CLONE_EMPTY, named=False, name='Clone %d' % (n + 1))
             if n in self.clone:
                 name, d = self.clone[n]
@@ -172,9 +173,15 @@ class FakePedal:
         return out
 
     def dump(self, off, n):
+        ext = irs.clone_ext_at(irs.CLONE_FS_SLOTS)
+        if ext <= off < ext + (irs.CLONE_SLOTS - irs.CLONE_FS_SLOTS) * irs.CLONE_DATA:     # slots 25..33
+            k = irs.CLONE_FS_SLOTS + (off - ext) // irs.CLONE_DATA
+            block = (self.clone[k][1] if k in self.clone else b'').ljust(irs.CLONE_DATA, b'\xff')
+            at = (off - ext) % irs.CLONE_DATA
+            return block[at:at + n]
         if not irs.CLONE_FS_BASE <= off < irs.CLONE_FS_BASE + irs.CLONE_FS_SIZE:
             raise AssertionError('dump %#x' % off)
-        img = clone_fs(self.clone)
+        img = clone_fs({k: v for k, v in self.clone.items() if k < irs.CLONE_FS_SLOTS})
         return img[off - irs.CLONE_FS_BASE:off - irs.CLONE_FS_BASE + n]
 
     def user_irs(self):
@@ -322,6 +329,15 @@ def test_python(tmp):
     d.clone[4] = ('Same', original_capture(9))
     check(by(pack.plan(pack.read(p2), pack.survey(d, pack.read(p2))), 'clone:11')['dst'] == 4,
           'plan: the original capture found in Clone 5')
+    # slots 25..33 live in their own area (src/fw/ir_store.h): read from there, found again there
+    d = FakePedal()
+    d.clone[28] = ('Far', original_capture(9))
+    check(by(pack.plan(pack.read(p2), pack.survey(d, pack.read(p2))), 'clone:11')['dst'] == 28,
+          'plan: the original capture found in Clone 29 (past the file system)')
+    got = pack._clone_data(d, [3, 28, 30])
+    check(got[3] is None and got[30] is None and got[28]['name'] == 'Far' and
+          got[28]['data'].rstrip(b'\xff') == original_capture(9).rstrip(b'\xff'),
+          'Clone 29 read from its own block, Clone 31 empty')
 
     # a module with the same id but other code stays unless asked
     if elf:

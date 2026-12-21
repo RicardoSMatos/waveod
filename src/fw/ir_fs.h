@@ -23,10 +23,14 @@ enum irfs_kind { IRFS_USER, IRFS_CLONE };
 
 void irfs_mount(void);
 
-/* store data (up to the kind's size) and name (17 characters) in slot (0..19 user IRs; Clone 0..19, of which the
-   original reads 0..9: fw/ir_store.h IR_CLONE_SLOTS) */
+/* store data (up to the kind's size) and name (17 characters) in slot (0..19 user IRs; Clone 0..32, of which the
+   original reads 0..9 and slots 24..32 live past the factory IRs: fw/ir_store.h IR_CLONE_SLOTS) */
 int irfs_write(enum irfs_kind kind, int slot, const char *name, const uint8_t *data, uint32_t len);
 
 int irfs_rename(enum irfs_kind kind, int slot, const char *name);
 
 int irfs_delete_clone(int slot);
+
+/* Counts the writes, renames and deletes: a slot rewritten in place (Clone 25..33) keeps its flash offset, so what
+   was loaded from a slot is checked against this too. */
+uint32_t irfs_generation(void);

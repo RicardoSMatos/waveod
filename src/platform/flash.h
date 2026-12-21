@@ -2,8 +2,8 @@
  * The 8 MB QSPI flash.
  *
  * On the pedal the flash is memory mapped (FlexSPI XIP at 0x60000000); the simulator maps a file image.
- * Erasing and programming are only allowed in the data areas: the user IR file system and the record store
- * [FLASH_WRITABLE_START, FLASH_SIZE), and waveod's effect library and store followed by the Clone file system
+ * Erasing and programming are only allowed in the data areas: waveod's Clone slots past the factory IRs, the user IR
+ * file system and the record store [FLASH_WRITABLE_START, FLASH_SIZE), and waveod's effect library and store followed by the Clone file system
  * [FLASH_LOW_START, FLASH_LOW_END). Everything else holds the bootloader, this application, the effects and the factory IRs and
  * presets, and the platform refuses to touch it.
  *
@@ -17,7 +17,8 @@
 #define FLASH_SIZE            0x800000u
 #define FLASH_SECTOR_SIZE     0x1000u
 #define FLASH_PAGE_SIZE       0x100u
-#define FLASH_WRITABLE_START  0x753000u        /* user IR file system, then the record store */
+#define FLASH_WRITABLE_START  0x740000u        /* Clone slots 25..33 (fw/flash_map.h FLASH_CLONE_EXT), the user IR file
+                                                system, then the record store */
 #define FLASH_LOW_START     0x2A0000u        /* waveod's effect library (FLASH_WV_LIBRARY), its store (FLASH_WV_STORE),
                                                 then the Clone file system */
 #define FLASH_LOW_END       0x440000u

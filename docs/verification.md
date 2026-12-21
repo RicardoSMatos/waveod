@@ -336,11 +336,12 @@ Not run on the pedal yet. Installing them writes waveod's library in the flash (
 ## NAM captures on the pedal
 
 Not run on the pedal yet. Writing a capture replaces a Clone slot, and the original's 10 hold the user's own
-captures: pick a slot with the user first (and keep a copy: the PC editor exports Clone captures). Slots 11..20
+captures: pick a slot with the user first (and keep a copy: the PC editor exports Clone captures). Slots 11..33
 (waveod's, docs/nam.md) start empty: the first test of them writes there and loses nothing.
 
-0. Slots 11..20: Studio › NAM lists 20; a capture written in slot 16 plays from a preset (CLONE › NAM on the
-   pedal lists it), the original's 10 read as before; after a restart slot 16 is still there.
+0. Slots 11..33: Studio › NAM lists 33; a capture written in slot 16 and one in slot 30 (past the factory IRs) play
+   from a preset (CLONE › NAM on the pedal lists them), the original's 10 read as before; after a restart both are
+   still there.
 
 1. Install the firmware; the Clone slots that were not written play as before, on the original's module.
 2. Studio › NAM: the slots as the pedal has them; select one, "Write a capture…" (a .nam with the A2-Lite
@@ -361,9 +362,9 @@ captures: pick a slot with the user first (and keep a copy: the PC editor export
 ## Clone capture files (the long IR 2 Clone)
 
 Not run on the pedal yet (docs/clone_import.md; in the emulator `tools/check_clone_long.py`). Writing one replaces
-a Clone slot: use an empty one (Studio › NAM shows which; slots 11..20 start empty on a new pedal).
+a Clone slot: use an empty one (Studio › NAM shows which; slots 11..33 start empty on a new pedal).
 
-1. Studio › NAM: select an empty slot from 11 to 20, "Write a capture…", a `.tone` or `.clo` file. The sheet shows
+1. Studio › NAM: select an empty slot from 11 to 33, "Write a capture…", a `.tone` or `.clo` file. The sheet shows
    the filters' taps and how many the slot keeps. After writing it, the slot reads "Clone capture, long IR".
 2. A preset with that Clone slot: the capture's sound, Gain / Volume / Bass / Middle / Treble working, no clicks
    while turning them. A capture with a cabinet against the same file written by the original editor's route

@@ -18,7 +18,7 @@ written by either works on both firmwares (on the original only with the researc
 
 Writing one: the original's own Clone command (0x18000001, what the PC editor uses for its Clone import), which
 waveod answers like the original (`editor/media_msgs.c`). waveod Studio's NAM tab (`ui/namview.py`) lists the
-20 slots with what each holds (waveod's command 0x1F000010, protocol 6: original capture, NAM at 44.1 kHz, NAM
+33 slots with what each holds (waveod's command 0x1F000010, protocol 6: original capture, NAM at 44.1 kHz, NAM
 at 48 kHz resampled, NAM with a broken CRC, empty; protocol 27: a Clone capture for the long IR 2 Clone,
 docs/clone_import.md; the rate, loudness and CRC of a NAM capture) and writes a
 `.nam` into the selected slot, after a dialog with its name, the rate choice for a 48 kHz capture and what the
@@ -26,37 +26,49 @@ slot loses. The same from the command line:
 
 ```
 python -m waveod_studio nam amp.nam --slot 4 [--name "Plexi"] [--44k]
-python -m waveod_studio clone                 # the names of the 20 slots
+python -m waveod_studio clone                 # the names of the 33 slots
 ```
 
-## Twenty slots
+## 33 slots
 
-The original has 10 Clone slots; waveod has 20 (`fw/ir_store.h` IR_CLONE_SLOTS). Slots 11..20 live in the same
-file system (flash 0x40A000: 3 directory sectors and 25 blocks of 8 KB), as entries 10..19 of its first directory
-part, which holds 92. The original's code leaves them alone, which `tools/check_irfs.py` (run 4) shows with the
-original's own code in Unicorn:
+The original has 10 Clone slots; waveod has 33 (`fw/ir_store.h` IR_CLONE_SLOTS): 14 more in the original's file
+system and 9 in an area of their own.
 
-- its mount (`FUN_00024C28`) reads every entry of the part and marks the blocks of slots 11..20 used, so it never
+**Slots 11..24** live in the same file system (flash 0x40A000: 3 directory sectors and 25 blocks of 8 KB), as
+entries 10..23 of its first directory part, which holds 92. Its 25 blocks hold the 24 slots and one spare, which
+every rewrite needs (the data goes to a free block first). The original's code leaves them alone, which
+`tools/check_irfs.py` (run 4) shows with the original's own code in Unicorn:
+
+- its mount (`FUN_00024C28`) reads every entry of the part and marks the blocks of slots 11..24 used, so it never
   writes over their data;
 - its write and rename (`FUN_00025D30`, `FUN_00024D80`) copy the whole part when they move it to a new sector,
-  so slots 11..20 come along;
+  so slots 11..24 come along;
 - its reads, write, rename and delete stop at 10 (`FUN_00024C24` returns 10): it never shows nor touches them.
 
 The header still says 10 (the original's), so going back to the original firmware changes nothing for its 10
-slots: slots 11..20 stay stored, unseen, and come back with waveod. A preset that uses one of them gets on the
+slots: slots 11..33 stay stored, unseen, and come back with waveod. A preset that uses one of them gets on the
 original whatever it does with an unknown Clone id.
-
-The IR directory (update section 2) has entries for the original's 10 only (ids 0x0F000000..09, "Clone 1".."Clone
-10"); waveod continues them for its slots: ids 0x0F00000A..13 (no directory entry has them) and "Clone 11".."Clone
-20" for a slot never named. The PC editor's Clone names message stays the original's 10; waveod's 0x1F000010 has
-the 20 (its length says how many a firmware has: 10 before them).
 
 The original frees the block a replaced entry names even when that entry was deleted (its marker cleared, the
 block number left): after a restart that block may hold another capture, and the next write overwrites it. Its
-own slots live with that. waveod's slots 11..20 never take a block a deleted entry still names (while another
-is free), and rewriting one of them frees its old block only when that entry was in use, so the original can
-never free a block of theirs. Slots 1..10 stay byte for byte the original's (the same check).
+own slots live with that. waveod's slots never take a block that an entry in use names, nor one that a deleted
+entry of the original's 10 still names; with none left the write is refused (24 slots in 25 blocks always leave
+one). Rewriting one of waveod's slots frees its old block only when that entry was in use, so neither firmware can
+free a block of theirs. Slots 1..10 stay byte for byte the original's (the same check).
 
+**Slots 25..33** live past the factory IRs, at 0x740000-0x752000 (`fw/flash_map.h` FLASH_CLONE_EXT): slot 25 + k
+in the 8 KB block k. No update reaches them: the bootloader erases only the sectors a section's data reaches,
+rounded up to its 180-byte packets (research/NOTES.md, "Dump da flash"), and the IRs' 0x3F000 bytes reach
+0x73F048, so the sector at 0x73F000 is left out; waveod's own update stops at 0x73F000 (`fw/fw_update.c`), and
+`tools/mkfw.py` refuses a firmware whose IRs would reach the slots. Their directory is a record of waveod's store
+(`fw/wv_store.h` WVS_CLONE_EXT + k): the length, the CRC-32 of those bytes and the name. A slot is rewritten in
+place: the block erased and programmed, then its record. A power failure in between leaves that slot empty (its
+record's CRC no longer matches); the others are not touched. The original never reads that area.
+
+The IR directory (update section 2) has entries for the original's 10 only (ids 0x0F000000..09, "Clone 1".."Clone
+10"); waveod continues them for its slots: ids 0x0F00000A..20 (no directory entry has them) and "Clone 11".."Clone
+33" for a slot never named. The PC editor's Clone names message stays the original's 10; waveod's 0x1F000010 has
+the 33 (its length says how many a firmware has: 20 or 10 before them).
 ## On the pedal
 
 User IR and Clone items show the name they were stored with (the editor's or the Studio's; the IR directory's

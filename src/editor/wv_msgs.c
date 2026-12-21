@@ -45,7 +45,7 @@
  *   0x1F00000F library commit {u32 total}                        -> {i32 error}; checked, read again, the edited
  *                                                                     preset's effects found again, the chain
  *                                                                     rebuilt (its edits kept)
- *   0x1F000010 clones  {}                                        -> 20 x 40 bytes (10 before the 20 slots of
+ *   0x1F000010 clones  {}                                        -> 33 x 40 bytes (10 or 20 on earlier firmware;
  *                                                                     fw/ir_store.h IR_CLONE_SLOTS: the count is the
  *                                                                     length), one per Clone slot: {u8 kind
  *                                                                     (enum wv_clone), u8 named (stored with a

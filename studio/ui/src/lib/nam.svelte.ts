@@ -1,4 +1,4 @@
-// The NAM screen's state: the Clone slots (protocol 6: 20, or 10 on a firmware before them) and a .nam on its way
+// The NAM screen's state: the Clone slots (protocol 6: 33, or 20 / 10 on earlier firmware) and a .nam on its way
 // into one of them.
 
 import { errorText } from './api';

@@ -1,7 +1,9 @@
 #include "fw/ir_fs.h"
 #include "fw/bytes.h"
+#include "fw/crc32.h"
 #include "fw/flash_map.h"
 #include "fw/ir_store.h"
+#include "fw/wv_store.h"
 #include "platform/flash.h"
 #include <string.h>
 
@@ -86,11 +88,14 @@ static uint32_t sector_at(const struct fs *f, unsigned s);
 static uint32_t entry_at(const struct fs *f, unsigned s, unsigned j);
 static void read_bytes(uint32_t at, uint8_t *dst, uint32_t n);
 
-/* whether a deleted entry (marker cleared, not 'Z', not blank) still names block blk. The original frees the
-   block a replaced entry names even when that entry was deleted (FUN_00025D30): after a restart the block may hold
-   another capture, which the next write then overwrites. Its own slots live with that; waveod's slots past them
-   never take such a block (fw/ir_store.h IR_CLONE_SLOTS), so the original can never free one of theirs. */
-static int stale_block(const struct fs *f, unsigned blk)
+/* whether block blk may hold one of waveod's own slots (past the original's 10): no entry in use names it, and no
+   deleted entry (marker cleared, not 'Z', not blank) of the original's slots does. The original frees the block a
+   replaced entry names even when that entry was deleted (FUN_00025D30): after a restart the block may hold another
+   capture, which the next write then overwrites. Its own slots live with that; waveod's never take such a block, so
+   neither firmware can free one of theirs. (A deleted entry of waveod's slots is never freed: fine to reuse.) The
+   entries in use are checked too: when the original rewrites a deleted entry with the very block it names, it frees
+   that block while it holds the new capture. */
+static int own_block_ok(const struct fs *f, unsigned blk)
 {
     for (int p = 0; p < PARTS; p++) {
         if (f->current[p] == 0xff)
@@ -98,22 +103,25 @@ static int stale_block(const struct fs *f, unsigned blk)
         for (unsigned j = 0; j < f->per; j++) {
             uint8_t e[4];
             read_bytes(entry_at(f, f->current[p], j), e, sizeof e);
-            if (e[0] != 'Z' && e[0] != 0xff && rd16(e + 2) == blk)
-                return 1;
+            int original = (unsigned)p * f->per + j < IR_CLONE_COUNT;
+            if (e[0] != 0xff && rd16(e + 2) == blk && (e[0] == 'Z' || original))
+                return 0;
         }
     }
-    return 0;
+    return 1;
 }
 
-/* a free Clone block for one of waveod's own slots: the lowest no deleted entry names, else the lowest */
+/* a free Clone block for one of waveod's own slots (the lowest own_block_ok takes), or -1: then the slot is refused
+   rather than put where the original could free it. 24 slots in 25 blocks leave one (fw/ir_store.h). */
 static int find_free_own(const struct fs *f)
 {
+    unsigned blocks = f->block ? (f->size - (uint32_t)f->sector * f->dir_sectors) / f->block : 0;
     for (uint32_t w = f->free[1]; w; w &= w - 1) {
         unsigned b = (unsigned)ctz(w);
-        if (!stale_block(f, b))
+        if (b < blocks && own_block_ok(f, b))
             return (int)b;
     }
-    return find_free(f);
+    return -1;
 }
 
 static uint32_t sector_at(const struct fs *f, unsigned s)
@@ -274,16 +282,85 @@ static struct fs *fs_of(enum irfs_kind kind)
     return kind == IRFS_CLONE ? &clone_fs : &user_fs;
 }
 
-/* the slots written: the header's capacity for the user IRs (the original's 50), waveod's 20 for Clone (the
-   header says the original's 10; fw/ir_store.h IR_CLONE_SLOTS), all in the first directory part */
+/* the slots written here: the header's capacity for the user IRs (the original's 50), waveod's 24 for Clone (the
+   header says the original's 10; fw/ir_store.h IR_CLONE_FS_SLOTS), all in the first directory part */
 static int slot_ok(const struct fs *f, int slot)
 {
-    int n = f->kind == IRFS_CLONE ? IR_CLONE_SLOTS : f->capacity;
+    int n = f->kind == IRFS_CLONE ? IR_CLONE_FS_SLOTS : f->capacity;
     return slot >= 0 && slot < n && f->per && (unsigned)slot / f->per < PARTS;
+}
+
+/* ---------------------------------------------------------------- Clone slots 25..33 (fw/ir_store.h) */
+
+/* k for Clone slot 24 + k, else -1 */
+static int ext_slot(enum irfs_kind kind, int slot)
+{
+    return kind == IRFS_CLONE && slot >= IR_CLONE_FS_SLOTS && slot < IR_CLONE_SLOTS ? slot - IR_CLONE_FS_SLOTS : -1;
+}
+
+static int ext_put(int k, uint8_t flags, uint32_t len, uint32_t crc, const char *name)
+{
+    uint8_t r[IR_CLONE_EXT_REC];
+    memset(r, 0, sizeof r);
+    r[0] = 1;
+    r[1] = flags;
+    put32le(r + 4, len);
+    put32le(r + 8, crc);
+    copy_text(r + 12, name, 17);
+    return wvs_put(WVS_MAP, WVS_CLONE_EXT + k, r, sizeof r) ? -1 : 0;
+}
+
+/* the new record first (a full store refuses before the old capture is touched), then the block rewritten in place
+   (erased, programmed): a power failure before the block is done leaves the slot empty (the record's CRC does not
+   match what the block holds) */
+static int ext_write(int k, const char *name, const uint8_t *data, uint32_t len)
+{
+    uint32_t at = ir_clone_ext_at(k);
+    if (!data)
+        len = 0;
+    if (len > FLASH_CLONE_EXT_BLOCK)
+        len = FLASH_CLONE_EXT_BLOCK;
+    int r = ext_put(k, len ? 1 : 0, len, len ? crc32(0, data, len) : 0, name);
+    for (uint32_t s = 0; !r && s < FLASH_CLONE_EXT_BLOCK; s += FLASH_SECTOR_SIZE)
+        r = flash_erase_sector(at + s) ? -1 : 0;
+    if (!r && len)
+        r = flash_program(at, data, len) ? -1 : 0;
+    ir_clone_ext_forget(k);         /* checked again at the next read, whatever was done */
+    return r ? -1 : 0;
+}
+
+static int ext_rename(int k, const char *name)
+{
+    unsigned n;
+    const uint8_t *r = wvs_get(WVS_MAP, WVS_CLONE_EXT + k, &n);
+    if (!r || n < IR_CLONE_EXT_REC || r[0] != 1 || !(r[1] & 1))
+        return -1;
+    uint8_t flags = r[1];
+    uint32_t len = rd32(r + 4), crc = rd32(r + 8);  /* read before the store moves anything */
+    return ext_put(k, flags, len, crc, name);
+}
+
+static int ext_delete(int k)
+{
+    unsigned n;
+    if (!wvs_get(WVS_MAP, WVS_CLONE_EXT + k, &n))
+        return 0;
+    ir_clone_ext_forget(k);
+    return ext_put(k, 0, 0, 0, "");
+}
+
+static uint32_t generation;
+
+uint32_t irfs_generation(void)
+{
+    return generation;
 }
 
 int irfs_write(enum irfs_kind kind, int slot, const char *name, const uint8_t *data, uint32_t len)
 {
+    generation++;
+    if (ext_slot(kind, slot) >= 0)
+        return ext_write(ext_slot(kind, slot), name, data, len);
     struct fs *f = fs_of(kind);
     if (!formatted(f) && format(f))
         return -1;
@@ -335,6 +412,9 @@ int irfs_write(enum irfs_kind kind, int slot, const char *name, const uint8_t *d
 
 int irfs_rename(enum irfs_kind kind, int slot, const char *name)
 {
+    generation++;
+    if (ext_slot(kind, slot) >= 0)
+        return ext_rename(ext_slot(kind, slot), name);
     struct fs *f = fs_of(kind);
     if (!slot_ok(f, slot))
         return -1;
@@ -355,6 +435,9 @@ int irfs_rename(enum irfs_kind kind, int slot, const char *name)
 
 int irfs_delete_clone(int slot)
 {
+    generation++;
+    if (ext_slot(IRFS_CLONE, slot) >= 0)
+        return ext_delete(ext_slot(IRFS_CLONE, slot));
     struct fs *f = &clone_fs;
     if (!slot_ok(f, slot))
         return -1;

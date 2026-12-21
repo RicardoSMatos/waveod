@@ -6,7 +6,7 @@
  *   0x14000001 / 0x18000001  data {slot, 0, ., ., ., name[17] at +0x14, data at +0x28 (4096 / 8192 bytes)}:
  *                            stored (fw/ir_fs.h), answered 0x14000003 / 0x18000003 {slot, accepted, 0}
  *   0x14000002 / 0x18000002  rename {slot, name[17]}
- *                            (Clone slots 0..19: waveod's 20, fw/ir_store.h IR_CLONE_SLOTS; the names message and the
+ *                            (Clone slots 0..32: waveod's 33, fw/ir_store.h IR_CLONE_SLOTS; the names message and the
  *                            delete stay the original's 10)
  *   0x11000001 sub 0x9000 | n  delete Clone capture n (FUN_0002D344)
  * The file transfer (0x0500000A..C, unused by the editor) is refused.
