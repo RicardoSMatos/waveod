@@ -1,5 +1,6 @@
 #include "ui/theme.h"
 #include "fw/library.h"
+#include "platform/sdram.h"
 #include "src/core/lv_obj_private.h"            /* an object's local styles, for theme_recolour */
 #include "src/core/lv_obj_style_private.h"
 #include <string.h>
@@ -118,7 +119,7 @@ static uint32_t recoloured(uint32_t c, int from)
     return c;
 }
 
-void theme_recolour(lv_obj_t *obj, int from)
+SDRAM_FUNC void theme_recolour(lv_obj_t *obj, int from)    /* main loop: SDRAM (the ITCM is the audio path's) */
 {
     static const lv_style_prop_t props[] = {
         LV_STYLE_BG_COLOR, LV_STYLE_BG_GRAD_COLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OUTLINE_COLOR,

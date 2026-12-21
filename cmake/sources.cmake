@@ -18,6 +18,7 @@ set(WAVEOD_APP_SOURCES
     blocks/auto_swell.c
     blocks/fx_loop.c
     blocks/clone/clone_fw.c
+    blocks/clone/clone_fast_fw.c
     capture/capture.c
     capture/capture_run.c
     capture/fit.c
@@ -230,7 +231,7 @@ set(WAVEOD_TESTED_SOURCES
     fw/presets.c fw/wv_preset.c fw/wv_store.c fw/wv_library.c fw/fw_update.c fw/crc32.c fw/ir_store.c fw/catalog.c
     fw/globals_default.c fw/globals_format.c fw/preset_default.c dsp/biquad.c dsp/global_eq.c dsp/io_filter.c
     engine/looper.c engine/latency.c engine/cabir.c engine/cabir_block.c engine/blocks.c engine/nam_block.c nam/a2.c
-    nam/rs48.c blocks/stereo_util.c blocks/gate_sc.c blocks/comp_sc.c blocks/auto_swell.c blocks/fx_loop.c blocks/clone/clone.c blocks/dark_muff.c
+    nam/rs48.c blocks/stereo_util.c blocks/gate_sc.c blocks/comp_sc.c blocks/auto_swell.c blocks/fx_loop.c blocks/clone/clone.c blocks/clone/clone_fast_fw.c blocks/dark_muff.c
     blocks/dark_muff_lite.c blocks/green_drive.c blocks/rodent_dist.c blocks/round_fuzz.c blocks/treble_boost.c
     blocks/chorus.c blocks/flanger.c blocks/phaser.c blocks/rotary.c blocks/vibe.c blocks/tremolo.c blocks/delay.c
     blocks/reverb.c blocks/plate.c blocks/spring.c blocks/synth.c blocks/pro_eq.c engine/cabmic.c engine/cabmic_tables.c dsp/rfft.c dsp/spectrum.c
@@ -246,7 +247,7 @@ set(WAVEOD_TESTED_SOURCES
 
 # the audio path through the real engine (tests/test_engine_io.c; the unit tests fake the engine)
 set(WAVEOD_ENGINE_TESTED_SOURCES
-    engine/audio_engine.c engine/capture_monitor.c blocks/clone/clone.c model/io_volume.c model/settings.c dsp/biquad.c dsp/global_eq.c dsp/io_filter.c
+    engine/audio_engine.c engine/capture_monitor.c blocks/clone/clone.c blocks/clone/clone_fast.c model/io_volume.c model/settings.c dsp/biquad.c dsp/global_eq.c dsp/io_filter.c
     fw/globals_default.c engine/looper.c engine/latency.c engine/scope.c engine/drums.c engine/modulators.c engine/overload.c
     ui/i18n.c ui/i18n_msgs.c
 )

@@ -14,6 +14,7 @@ extern const struct wvfx_desc comp_sc_block;        /* blocks/comp_sc.c */
 extern const struct wvfx_desc auto_swell_block;     /* blocks/auto_swell.c */
 extern const struct wvfx_desc nam_block;            /* engine/nam_block.c */
 extern const struct wvfx_desc clone_long_block;     /* blocks/clone/clone.c */
+extern const struct wvfx_desc clone_fast_block;     /* blocks/clone/clone_fast.c */
 extern const struct wvfx_desc fx_loop_block;        /* blocks/fx_loop.c */
 extern const struct wvfx_desc fx_send_block;
 extern const struct wvfx_desc fx_return_block;
@@ -22,6 +23,7 @@ static const struct wvfx_desc *const builtins[] = {
     &cabir_block,
     &nam_block,
     &clone_long_block,
+    &clone_fast_block,
     &stereo_util_block,
     &gate_sc_block,
     &comp_sc_block,
@@ -96,7 +98,9 @@ const struct wvfx_desc *blocks_clone_engine(const void *data, uint32_t size)
 {
     if (nam_capture_is(data, size))
         return &nam_block;
-    return clone_long_is(data, size) ? &clone_long_block : 0;
+    const uint8_t *d = data;                        /* waveod's long captures and the original's own */
+    int original = d && size >= 4 && (d[0] == 'H' || d[0] == 'V') && d[1] == 'T' && d[2] == 'S' && d[3] == 'I';
+    return clone_long_is(data, size) || original ? &clone_fast_block : 0;
 }
 
 int blocks_param(const struct wvfx_desc *d, int k, struct lib_param *out)

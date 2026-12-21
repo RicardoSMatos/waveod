@@ -1001,7 +1001,7 @@ void ui_input(const struct input_event *ev)
         ui_back();
 }
 
-void ui_update(int phase, int percent)
+SDRAM_FUNC void ui_update(int phase, int percent)          /* main loop: SDRAM (the ITCM is the audio path's) */
 {
     static int on;
     if (phase < 0) {
@@ -1022,7 +1022,7 @@ void ui_update(int phase, int percent)
     update_screen_show(phase, percent);
 }
 
-void ui_tick(void)
+SDRAM_FUNC void ui_tick(void)                               /* main loop: SDRAM (the ITCM is the audio path's) */
 {
     uint32_t now = time_ms();
     if (boot_done()) {

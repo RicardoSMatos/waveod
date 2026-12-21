@@ -1,6 +1,7 @@
 /*
- * The capture screen's A/B (engine/capture_monitor.h). The clone's engine (blocks/clone: clone_long_block for a
- * "WVCL" capture, clone_block for one of the original's) runs on its own state here, not in the module pools, so the
+ * The capture screen's A/B (engine/capture_monitor.h). The clone's engine (blocks/clone/clone_fast.c, the one a
+ * preset plays the capture with) runs on its own state here, not in the module pools (it gets no block size, so its
+ * spectra stay in that state too), so the
  * preset's chain keeps all of its own. Its code, its state and the interrupt's few lines are in SDRAM: while this
  * plays the chain does not run, so the time is there.
  */
@@ -13,10 +14,10 @@
 #include "platform/sdram.h"
 #include "platform/sdram_code.h"           /* main-loop code and a side the chain is not running beside: SDRAM */
 
-extern const struct wvfx_desc clone_block, clone_long_block;     /* blocks/clone/clone.c */
+extern const struct wvfx_desc clone_fast_block;     /* blocks/clone/clone_fast.c */
 
 #define SLOT_BYTES  0x2000u
-#define STATE_BYTES (80u * 1024u)           /* clone_long_block's state, 70 KB; clone_block's 66 KB */
+#define STATE_BYTES (80u * 1024u)           /* clone_fast_block's state, 36 KB */
 #define CHAIN_WORD  980586112.0f            /* a chain sample of 1.0 in a converter word (audio_engine.c) */
 
 static struct {
@@ -77,7 +78,7 @@ int capmon_load(const uint8_t *src, uint32_t size)
         size = SLOT_BYTES;
     const uint8_t *d = src;
     int original = (d[0] == 'H' || d[0] == 'V') && d[1] == 'T' && d[2] == 'S' && d[3] == 'I';
-    const struct wvfx_desc *e = clone_long_is(src, size) ? &clone_long_block : original ? &clone_block : 0;
+    const struct wvfx_desc *e = clone_long_is(src, size) || original ? &clone_fast_block : 0;
     if (!e || e->state_size > STATE_BYTES)
         return -1;
     mon.hold = 1;
