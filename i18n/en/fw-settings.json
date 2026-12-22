@@ -30,6 +30,7 @@
   "fw.settings.theme_midnight": "Midnight",
   "fw.settings.theme_carbon": "Carbon",
   "fw.settings.theme_light": "Light",
+  "fw.settings.boot_anim": "Start-up animation",
   "fw.settings.cab_engine": "Cab / IR engine",
   "fw.settings.spill": "Trails",
   "fw.settings.scene_edit": "Knobs in scenes",

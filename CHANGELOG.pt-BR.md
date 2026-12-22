@@ -104,6 +104,10 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   configurações para abrir a tela dele (Tuner, e `Input and output` para os volumes; apertar continua mostrando os
   próximos ajustes); em `Volumes` o knob MENU também para no que o MASTER controla (aperte-o, ou gire o knob 1, para
   mudar); no EQ de saída ele para no chip do perfil depois de Level (aperte para abrir os perfis).
+- A animação inicial pode ser desligada: `Settings` › `Display` › `Start-up animation` (a terceira página do grupo; no
+  waveod Studio, em `Settings` › `Display`). Em `Off` o pedal liga direto na tela inicial, com os footswitches e os
+  outros controles funcionando desde o primeiro instante, cerca de 3 segundos antes. O som já saía desde o começo e
+  continua assim. Vale a partir da próxima vez que o pedal for ligado.
 
 ## v0.5.0
 

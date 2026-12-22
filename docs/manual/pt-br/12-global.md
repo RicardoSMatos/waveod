@@ -17,7 +17,7 @@ Os ajustes do grupo selecionado ficam nos [cartões dos knobs](01-getting-around
 baixo, três de cada vez, um em cada um dos **knobs 1, 2, 3**. A linha abaixo do título diz o que apertar o
 **knob MENU** faz ali:
 
-- `Display · 1 of 2 · push MENU for more`: o grupo tem mais de três ajustes; aperte o **knob MENU** para ver os
+- `Display · 1 of 3 · push MENU for more`: o grupo tem mais de três ajustes; aperte o **knob MENU** para ver os
   próximos três.
 - `Output EQ · push MENU to open`: o grupo abre uma tela própria (a calibração do pedal, o EQ geral, as ações de todos
   os presets, o teste de latência, `About`).
@@ -181,6 +181,7 @@ todos os presets, que funcionam sempre que o preset não tem uma ação própria
 | `Theme` | As cores das telas: `Dark` (como vem de fábrica), `Midnight` (fundo preto-azulado, com azul no que está ativo), `Carbon` (preto e branco, só os blocos têm cor) ou `Light` (cartões brancos sobre fundo claro). Elas mudam na hora. |
 | `Touch mark` | `On` mostra uma marca onde o dedo toca, para testar a tela sensível ao toque. `Off` como vem de fábrica. |
 | `Scenes screen` | Como é a tela inicial do modo Cenas: `Cards` (como vem de fábrica), `Chain` (um pequeno mapa da cadeia acima das quatro cenas, cada bloco aceso enquanto está ligado) ou `Chain + bank` (o mesmo, com **BANK −** e **BANK +** sobre as cenas 3 e 4). Veja [As visualizações da cadeia](02-playing-live.md#as-visualizações-da-cadeia). |
+| `Start-up animation` | `On` (como vem de fábrica) mostra a animação do logo quando o pedal é ligado, cerca de 3 segundos; qualquer controle a pula. `Off` mostra a tela inicial na hora, com os footswitches e os outros controles funcionando desde o primeiro instante. O som já sai desde o começo nos dois casos. Vale a partir da próxima vez que o pedal for ligado. |
 
 ### `Latency`
 

@@ -364,6 +364,31 @@ static void test_hold(void)
     CHECK(io_volume_knob(&s, 0.01f) == 1, "held at 0: not taken over at the bottom");
 }
 
+/* The start-up animation's switch (settings.boot_anim_off) is stored in the byte that padded the record: every record
+   stored before it reads as the animation on, and the record is no longer */
+static void test_boot_anim(void)
+{
+    struct settings s = fresh(), t;
+    CHECK(s.boot_anim_off == 0, "the animation off as the pedal comes");
+    CHECK(settings_save(&s, 0) == 0 && record_len < 0, "the defaults stored");
+    s.boot_anim_off = 1;
+    settings_save(&s, 0);
+    settings_load(&t, 0);
+    CHECK(t.boot_anim_off == 1, "the switch not read back");
+    CHECK(record_len == 28 && record[27] == 1, "the switch not at byte 27 of %d", record_len);
+    record[27] = 0;                         /* a record of the builds before it: the pad byte */
+    settings_load(&t, 0);
+    CHECK(t.boot_anim_off == 0, "an older record read as the animation off");
+    record[27] = 7;                         /* anything but 1: on */
+    settings_load(&t, 0);
+    CHECK(t.boot_anim_off == 0, "a byte out of range read as the animation off");
+    t.boot_anim_off = 1;                    /* the only difference from what is stored: written */
+    int writes = record_writes;
+    record[27] = 0;
+    settings_save(&t, 0);
+    CHECK(record_writes == writes + 1 && record[27] == 1, "the switch alone not stored");
+}
+
 /* The PRESET meter (engine_stats.preset_rms): `n` blocks played, then the meter over 40 more blocks and the RMS of
    output L there (converter words / full scale) */
 static void preset_meter(int n, double *meter, double *out_l)
@@ -420,6 +445,7 @@ int main(void)
     test_defaults();
     test_gains();
     test_hold();
+    test_boot_anim();
     test_preset_meter();
     printf("%d checks, %d failed\n", test_checks, test_failures);
     return test_failures ? 1 : 0;

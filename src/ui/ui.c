@@ -862,7 +862,8 @@ void ui_init(struct rig *rig, struct settings *settings, struct globals *globals
     idle.at = time_ms();
     idle.master = input_pot(POT_MASTER);
     capture_job_on_start(capture_started);
-    boot_start();
+    if (!settings->boot_anim_off)                   /* else the home screen at once, the controls with it */
+        boot_start();
 }
 
 /* Every screen built again (its texts and colours set once at creation follow the language and the theme), the one

@@ -64,6 +64,7 @@ SETTING_IDS = dict(
     master_out=44,                                                  # what MASTER turns: 0 L + R, 1 L, 2 R, 3 FX send, 4 L = R
     eq_profile=45,                                                  # protocol 25: the global EQ profile playing, 0..9
     eq_outs=46,                                                     # the global EQ's outputs: bit 0 L, 1 R, 2 FX send
+    boot_anim_off=47,                                               # 1: no start-up animation (from the next power-up)
     vol_return=97,                                                  # the jacks' own volumes, 0..100 (100 = as it comes);
     vol_out_l=99, vol_out_r=100, vol_send=101,                      # 96 and 98 unused (the input's and AUX IN's are
                                                                     # input_level and aux)

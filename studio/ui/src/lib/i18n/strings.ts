@@ -1708,6 +1708,7 @@ export type MsgKey =
   | 'global.scene_cards'
   | 'global.scene_chain'
   | 'global.scene_chain_bank'
+  | 'global.boot_anim'
   | 'global.pedal_language'
   | 'global.card_exp'
   | 'global.exp_note'
@@ -3653,6 +3654,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "global.scene_cards": "Cards",
     "global.scene_chain": "Chain",
     "global.scene_chain_bank": "Chain + bank",
+    "global.boot_anim": "Start-up animation",
     "global.pedal_language": "Pedal language",
     "global.card_exp": "EXP pedals",
     "global.exp_note": "Calibrate on the pedal: GLOBAL › EXP PEDALS › CALIBRATE.",
@@ -5597,6 +5599,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "global.scene_cards": "Cartões",
     "global.scene_chain": "Cadeia",
     "global.scene_chain_bank": "Cadeia + banco",
+    "global.boot_anim": "Animação inicial",
     "global.pedal_language": "Idioma do pedal",
     "global.card_exp": "Pedais EXP",
     "global.exp_note": "Calibre no pedal: GLOBAL › PEDAIS EXP › CALIBRAR.",
@@ -7541,6 +7544,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "global.scene_cards": "Tarjetas",
     "global.scene_chain": "Cadena",
     "global.scene_chain_bank": "Cadena + banco",
+    "global.boot_anim": "Animación de inicio",
     "global.pedal_language": "Idioma del pedal",
     "global.card_exp": "Pedales EXP",
     "global.exp_note": "Calibra en el pedal: GLOBAL › PEDALES EXP › CALIBRAR.",
@@ -9485,6 +9489,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "global.scene_cards": "Karten",
     "global.scene_chain": "Kette",
     "global.scene_chain_bank": "Kette + Bank",
+    "global.boot_anim": "Startanimation",
     "global.pedal_language": "Sprache des Pedals",
     "global.card_exp": "EXP-Pedale",
     "global.exp_note": "Kalibrieren Sie am Pedal: GLOBAL › EXP-PEDALE › KALIBRIEREN.",
@@ -11429,6 +11434,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "global.scene_cards": "Schede",
     "global.scene_chain": "Catena",
     "global.scene_chain_bank": "Catena + banco",
+    "global.boot_anim": "Animazione di avvio",
     "global.pedal_language": "Lingua del pedale",
     "global.card_exp": "Pedali EXP",
     "global.exp_note": "Calibra sul pedale: GLOBAL › PEDALI EXP › CALIBRA.",

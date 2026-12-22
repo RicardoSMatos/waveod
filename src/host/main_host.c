@@ -41,6 +41,8 @@
  *                (ffmpeg -f rawvideo -pix_fmt bgr0 -s 480x272 -r 30); recstop closes it
  *   update:P:N   the firmware update's screen (ui/update_screen.h) in phase P (0 receiving, 1 writing, 2 done,
  *                3 failed) at N percent; update:-1 takes it away. No time may pass while it shows (shot: only)
+ *   flash=PATH   the whole flash (8 MB) as it is now into PATH: run again with --flash PATH and the pedal starts
+ *                as after a power cycle (what was stored is there)
  *   preset:N     load preset N (0..239) as the editor protocol does
  *   aout=PATH    the outputs (L, R) into PATH from now on, float32 pairs (1.0 = the converters' full scale)
  *   at:MS        let time pass up to MS ms after the last rec= (the script's start before one)
@@ -212,6 +214,15 @@ static void command(const char *cmd, const char *out_dir)
             fprintf(stderr, "cannot write %s\n", cmd + 5);
             exit(2);
         }
+        return;
+    }
+    if (strncmp(cmd, "flash=", 6) == 0) {           /* flash=PATH: the 8 MB as they are now, for a later --flash */
+        FILE *f = fopen(cmd + 6, "wb");
+        if (!f || fwrite(host_flash_image(), 1, 8u << 20, f) != 8u << 20) {
+            fprintf(stderr, "cannot write %s\n", cmd + 6);
+            exit(2);
+        }
+        fclose(f);
         return;
     }
     if (strncmp(cmd, "rec=", 4) == 0) {             /* rec=PATH: frames from now on, REC_FPS a second */

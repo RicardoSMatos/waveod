@@ -104,6 +104,10 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   open its screen (Tuner, and `Input and output` for the volumes; a push still shows its next settings); on
   `Volumes` the MENU knob also stops on what MASTER turns (push it, or turn knob 1, to change it); on the output EQ
   it stops on the profile chip after Level (push it for the profiles).
+- The start-up animation can be turned off: `Settings` › `Display` › `Start-up animation` (the group's third page; in
+  waveod Studio, `Settings` › `Display`). On `Off` the pedal starts on the home screen at once, with the
+  footswitches and the other controls working from the first moment, about 3 seconds sooner. The sound was there
+  from the start already and still is. It takes effect the next time the pedal is switched on.
 
 ## v0.5.0
 

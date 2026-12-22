@@ -109,6 +109,7 @@
   "studio.global.scene_cards": "Cards",
   "studio.global.scene_chain": "Chain",
   "studio.global.scene_chain_bank": "Chain + bank",
+  "studio.global.boot_anim": "Start-up animation",
   "studio.global.pedal_language": "Pedal language",
   "studio.global.card_exp": "EXP pedals",
   "studio.global.exp_note": "Calibrate on the pedal: GLOBAL › EXP PEDALS › CALIBRATE.",

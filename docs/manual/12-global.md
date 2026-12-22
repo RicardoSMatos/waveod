@@ -16,7 +16,7 @@ selected group.
 The selected group's settings are on the [knob cards](01-getting-around.md#the-knob-cards) at the bottom, three at a
 time, one on each of **Knobs 1, 2, 3**. The line under the title says what pushing the **MENU knob** does there:
 
-- `Display · 1 of 2 · push MENU for more`: the group has more than three settings; push the **MENU knob** for the
+- `Display · 1 of 3 · push MENU for more`: the group has more than three settings; push the **MENU knob** for the
   next three.
 - `Output EQ · push MENU to open`: the group opens a screen of its own (the pedal calibration, the output EQ, the
   actions of every preset, the latency test, `About`).
@@ -179,6 +179,7 @@ every preset, which work wherever the preset has none of its own.
 | `Theme` | The colours of the screens: `Dark` (as the pedal comes), `Midnight` (a blue-black ground with blue for what is active), `Carbon` (black and white, the only colours the blocks' own) or `Light` (white cards on a light ground). They change at once. |
 | `Touch mark` | `On` shows a mark where your finger touches, to check the touch screen. `Off` as the pedal comes. |
 | `Scenes screen` | How the Scenes home screen looks: `Cards` (as the pedal comes), `Chain` (a small map of the chain above the four scenes, each block lit while it is on) or `Chain + bank` (the same, with **BANK −** and **BANK +** over scenes 3 and 4). See [The chain views](02-playing-live.md#the-chain-views). |
+| `Start-up animation` | `On` (as the pedal comes) plays the logo's animation when the pedal is switched on, about 3 seconds; any control skips it. `Off` shows the home screen at once, with the footswitches and the other controls working from the first moment. The sound is there from the start either way. It takes effect the next time the pedal is switched on. |
 
 ### `Latency`
 

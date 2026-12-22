@@ -51,6 +51,7 @@ enum wv_setting {
     WS_MASTER_OUT,                          /* what MASTER turns (model/io_volume.h) */
     WS_EQ_PROFILE,                          /* the global EQ profile playing (model/eq_profile.h) */
     WS_EQ_OUTS,                             /* the outputs the global EQ is on: bit 0 L, 1 R, 2 FX send */
+    WS_BOOT_ANIM_OFF,                       /* 47, the last one before the system's: 1 = no start-up animation */
     /* the system's, read only (GLOBAL > SISTEMA) */
     WS_CPU_TEMP = 48, WS_CPU_TEMP_MAX, WS_CPU_TEMP_MIN,
     /* the global EQ: WS_EQ + enum eq_param */
@@ -58,6 +59,8 @@ enum wv_setting {
     /* each jack's own volume: WS_IO_VOL + enum io_jack (after the EQ's 64..94) */
     WS_IO_VOL = 96,
 };
+
+_Static_assert(WS_BOOT_ANIM_OFF < WS_CPU_TEMP, "waveod's settings ran into the system's: go on from 51");
 
 #define RO 1                                /* flags: read only (set on the pedal: the calibration) */
 
@@ -107,6 +110,7 @@ static const struct range {
     { WS_MASTER_OUT, 0, 0, SETTINGS_MASTER_OUTS - 1, 1 },  /* enum master_out: L + R, L, R, FX send, L = R */
     { WS_EQ_PROFILE, 0, 0, EQ_PROFILES - 1, 1 },  /* the global EQ profile playing: its EQ is WS_EQ.. */
     { WS_EQ_OUTS, 0, 1, GEQ_OUT_ALL, 1 },   /* the global EQ's outputs: bit 0 L, 1 R, 2 FX send (at least one) */
+    { WS_BOOT_ANIM_OFF, 0, 0, 1, 1 },       /* 1 no start-up animation (from the next power-up) */
     /* the jacks' volumes, 100 = as they come (the input and AUX IN have none: their levels are WS_INPUT_LEVEL and
        WS_AUX; 96 and 98 stay unused) */
     { WS_IO_VOL + JACK_RETURN, 0, 0, 100, 1 },
@@ -190,6 +194,7 @@ static float value_of(int id)
     case WS_MASTER_OUT: return st->master_out;
     case WS_EQ_PROFILE: return eq_profile_active();
     case WS_EQ_OUTS: return st->eq_outs;
+    case WS_BOOT_ANIM_OFF: return st->boot_anim_off;
     case WS_CPU_TEMP: return degrees(sysmon_get()->temp);
     case WS_CPU_TEMP_MAX: return degrees(sysmon_get()->temp_max);
     case WS_CPU_TEMP_MIN: return degrees(sysmon_get()->temp_min);
@@ -239,6 +244,7 @@ static int set(int id, float value)
         case WS_SCENE_VIEW: st->scene_view = (uint8_t)v; break;   /* the scenes tab builds itself again */
         case WS_MASTER_OUT: io_volume_target(st, v); break;       /* the volumes move so that nothing jumps */
         case WS_EQ_OUTS: st->eq_outs = (uint8_t)v; break;
+        case WS_BOOT_ANIM_OFF: st->boot_anim_off = v != 0; break;     /* from the next power-up */
         default:                                                  /* a jack's volume */
             if (id >= WS_IO_VOL && id < WS_IO_VOL + SETTINGS_JACKS) {
                 if (io_volume_knob_only(st, id - WS_IO_VOL))

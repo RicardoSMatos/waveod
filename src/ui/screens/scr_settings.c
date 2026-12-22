@@ -2,7 +2,7 @@
  * Settings (GLOBAL), in the rounded style (ui/theme.h): twelve groups as cards of three by two on two pages (Page 1 /
  * Page 2 in the bar), each with its icon, name and what it is set to; the selected group's settings on the knob dock,
  * three at a time (knob N turns card N). The bar's second line says what MENU does there: the next three settings
- * ("Display · 1 of 2 · push MENU for more"), or what the group opens ("Output EQ · push MENU to open"). The Tuner
+ * ("Display · 1 of 3 · push MENU for more"), or what the group opens ("Output EQ · push MENU to open"). The Tuner
  * has both, more than three settings and a screen: MENU shows the next settings and a tap on the group opens the
  * tuner ("Tuner · 1 of 2 · MENU for more · tap to open").
  *
@@ -76,7 +76,7 @@ enum row {
     R_USB_AUX, R_USB_MON, R_MIDI_SOURCE, R_MIDI_TRS, R_MIDI_USB, R_CLOCK_SOURCE, R_CLOCK_OUT, R_EQ, R_EQ_EDIT,
     R_TEMPO, R_EXP1_CAL, R_EXP2_CAL, R_CALIBRATE, R_EXP2_JACK, R_EXT1, R_EXT2, R_CONTROLS, R_CAB_ENGINE, R_SPILL, R_SCENE_EDIT,
     R_SCENE_VIEW, R_BRIGHTNESS, R_CURSOR, R_LANGUAGE, R_THEME, R_LATENCY, R_CPU_TEMP, R_CPU_CLOCK, R_BOOT_LOCK, R_CLOCKS, R_DIAG,
-    R_SAFETY_TEST, R_VERSION, R_BANK_SELECT, R_STANDBY, R_ABOUT, R_TUNER_STRUM, R_AUTO_CAB, R_VOLUMES, R_COUNT
+    R_SAFETY_TEST, R_VERSION, R_BANK_SELECT, R_STANDBY, R_ABOUT, R_TUNER_STRUM, R_AUTO_CAB, R_VOLUMES, R_BOOT_ANIM, R_COUNT
 };
 
 /* the settings' names (Pedal 1 / 2 and the clocks' line: title()) */
@@ -109,6 +109,7 @@ static const uint16_t titles[R_COUNT] = {
     [R_CURSOR] = MSG_SETTINGS_CURSOR,
     [R_LANGUAGE] = MSG_SETTINGS_LANGUAGE,
     [R_THEME] = MSG_SETTINGS_THEME,
+    [R_BOOT_ANIM] = MSG_SETTINGS_BOOT_ANIM,
     [R_CAB_ENGINE] = MSG_SETTINGS_CAB_ENGINE,
     [R_SPILL] = MSG_SETTINGS_SPILL,
     [R_SCENE_EDIT] = MSG_SETTINGS_SCENE_EDIT,
@@ -138,7 +139,7 @@ static const char *title(int row, char *buf, unsigned size)
 }
 
 /* the groups: name, icon, settings on the dock (-1 ends), what MENU opens (-1 = the next settings) */
-#define CARD_ROWS 6
+#define CARD_ROWS 7
 static const struct card_def {
     uint16_t name;                          /* enum i18n_msg */
     const lv_image_dsc_t *icon;
@@ -152,9 +153,10 @@ static const struct card_def {
     { MSG_MENU_CARD_EQ, &icon_g_eq, { R_EQ, -1 }, R_EQ_EDIT },
     { MSG_SETTINGS_CARD_FS, &icon_g_fs, { R_EXP2_JACK, R_EXT1, R_EXT2, -1 }, -1 },
     { MSG_SETTINGS_CARD_MIDI, &icon_g_midi, { R_MIDI_SOURCE, R_MIDI_TRS, R_MIDI_USB, R_CLOCK_SOURCE, R_CLOCK_OUT, -1 }, -1 },
-    { MSG_SETTINGS_CARD_PRESETS, &icon_g_presets, { R_TEMPO, R_SPILL, R_SCENE_EDIT, R_CAB_ENGINE, R_BANK_SELECT, R_AUTO_CAB }, -1 },
+    { MSG_SETTINGS_CARD_PRESETS, &icon_g_presets, { R_TEMPO, R_SPILL, R_SCENE_EDIT, R_CAB_ENGINE, R_BANK_SELECT, R_AUTO_CAB, -1 }, -1 },
     { MSG_SETTINGS_CARD_CONTROLS, &icon_g_controls, { R_CONTROLS, -1 }, R_CONTROLS },
-    { MSG_SETTINGS_CARD_DISPLAY, &icon_g_display, { R_BRIGHTNESS, R_STANDBY, R_LANGUAGE, R_THEME, R_CURSOR, R_SCENE_VIEW }, -1 },
+    { MSG_SETTINGS_CARD_DISPLAY, &icon_g_display, { R_BRIGHTNESS, R_STANDBY, R_LANGUAGE, R_THEME, R_CURSOR, R_SCENE_VIEW,
+        R_BOOT_ANIM }, -1 },
     { MSG_SETTINGS_CARD_LATENCY, &icon_g_latency, { R_LATENCY, -1 }, R_LATENCY },
     { MSG_SETTINGS_CARD_SYSTEM, &icon_g_system, { -1 }, R_ABOUT },
 };
@@ -463,6 +465,10 @@ static void change(struct ui_ctx *ui, int row, int d)
             settings_apply(st);
         }
         break;
+    case R_BOOT_ANIM:                       /* from the next power-up */
+        if (d)
+            st->boot_anim_off = !st->boot_anim_off;
+        break;
     case R_CAB_ENGINE:                      /* A / B: the preset reloads on the other engine */
         if (d) {
             st->cab_original = !st->cab_original;
@@ -633,6 +639,7 @@ static float value_text(const struct ui_ctx *ui, int row, char *out, unsigned si
             lv_snprintf(out, size, T(MSG_SETTINGS_MINUTES), g->standby / 60);
         return standby_choice(g->standby) / (float)(STANDBY_CHOICES - 1);
     case R_CURSOR:      lv_snprintf(out, size, "%s", T(st->touch_cursor ? MSG_FSKEYS_ON : MSG_FSKEYS_OFF)); return -1;
+    case R_BOOT_ANIM:   lv_snprintf(out, size, "%s", T(st->boot_anim_off ? MSG_FSKEYS_OFF : MSG_FSKEYS_ON)); return -1;
     case R_CAB_ENGINE:  lv_snprintf(out, size, "%s", st->cab_original ? T(MSG_SETTINGS_CAB_ORIGINAL) : "waveod"); return -1;
     case R_LANGUAGE:    sentence(out, size, i18n_lang_names[st->language < LANG_COUNT ? st->language : 0]); return -1;
     case R_THEME:

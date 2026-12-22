@@ -61,6 +61,10 @@ const sceneView: Row = { name: 'scene_view', get title() { return t('global.scen
 const tunerStrum: Row = { name: 'tuner_mono', get title() { return t('global.tuner_strum'); }, optional: true,
                           control: toggle('global.off', 'global.on') };
 
+/** the start-up animation (setting 47, boot_anim_off: 1 = the home screen at once), from the next power-up */
+const bootAnim: Row = { name: 'boot_anim_off', get title() { return t('global.boot_anim'); }, optional: true,
+                        control: toggle('global.off_f', 'global.on_f') };
+
 /** an amp chosen takes its cabinet to the Cab blocks after it (record 0 +0x11, the stock firmware's Auto CAB Match;
  *  setting 26) */
 const autoCab: Row = { name: 'auto_cab', get title() { return t('global.auto_cab'); },
@@ -138,6 +142,7 @@ export const CARDS: Card[] = [
     standby,
     row('cursor', 'global.cursor', toggle('global.on_f', 'global.off_f')),
     sceneView,
+    bootAnim,
     language,
   ]),
   card('exp', 'global.card_exp', 'pedal', [
