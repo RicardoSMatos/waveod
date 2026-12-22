@@ -397,3 +397,18 @@ Clone engine is not covered in the emulator (no capture in its flash): step 3 st
 1. Play, change the footswitch mode (BANK- + BANK+), keep playing 5 s: no cut ~2-3 s later.
 2. A setting in GLOBAL (any), and SAVE of the preset: no cut either.
 3. A preset with a Clone capture on the original engine (not NAM): it sounds as before; saving keeps the sound.
+
+## The start's hold
+
+On the pedal (2026-12-22), with a test build that recorded the converters' first 3 s (not in the tree). Switched on
+after 10 s and after 2 s off, the same: each input converter first gives a large offset that dies away (AUX IN's
+at full scale), then jumps to the rail as it wakes, 0.24 s (FX return), 0.84 s (AUX IN) and 0.89 s (guitar) after
+the first block, and is at rest by 1.5 - 1.6 s; without the hold the outputs were written at -18 dBFS from the
+first block and at -3 dBFS at 0.83 s. With the hold (`board/qme200/audio.c`): the outputs written are zero until
+1.8 s and at the noise floor from 2.1 s (one start after 2 s off, one restart without a power cycle, where the
+switches' click at 0.48 s no longer reaches them either). By ear on the phones, the same start: the pop as the
+screen lights is gone. Not covered: a start after less than a second off.
+
+The pop that stays, with the screen dark, was placed by ear with pauses of 3 s between the start-up's steps: it
+comes as GPIO2[22] (the analog section's enable) goes up, not with the LEDs, the panel or the converters. The
+original firmware makes the same write and, flashed on the same pedal, gives the same pop.

@@ -91,6 +91,83 @@ void audio_silence(void)
         tx_buf[i] = 0;
 }
 
+/*
+ * The start's hold. As the pedal is switched on the three input converters first give a large offset that dies away
+ * (AUX IN's at full scale: it is not differential like the guitar and the return), then wake up one at a time with
+ * a jump to the rail, the last one 0.9 s after the first block, and are back at rest at 1.5 - 1.6 s; the input
+ * mode's switches are thrown with the first key read, 0.5 s in (measured on the pedal, 2026-12-22). All of it
+ * went into the chain and to the outputs: a pop as the screen lit, heard on the phones. So the six input words are
+ * silence and so are the outputs until every word's offset has been small for a while, at least HOLD_MIN and at
+ * most HOLD_MAX, and then both come up together over 0.3 s. The chain runs meanwhile, on silence. Built for size and
+ * never inlined: these run for the first seconds only, and unrolled as the optimiser likes them they took 6 KB of
+ * the ITCM. (The pop before that, with the screen still dark, is the analog section being switched on in board.c:
+ * the original firmware has it too, and nothing written here reaches it.)
+ */
+#define HOLD_CODE __attribute__((noinline, minsize))
+#define HOLD_MIN     827u                       /* blocks: 1.2 s */
+#define HOLD_MAX     2067u                      /* 3 s, whatever the inputs do (someone playing all along) */
+#define HOLD_QUIET   172u                       /* 0.25 s with every offset under HOLD_DC */
+#define HOLD_DC      (32 << 16)                 /* -60 dBFS */
+#define HOLD_ONE     (1 << 30)
+#define HOLD_STEP    81050                      /* a frame of the fade: HOLD_ONE over 0.3 s */
+enum { HOLD_SILENT, HOLD_FADE, HOLD_OPEN };
+static struct {
+    uint8_t state;
+    uint32_t n, quiet;                          /* blocks held, blocks in a row with the inputs at rest */
+    int32_t dc[AUDIO_IN_WORDS];                 /* each word's offset, smoothed over 46 ms */
+    int32_t gain;                               /* the fade, at the block's first frame */
+} hold;
+
+static inline int32_t hold_scale(int32_t v, int32_t gain)
+{
+    return (int32_t)(((int64_t)v * gain) >> 30);
+}
+
+HOLD_CODE static void hold_in(int32_t *in)
+{
+    if (hold.state == HOLD_FADE) {
+        int32_t g = hold.gain;
+        for (int f = 0; f < AUDIO_FRAMES; f++, g += HOLD_STEP)
+            for (int c = 0; c < AUDIO_IN_WORDS; c++)
+                in[f * AUDIO_IN_WORDS + c] = hold_scale(in[f * AUDIO_IN_WORDS + c], g > HOLD_ONE ? HOLD_ONE : g);
+        return;
+    }
+    int quiet = 1;
+    for (int c = 0; c < AUDIO_IN_WORDS; c++) {
+        int64_t sum = 0;
+        for (int f = 0; f < AUDIO_FRAMES; f++)
+            sum += in[f * AUDIO_IN_WORDS + c];
+        int32_t mean = (int32_t)(sum / AUDIO_FRAMES);
+        hold.dc[c] = hold.n ? hold.dc[c] + (mean - hold.dc[c]) / 32 : mean;
+        if (hold.dc[c] >= HOLD_DC || hold.dc[c] <= -HOLD_DC)
+            quiet = 0;
+    }
+    hold.quiet = quiet ? hold.quiet + 1 : 0;
+    for (int i = 0; i < AUDIO_FRAMES * AUDIO_IN_WORDS; i++)
+        in[i] = 0;
+}
+
+HOLD_CODE static void hold_out(int32_t *out)
+{
+    if (hold.state == HOLD_FADE) {
+        int32_t g = hold.gain;
+        for (int f = 0; f < AUDIO_FRAMES; f++, g += HOLD_STEP)
+            for (int c = 0; c < AUDIO_OUT_WORDS; c++)
+                out[f * AUDIO_OUT_WORDS + c] = hold_scale(out[f * AUDIO_OUT_WORDS + c], g > HOLD_ONE ? HOLD_ONE : g);
+        hold.gain = g;
+        if (g >= HOLD_ONE)
+            hold.state = HOLD_OPEN;
+        return;
+    }
+    for (int i = 0; i < AUDIO_FRAMES * AUDIO_OUT_WORDS; i++)
+        out[i] = 0;
+    hold.n++;
+    if ((hold.n >= HOLD_MIN && hold.quiet >= HOLD_QUIET) || hold.n >= HOLD_MAX) {
+        hold.state = HOLD_FADE;
+        hold.gain = 0;
+    }
+}
+
 void dma0_dma16_irq(void)
 {
     uint32_t flags = R32(DMA0_INT);
@@ -115,8 +192,12 @@ void dma0_dma16_irq(void)
             txt.late = txt.blocks = txt.underruns = 0;
         }
     }
+    if (hold.state != HOLD_OPEN)
+        hold_in((int32_t *)(uintptr_t)in);      /* the block is this interrupt's until the DMA comes round */
     if (callback)
         callback(in, out, AUDIO_FRAMES);
+    if (hold.state != HOLD_OPEN)
+        hold_out(out);
     blocks++;
     /* the TX DMA only moves forward (less than a block while this ran): a distance that grew means it went past
        the block's start, one over a block that it was already inside it */
@@ -237,6 +318,8 @@ int audio_start(audio_callback cb)
 {
     callback = cb;
     since_start = 0;
+    hold.state = HOLD_SILENT;
+    hold.n = hold.quiet = 0;
     dma_setup();
     i2c_bus_clear(&codec_bus);
     for (unsigned i = 0; i < sizeof audio_v122 / sizeof audio_v122[0]; i++) {

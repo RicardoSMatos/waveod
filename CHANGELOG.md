@@ -4,6 +4,13 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 ## Unreleased
 
+- No more pop from the pedal's own start-up as the screen lights. Switched on, the input converters take about a
+  second and a half to settle, with jumps as large as full scale, and that went through the preset to the outputs
+  (heard on the phones). Now inputs and outputs stay silent until the converters are at rest, 1.2 to 3 s
+  after the sound starts (about 2 s on the pedal measured), and then fade in over 0.3 s. The pop at the very
+  moment the pedal is switched on, with the screen still dark, is the pedal's analog section powering up: the
+  original firmware has it too, and no firmware can remove it.
+
 - waveod Studio's NAM screen also takes Clone capture files (`.tone`, `.clo`): the filter, saturation, filter model
   the Clone block plays. They are stored for a Clone that keeps the whole second filter, up to 1920 taps (43 ms),
   where the original Clone keeps 1024: a capture that includes a cabinet keeps its cabinet's tail. A capture that

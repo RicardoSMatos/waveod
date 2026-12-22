@@ -4,6 +4,13 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
 
 ## Não lançado
 
+- Acabou o estampido da própria partida do pedal quando a tela acende. Ao ligar, os conversores de entrada levam
+  cerca de um segundo e meio para assentar, com saltos de até o fundo de escala, e isso passava pelo preset até as
+  saídas (ouvido nos fones). Agora entradas e saídas ficam em silêncio até os conversores assentarem, de
+  1,2 a 3 s depois que o som começa (cerca de 2 s no pedal medido), e então sobem em 0,3 s. O estampido do
+  instante em que o pedal é ligado, com a tela ainda apagada, é a parte analógica do pedal sendo energizada: o
+  firmware original também tem, e nenhum firmware consegue tirá-lo.
+
 - A tela NAM do waveod Studio também aceita arquivos de captura do Clone (`.tone`, `.clo`): o modelo filtro,
   saturação, filtro que o bloco Clone toca. Eles são gravados para um Clone que guarda o segundo filtro inteiro, até
   1920 pontos (43 ms), onde o Clone original guarda 1024: uma captura que inclui o gabinete mantém a cauda dele. Uma
