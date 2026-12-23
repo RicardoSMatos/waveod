@@ -192,10 +192,10 @@ only `studio/tests/test_update.py` covers.
 
 ## Spillover on the pedal
 
-Run on the pedal over USB on 2026-12-23, without listening: a preset of 58 % DSP with 32 % in its delay and reverbs
+Run on the pedal over USB on 2026-12-23: a preset of 58 % DSP with 32 % in its delay and reverbs
 loaded over itself 30 times, and 46 presets one after the other, gave no overload and no late block; the tail of a 38 %
-preset rang on ([spillover.md](spillover.md)). The steps below, by ear, are still to do. Nothing is written but the
-settings record.
+preset rang on ([spillover.md](spillover.md)). By ear, with a guitar: no click on changes between presets of 33-81 % DSP
+(step 4, without two amps). The other steps are still to do. Nothing is written but the settings record.
 
 1. Preset mode, 01A (its Room reverb is on): play a chord, press B while it rings. The reverb goes on ringing over
    01B; 01B sounds as soon as it is loaded. GLOBAL › DIAGNOSTICS: Tails: 1 · cut by CPU 0.
