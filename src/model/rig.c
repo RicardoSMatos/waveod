@@ -179,6 +179,7 @@ static int rebuild_spill(struct rig *r)
         r->failed = chain_build(&r->chain, &r->cat, &r->preset, rig_tempo(r));
     }
     set_route(r);
+    engine_spill_fit(&r->chain);            /* what does not fit beside the new preset goes before it plays */
     engine_set_preset_level(r->preset.volume, r->preset.pan);
     modulation_update(r, 0);
     engine_resume();

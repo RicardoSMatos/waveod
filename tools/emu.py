@@ -390,7 +390,9 @@ class Board:
         self.regs.update(BOOT_CLOCKS)
         self.cyc = self.gpt = 0
         self.cyc_step = 50000                   # cycles an audio block measures (cpu:US sets it)
+        self.cyc_main = 50000                   # cycles from one read of the counter to the next outside a block
         self.in_block = 0                       # in an audio block: 1 until its first DWT_CYCCNT read, then 2
+        self.start_hold = False                 # True: the start's hold (audio.c) silences the first 1.2 s and more
         self.loopback = None                    # a cable from an output to an input (loop:OUT:EXTRA)
         self.wave = None                        # a sound on the guitar input in place of the sine (wav=PATH)
         self.played = {}                        # what that output played, by sample
@@ -708,7 +710,7 @@ class Board:
                 self.cyc = (self.cyc + (self.cyc_step if self.in_block == 1 else 1)) & 0xffffffff
                 self.in_block = 2
             else:
-                self.cyc = (self.cyc + 50000) & 0xffffffff
+                self.cyc = (self.cyc + self.cyc_main) & 0xffffffff
                 v = self.cyc
         elif a4 == 0x401ec024:                  # GPT1 CNT at 24 MHz: 1/25 of the cycles -> 600 MHz
             self.gpt = (self.gpt + 2000) & 0xffffffff
@@ -896,6 +898,8 @@ class Board:
     def audio_block(self, phase, freq=220.0, level=0.25, count=False):
         """one DMA interrupt: fill the half that just completed with a sine on the guitar input"""
         uc = self.uc
+        if not self.start_hold and self.syms.get('hold', (0,))[0] >= 0x20000000:
+            uc.mem_write(self.syms['hold'][0], b'\x02')     # hold.state = HOLD_OPEN: the sound from the first block
         rx = self.sym('rx_buf')
         half = phase & 1
         frames = []

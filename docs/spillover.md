@@ -40,11 +40,23 @@ loses that input over the same 4 blocks as the guitar.
 - after the time set, with the last second faded out;
 - after 2.5 s of silence (longer than the repeats of a delay);
 - at the next preset change, faded out over 4 blocks (one level of spillover, like most pedalboards);
-- at anything that suspends the engine (a chain edit, an effect library written from the PC), at the tuner's mute, and on slow
-  blocks. A block over 1.05 ms first ends the drain: the slots before the delays and reverbs stop at once,
-  and what they still give out is lost. If the blocks stay slow, the tail is cut within the next block, before
-  the overload guard (1.25 ms) can switch the preset off.
+- at anything that suspends the engine (a chain edit, an effect library written from the PC), at the tuner's mute;
+- when the processor has no room for it beside the new preset (below).
 
+**Room for the new preset** (`engine_spill_fit`). Two presets at once can take longer than a block lasts, and a block
+that takes over about 1.3 ms reaches the output late: a click. So the new preset is measured before it plays: three
+blocks of silence through each of its slots, from the main loop, while the old preset still plays (the interrupt's time
+is taken off; the first block, with cold caches, does not count). With what the old chain's slots take, against 1.05 ms:
+
+- everything fits: as above;
+- only the tail fits: the slots before the delays and reverbs fade out over 4 blocks (6 ms) and stop, then the new
+  preset starts beside the tail;
+- not even the tail fits: it fades out over 4 blocks, then the new preset starts.
+
+A preset may take more once it plays than on silence. Then the same happens while both play: a block over 1.05 ms ends
+the drain, and the tail goes if the blocks stay slow without it, faded over 4 blocks, or within the next block when they
+are over 1.25 ms. The overload guard (1.25 ms, three blocks) does not count a block a tail ran in: it would switch
+off the new preset, which may be light by itself (issue #35). From the block after the tail on it counts as always.
 Only `rig_load` spills; reloading the same preset after an edit (chain changes, CAB / IR ENGINE) does not.
 The diagnostics panel counts the tails and the ones cut for CPU.
 
@@ -77,4 +89,7 @@ The diagnostics panel counts the tails and the ones cut for CPU.
   signal's own, and nothing faults. `--cpu 1100` (every block measured at 1.1 ms): the tail is cut and there is
   no overload.
 - The setting: GLOBAL screen in the simulator and the emulator, and it is still there after a reboot.
-- Not on the pedal yet.
+- `tests/test_engine_io.c` (`test_spill_fit`, `test_spill_overload`): the real engine with slots that take a set time.
+- On the pedal, a preset of 58 % DSP with 32 % in its delay and reverbs, loaded over itself 30 times: 11 overloads and
+  53 late blocks at first; no overload but 62 late blocks with the guard leaving the tail's blocks out; none of either
+  with the new preset measured first (slowest block 1.56 -> 0.85 ms). Lighter tails still ring.

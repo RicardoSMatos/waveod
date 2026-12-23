@@ -16,6 +16,7 @@ reference (the same modules, the same silence in) until the slots before the del
 the cut run must be silent.
 """
 import argparse
+import concurrent.futures
 import math
 import os
 import struct
@@ -41,6 +42,11 @@ class Run:
         self.b = emu.Board(fw, elf)
         if not self.b.run_ms(boot_ms):
             sys.exit('boot: FAULT ' + '; '.join(self.b.faults))
+        self.b.buttons &= ~(1 << emu.BUTTONS['A'])          # the first key only ends the start-up animation
+        self.b.run_ms(60)
+        self.b.buttons |= 1 << emu.BUTTONS['A']
+        self.b.run_ms(100)
+        self.b.cyc_main = 2000              # the next preset's dry run (engine_spill_fit) reads the counter twice a slot
         self.phase = 0
         self.left = []
         self.right = []
@@ -78,6 +84,8 @@ class Run:
         a = set(find_u32(self.b, self.eng, self.eng_size, self.phase))
         self.play(BLOCK_MS * 3.5, 0.0)
         cands = sorted(a & set(find_u32(self.b, self.eng, self.eng_size, self.phase)))
+        # the profile's counters (sec_blocks, sec_sum) hold it too: here overruns, overloads, spills and cuts follow, all 0
+        cands = [c for c in cands if c + 20 <= self.eng_size and not any(self.word(c + 4 * k) for k in range(1, 5))]
         if len(cands) != 1:
             sys.exit('engine_stats.blocks not found (%s)' % cands)
         return cands[0]
@@ -102,6 +110,54 @@ def rms(xs):
     return math.sqrt(sum(v * v for v in xs) / len(xs)) if xs else 0.0
 
 
+def one_run(a, name):
+    """one of the runs: its samples from the change on with the tone's level, the handover's sample, what to print"""
+    keys = a.keys.split(',')
+    text, handover = [], None
+    r = Run(a.fw, a.elf, a.boot_ms)
+    blocks_off = r.stats_offset()
+    r.spills_off = blocks_off + 12
+    spill_max = (10000 * 44100) // (1000 * 64) + 1
+    hits = find_u32(r.b, r.eng, r.eng_size, spill_max)
+    if len(hits) != 1:
+        sys.exit('engine spill time not found (%d hits)' % len(hits))
+    if name == 'cut':
+        r.b.uc.mem_write(r.eng + hits[0], struct.pack('<I', 0))
+    if a.cpu and a.cpu_at is None:
+        r.b.cyc_step = int(a.cpu * 600)
+    r.play(TONE_MS, 0.25)
+    tone = rms(r.left[-int(0.2 * 44100):])
+    start = len(r.left)
+    if name == 'reference':
+        r.play(60 * len(keys), 0.0)
+    else:
+        for k in keys:
+            r.press(k)
+    costs = []
+    for k in range(int(a.after / BLOCK_MS)):
+        t_ms = (len(r.left) - start) / 44.1
+        want = r.handover is not None and any(abs(t_ms - (r.handover - start) / 44.1 - m) < BLOCK_MS / 2
+                                               for m in (3, 50, 200, 400, 1000))
+        if a.cpu and a.cpu_at is not None and t_ms >= a.cpu_at:
+            r.b.cyc_step = int(a.cpu * 600)
+        r.block(0.0, count=want and a.cost)
+        if want and a.cost:
+            costs.append('%.0f ms: %d' % (t_ms - (r.handover - start) / 44.1, r.count))
+    if a.cost:
+        r.block(0.0, count=True) if name == 'reference' else None
+        text.append('%-10s instructions per audio block after the handover: %s%s' % (name, ', '.join(costs),
+                    ('(%d without a change)' % r.count) if name == 'reference' else ''))
+    spills, cuts, overloads = r.word(blocks_off + 12), r.word(blocks_off + 16), r.word(blocks_off + 8)
+    if r.handover is not None:
+        text.append('%-10s handed over %.1f ms after the press' % (name, (r.handover - start) / 44.1))
+        handover = r.handover - start
+    if a.wav:
+        write_wav(os.path.join(a.wav, 'spill_%s.wav' % name), r.left, r.right)
+    text.append('%-10s tone %.1f dB FS; spills %d, cut by CPU %d, overloads %d' %
+                (name, level_db(tone), spills, cuts, overloads))
+    return (r.left[start:], r.right[start:], tone), handover, text
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('fw')
@@ -116,52 +172,14 @@ def main():
     ap.add_argument('--cpu', type=float, default=0, help='every block measures US microseconds (cut by CPU)')
     ap.add_argument('--cpu-at', type=float, help='only from this many ms after the press')
     a = ap.parse_args()
-    keys = a.keys.split(',')
-
     results = {}
-    for name in a.runs.split(','):
-        r = Run(a.fw, a.elf, a.boot_ms)
-        blocks_off = r.stats_offset()
-        r.spills_off = blocks_off + 12
-        spill_max = (10000 * 44100) // (1000 * 64) + 1
-        hits = find_u32(r.b, r.eng, r.eng_size, spill_max)
-        if len(hits) != 1:
-            sys.exit('engine spill time not found (%d hits)' % len(hits))
-        if name == 'cut':
-            r.b.uc.mem_write(r.eng + hits[0], struct.pack('<I', 0))
-        if a.cpu and a.cpu_at is None:
-            r.b.cyc_step = int(a.cpu * 600)
-        r.play(TONE_MS, 0.25)
-        tone = rms(r.left[-int(0.2 * 44100):])
-        start = len(r.left)
-        if name == 'reference':
-            r.play(60 * len(keys), 0.0)
-        else:
-            for k in keys:
-                r.press(k)
-        costs = []
-        for k in range(int(a.after / BLOCK_MS)):
-            t_ms = (len(r.left) - start) / 44.1
-            want = r.handover is not None and any(abs(t_ms - (r.handover - start) / 44.1 - m) < BLOCK_MS / 2
-                                                   for m in (3, 50, 200, 400, 1000))
-            if a.cpu and a.cpu_at is not None and t_ms >= a.cpu_at:
-                r.b.cyc_step = int(a.cpu * 600)
-            r.block(0.0, count=want and a.cost)
-            if want and a.cost:
-                costs.append('%.0f ms: %d' % (t_ms - (r.handover - start) / 44.1, r.count))
-        if a.cost:
-            r.block(0.0, count=True) if name == 'reference' else None
-            print('%-10s instructions per audio block after the handover: %s%s' % (name, ', '.join(costs),
-                  ('(%d without a change)' % r.count) if name == 'reference' else ''))
-        spills, cuts, overloads = r.word(blocks_off + 12), r.word(blocks_off + 16), r.word(blocks_off + 8)
-        results[name] = (r.left[start:], r.right[start:], tone)
-        if r.handover is not None:
-            print('%-10s handed over %.1f ms after the press' % (name, (r.handover - start) / 44.1))
-            results['handover'] = r.handover - start
-        if a.wav:
-            write_wav(os.path.join(a.wav, 'spill_%s.wav' % name), r.left, r.right)
-        print('%-10s tone %.1f dB FS; spills %d, cut by CPU %d, overloads %d' %
-              (name, level_db(tone), spills, cuts, overloads))
+    names = a.runs.split(',')
+    with concurrent.futures.ProcessPoolExecutor(len(names)) as pool:        # an emulator each, at the same time
+        for name, (samples, handover, text) in zip(names, pool.map(one_run, [a] * len(names), names)):
+            results[name] = samples
+            if handover is not None:
+                results['handover'] = handover
+            print('\n'.join(text))
 
     ref_l, _, tone = results['reference']
     print('\nwindow after the change   reference  spillover  cut       spillover - reference')

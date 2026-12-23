@@ -58,6 +58,7 @@ int chain_build_side(struct chain *c, const struct catalog *cat, const struct pr
 }
 int chain_out_of_memory(const struct chain *c) { (void)c; return 0; }
 int engine_spill(struct chain *tail) { (void)tail; return 0; }
+void engine_spill_fit(struct chain *next) { (void)next; }
 void engine_suspend(void) {}
 void engine_resume(void) {}
 int engine_flash_begin(void) { return 0; }

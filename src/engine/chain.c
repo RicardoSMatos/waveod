@@ -5,6 +5,7 @@
 #include "platform/audio.h"
 #include "platform/flash.h"
 #include "platform/safety.h"
+#include "platform/sdram.h"
 #include "platform/time.h"
 #include "sdk/wvfx.h"
 #include <string.h>
@@ -261,7 +262,31 @@ static void run(struct chain *c, struct chain_slot *s, float *io, float *aux, fl
                 peak = a;
         }
         c->watch_peak = peak;
+        if (c->watch_to < 1.0f) {
+            float g = c->watch_from, dg = (c->watch_to - g) / (float)frames;
+            for (int f = 0; f < frames; f++) {
+                g += dg;
+                io[2 * f] *= g;
+                io[2 * f + 1] *= g;
+            }
+        }
     }
+}
+
+SDRAM_FUNC void chain_dry_run(struct chain *c)
+{
+    static float io[2 * AUDIO_FRAMES], aux[2 * AUDIO_FRAMES], extra[3][2 * AUDIO_FRAMES];
+    float *ex[3] = { extra[0], extra[1], extra[2] };
+    for (int pos = 0; pos < c->count; pos++) {
+        int i = c->order[pos];
+        if (i < 0 || i >= PRESET_SLOTS || !runnable(c, &c->slot[i]))
+            continue;
+        memset(io, 0, sizeof io);
+        memset(aux, 0, sizeof aux);
+        memset(extra, 0, sizeof extra);
+        run(c, &c->slot[i], io, aux, ex, AUDIO_FRAMES);
+    }
+    safety_slot_audio = SAFETY_NONE;
 }
 
 /* one block of a lane: with a `no_cab` mask a Cab / IR is skipped (both sides) or the side without cabinets

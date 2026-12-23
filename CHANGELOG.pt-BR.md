@@ -48,6 +48,12 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   continuava com a cor da função. `Tap tempo` continua piscando no tempo. As luzes que mostram um estado mantêm
   as cores: o footswitch de um preset fica branco no preset que está tocando, e `Pedal side A/B` fica verde ou
   vermelho.
+- Corrigido: trocar de preset com um delay ou reverb ainda soando (`Trails`) podia mostrar `Too much for the
+  processor` e desligar todos os blocos do preset novo, mesmo com os dois presets folgados no processador (dois de
+  60 % já bastavam). O rastro que não cabe junto do preset novo agora só é cortado, e o preset novo continua
+  tocando (issue #35).
+- Trocar entre presets pesados não estala mais por tocar os dois ao mesmo tempo: o pedal mede o preset novo antes de ele
+  tocar e primeiro apaga, com um fade, o que não cabe junto: o amp antigo ou, se preciso, o rastro de delay e reverb.
 - Corrigido: as ações de todos os presets podiam não ser gravadas com a tabela cheia (48 ações MIDI e seis nomes
   de cartão com 8 caracteres).
 - Corrigido: uma ação `Only while held` num footswitch de cena não fazia nada no modo Cenas. Pisar no footswitch

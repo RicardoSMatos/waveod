@@ -2,7 +2,8 @@
  * The audio path with the real engine (engine/audio_engine.c engine_audio, the converter words in and out), which
  * the unit tests (waveod-tests) replace with fakes: the jacks' volumes, MASTER on each of its targets, the words
  * with every volume at its default against the engine never told of the volumes, the MASTER hold from the
- * settings record through a power cycle (model/settings.c, model/io_volume.c) and the PRESET meter.
+ * settings record through a power cycle (model/settings.c, model/io_volume.c), the PRESET meter and the CPU overload
+ * guard over a spillover (engine/overload.h).
  *
  *   build/host/waveod-engine-tests
  *
@@ -29,20 +30,59 @@ uint32_t test_now;
 
 /* ---------------------------------------------------------------- what the engine and the settings call */
 
+static struct chain chain;
+
+/* the time the blocks take (test_spill_overload; 0 in the other tests): a chain's slot 0 is all that comes before
+   its delay, slot 1 */
+static uint32_t cycles;
+static float amp_ms[2], tail_ms;            /* slot 0 of the running chain and of the tail; slot 1 of either */
+static int streaming, in_block;
+#define CORE_HZ 600000000u
+
+static uint32_t spend(float ms)
+{
+    uint32_t n = (uint32_t)(ms * (float)(CORE_HZ / 1000u));
+    cycles += n;
+    return n;
+}
+
 void chain_process(struct chain *c, float *io, float *aux, float **extra, int frames, int no_cab)
 {
-    (void)c, (void)aux, (void)no_cab;
+    (void)aux, (void)no_cab;
+    if (!(c->skip & 1u)) {
+        c->slot[0].cyc_last = spend(amp_ms[c != &chain]);
+        if (c->watch & 1u)
+            c->watch_peak = 0.01f;          /* the old preset's amp still sounds: it drains */
+    }
+    if (!(c->skip & 2u))
+        c->slot[1].cyc_last = spend(tail_ms);
     for (int f = 0; f < frames; f++) {     /* an FX loop: the guitar to the send, the return to the outputs */
         extra[0][2 * f] = extra[0][2 * f + 1] = io[2 * f];
         io[2 * f] = io[2 * f + 1] = extra[1][2 * f];
     }
 }
 
-void chain_bypass_all(struct chain *c) { (void)c; }
-int audio_streaming(void) { return 0; }    /* the blocks run when the test asks */
-uint32_t time_ms(void) { return test_now; }
+static float dry_seen = 1.0f;               /* how much of the new preset's time a dry run takes */
+void chain_dry_run(struct chain *c) { (void)c, spend((amp_ms[0] + tail_ms) * dry_seen); }
+
+void chain_bypass_all(struct chain *c)
+{
+    for (int i = 0; i < PRESET_SLOTS; i++)
+        c->slot[i].enabled = 0;
+}
+
+int audio_streaming(void) { return streaming; }     /* 0: the blocks run only when the test asks */
+static void one_block(void);
+uint32_t time_ms(void)
+{
+    if (streaming && !in_block) {           /* the main loop waits for the interrupt: a block comes */
+        one_block();
+        test_now++;
+    }
+    return test_now;
+}
 void time_delay_ms(uint32_t ms) { test_now += ms; }
-uint32_t time_cycles(void) { return 0; }
+uint32_t time_cycles(void) { return cycles; }
 int usb_audio_play(float *frames, int n)
 {
     memset(frames, 0, sizeof(float) * USB_PLAY_CHANNELS * (unsigned)n);
@@ -83,7 +123,6 @@ int settings_record_write(struct preset_source *src, const void *data, unsigned 
 
 /* ---------------------------------------------------------------- the audio */
 
-static struct chain chain;
 static int32_t in_words[FRAMES * AUDIO_IN_WORDS], out_words[FRAMES * AUDIO_OUT_WORDS];
 static int blk;
 
@@ -102,10 +141,18 @@ static void fill(void)
     blk++;
 }
 
+static void one_block(void)
+{
+    in_block = 1;
+    fill();
+    engine_audio(in_words, out_words, FRAMES);
+    in_block = 0;
+}
+
 /* a fresh engine, playing, at block 0 */
 static void boot(void)
 {
-    engine_init(&chain, 600000000u);
+    engine_init(&chain, CORE_HZ);
     engine_resume();
     blk = 0;
 }
@@ -440,6 +487,112 @@ static void test_preset_meter(void)
     CHECK(fabs(m4 / m1 - 0.795) < 0.03, "after 300 ms the PRESET meter at x %.3f of its level", m4 / m1);
 }
 
+/* a preset in the chain: what comes before the delay in slot 0, the delay in slot 1 */
+static void preset(void)
+{
+    memset(&chain, 0, sizeof chain);
+    for (int i = 0; i < PRESET_SLOTS; i++)
+        chain.slot[i].menu = -1;
+    chain.slot[0].menu = MENU_AMP;
+    chain.slot[1].menu = MENU_DLY;
+    chain.slot[0].enabled = chain.slot[1].enabled = 1;
+    chain.order[1] = 1;
+    chain.count = 2;
+}
+
+struct change {
+    int overload;                           /* blocks after the change until the guard switches the preset off, -1 never */
+    int tail;                               /* the delay still rings 20 blocks after the change... */
+    int whole;                              /* ...and the old preset ran whole beside the new one */
+    unsigned cuts;
+    float worst;                            /* ms, the slowest block from the change on */
+};
+
+/* A preset change with the delay ringing over (as model/rig.c rebuild_spill): the old preset takes old_ms before its
+   delay, the new one new_ms, each delay `delay` ms; a dry run sees `seen` of the new one's time. */
+static struct change change_preset(float old_ms, float new_ms, float delay, float seen)
+{
+    static struct chain tail;
+    struct engine_stats st;
+    struct change r = { -1, 0, 0, 0, 0.0f };
+    amp_ms[0] = amp_ms[1] = old_ms;
+    tail_ms = delay;
+    preset();
+    boot();
+    engine_set_spill(10000);
+    streaming = 1;
+    for (int b = 0; b < 20; b++)
+        one_block();
+    engine_stats(&st);
+    CHECK(!st.overloads, "the old preset overloads by itself");
+    CHECK(chain_tail(&chain, &tail) && engine_spill(&tail), "no spillover");
+    for (int b = 0; b < 5; b++)             /* the new preset loads */
+        one_block();
+    preset();
+    amp_ms[0] = new_ms;
+    dry_seen = seen;
+    engine_spill_fit(&chain);
+    engine_resume();
+    for (int b = 0; b < 400 && r.overload < 0; b++) {
+        r.whole |= b < 4 && engine_spilling() && !(tail.skip & 1u);
+        one_block();
+        if (b == 20)
+            r.tail = engine_spilling();
+        if (engine_overload_take())
+            r.overload = b;
+    }
+    engine_stats(&st);
+    r.cuts = st.spill_cuts;
+    r.worst = st.worst_ms;
+    CHECK(r.overload >= 0 || (chain.slot[0].enabled && chain.slot[1].enabled), "blocks switched off without an overload");
+    streaming = 0;
+    cycles = 0;
+    amp_ms[0] = amp_ms[1] = tail_ms = 0;
+    return r;
+}
+
+/* The room made for the new preset before it plays (engine_spill_fit): no block of the change longer than the two
+   presets' own, so none late at the output. Times of 1.451 ms: 0.145 = 10 %. */
+static void test_spill_fit(void)
+{
+    struct change c = change_preset(0.145f, 0.145f, 0.29f, 1.0f);   /* 30 % each: all of it fits */
+    CHECK(c.whole && c.tail && !c.cuts && c.overload < 0, "30 %%: whole %d, tail %d, %u cut", c.whole, c.tail, c.cuts);
+
+    c = change_preset(0.29f, 0.29f, 0.29f, 1.0f);       /* 40 % each, half of it the delay: the tail fits */
+    CHECK(!c.whole && c.tail && !c.cuts && c.overload < 0, "40 %%: whole %d, tail %d, %u cut", c.whole, c.tail, c.cuts);
+    CHECK(c.worst < 1.05f, "40 %%: a block of %.2f ms", c.worst);
+
+    c = change_preset(0.435f, 0.435f, 0.435f, 1.0f);    /* 60 % each, half of it the delay: not even the tail */
+    CHECK(!c.whole && !c.tail && c.cuts == 1 && c.overload < 0, "60 %%: whole %d, tail %d, %u cut", c.whole, c.tail, c.cuts);
+    CHECK(c.worst < 0.9f, "60 %%: a block of %.2f ms", c.worst);
+
+    c = change_preset(0.44f, 0.44f, 0.1f, 0.9f);        /* a little over what the dry run told: the old amp goes, not the tail */
+    CHECK(c.whole && c.worst > 1.05f, "37 %%: whole %d, a block of %.2f ms", c.whole, c.worst);
+    CHECK(c.tail && !c.cuts, "37 %%: tail %d, %u cut", c.tail, c.cuts);
+
+    c = change_preset(0.87f, 0.0f, 0.2f, 1.0f);         /* an old preset of 74 % to a light one: its delay rings on */
+    CHECK(c.tail && !c.cuts, "74 %% to 14 %%: tail %d, %u cut", c.tail, c.cuts);
+
+    c = change_preset(0.29f, 1.015f, 0.29f, 1.0f);      /* the new one takes 90 % by itself: the guard's, at once */
+    CHECK(c.overload == 2, "a preset over the limit by itself: overload at %d", c.overload);
+}
+
+/* Issue #35: a new preset that takes more than its dry run told. The tail is cut while both play, and the blocks it still
+   takes (the old chain whole, its delay, its last block fading) are three slow ones in a row: they must not switch the
+   new preset off. */
+static void test_spill_overload(void)
+{
+    struct change c = change_preset(0.435f, 0.435f, 0.435f, 0.0f);  /* 60 % each, half of it the delay */
+    CHECK(c.worst > 1.25f, "the change was not slow (%.2f ms)", c.worst);
+    CHECK(c.overload < 0, "two presets of 60 %%: overload %d blocks after the change", c.overload);
+    CHECK(!c.tail && c.cuts == 1, "two presets of 60 %%: tail %d, %u cut", c.tail, c.cuts);
+
+    c = change_preset(0.3f, 0.5f, 0.32f, 0.0f);         /* slow, not late: faded over some blocks, then gone */
+    CHECK(!c.tail && c.cuts == 1 && c.overload < 0, "1.14 ms: tail %d, %u cut, overload %d", c.tail, c.cuts, c.overload);
+
+    c = change_preset(0.29f, 1.015f, 0.29f, 0.0f);      /* 90 % by itself: three blocks after the tail's */
+    CHECK(c.overload == 5, "a preset over the limit by itself: overload at %d", c.overload);
+}
 int main(void)
 {
     test_defaults();
@@ -447,6 +600,8 @@ int main(void)
     test_hold();
     test_boot_anim();
     test_preset_meter();
+    test_spill_fit();
+    test_spill_overload();
     printf("%d checks, %d failed\n", test_checks, test_failures);
     return test_failures ? 1 : 0;
 }

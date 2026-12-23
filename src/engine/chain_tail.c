@@ -47,6 +47,7 @@ int chain_tail(const struct chain *c, struct chain *tail)
         }
     }
     tail->skip = (uint16_t)~keep;
+    tail->watch_from = tail->watch_to = 1.0f;
     for (int i = 0; i < CHAIN_RAMPS; i++)
         if (tail->ramp[i].left)                 /* a knob still moving ends where it was going */
             tail->slot[tail->ramp[i].slot].knobs[tail->ramp[i].knob] = tail->ramp[i].target;

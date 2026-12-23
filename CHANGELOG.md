@@ -50,6 +50,11 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   is now remembered once it has played for 3 seconds, however it was chosen (on the pedal, over MIDI or from
   waveod Studio). Changing a global setting after a save could also send the next power-up back to the preset the
   pedal had started on.
+- Fixed: changing presets while a delay or reverb rang on (`Trails`) could show `Too much for the processor` and turn
+  off every block of the new preset, even with both presets well within the processor (two at 60 % could do it).
+  A tail that does not fit beside the new preset is now only cut, and the new preset plays on (issue #35).
+- Changing between heavy presets no longer clicks because both play at once: the pedal measures the new preset before it
+  plays and first fades out what does not fit beside it, the old amp or, if need be, its delay and reverb tail too.
 - Fixed: the actions for every preset could fail to be stored when the table was full (48 MIDI actions and six
   card names of 8 characters).
 - Fixed: an `Only while held` action on a scene footswitch did nothing in Scenes mode. Stepping on the footswitch

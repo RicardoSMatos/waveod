@@ -83,6 +83,7 @@ struct chain {
     uint16_t flash_data;                    /* slots whose module reads its data from the flash itself (no room
                                                for a copy): the flash may not be written while they run */
     float watch_peak;                       /* the largest sample out of them, this block */
+    float watch_from, watch_to;             /* a gain on their outputs over this block (a tail fades them out: 1, 1 = none) */
     volatile uint8_t profile_reset;         /* the slots' cycle counts cleared at the next block (main loop sets) */
 };
 
@@ -181,6 +182,10 @@ void chain_bypass_all(struct chain *c);
 int chain_load_one(struct chain *c, const struct catalog *cat, const struct preset_slot *ps, const uint8_t *elf,
                    uint32_t elf_size, uint16_t bpm, int side);
 void chain_run_slot(struct chain *c, int i, float *io, float *aux, float **extra, int frames);
+
+/* One block of silence through every slot of `c`, each on its own (no routing: its strands' buffers are the interrupt's),
+   from the main loop while the interrupt runs another chain: what the preset costs before it plays. */
+void chain_dry_run(struct chain *c);
 
 /* The slots' cycle counts (cyc_*) cleared from the next block the interrupt runs (main loop). */
 void chain_profile_reset(struct chain *c);
