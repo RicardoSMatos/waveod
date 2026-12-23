@@ -107,7 +107,8 @@ typedef void (*control_run_fn)(void *ctx, const struct control *link);
    stateful link. */
 int control_state(const struct rig *r, int key, int mode, int hold);
 
-/* A press (hold = the long press group): the group's state flips, then the functions and scenes run. Returns how
+/* A press (hold = the long press group): the group's state flips (a CB_TOGGLE link's block by itself), then the
+   functions and scenes run. Returns how
    many links acted. */
 int control_press(struct rig *r, int key, int mode, int hold, control_run_fn run, void *ctx);
 
@@ -179,8 +180,8 @@ int control_find_param(const struct rig *r, int slot, int knob, int from);
 
 /* Whether link l of table c (the preset's or r->global) may be a momentary one (CW_MOMENT, or CW_PRESS again): a
    press link of a key with a long press that plays it, i.e. a FREE footswitch, a pair, the preset's key or an
-   external footswitch; not a long press link, the toe switch, a pedal, a MIDI CC, a modulator, nor a link of an
-   ALTERNATE key's functions (they play press links only). */
+   external footswitch; not a long press link, the toe switch, a pedal, a MIDI CC, a modulator, a CB_TOGGLE
+   one, nor a link of an ALTERNATE key's functions (they play press links only). */
 int control_moment_ok(const struct rig *r, const struct preset_controls *c, const struct control *l);
 
 /* Whether a momentary link holds something while the key is down (a block, a parameter, a MIDI CC out, a

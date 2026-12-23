@@ -81,7 +81,7 @@ preset or the global table) runs its GLOBAL function when released, as the origi
 
 | Link | Action |
 |---|---|
-| Block | The block on while the key is on (or inverted: off while it is on) |
+| Block | The block on while the key is on (or inverted: off while it is on), or, with Toggle, flipped by each press |
 | Parameter | A parameter of a block at its ON value while the key is on, at its OFF value otherwise |
 | Scene | Scene 1-4, the next or the previous one |
 | Function | One of the functions below |
@@ -91,6 +91,13 @@ and the delay's feedback up at once); a momentary link holds the ON side while t
 is read back from the first of them (the block's switch, or which value the parameter is nearer), so switching that
 block elsewhere moves the key too. Removing a block removes its links; another effect in its place drops its
 parameter links.
+
+**Toggle.** A block's on and off link with Toggle on stands apart from that state: each press inverts its block as it is then, on or
+off, whatever the key's other links do. Two toggles on one key swap two blocks that are not in step, and keep them
+so. The others' state is read from the first link that is not a toggle; the LED and the card show the first link of
+all, a toggle's block included. There is no momentary toggle and nothing to invert, so the screens hide Only while held and Reversed. It is the value 2 of the block
+link's `arg` (`enum control_block` in fw/preset_format.h: on, reversed, toggle); firmware before protocol 28 plays it
+as reversed.
 
 **A footswitch's mode.** Each footswitch (A-D, BANK -/+) has a **MODE** per footswitch mode (preset, stomp,
 scenes): **FREE** (free, the default) or **ALTERNATE** (alternate).
@@ -260,7 +267,9 @@ curve, moved in the audio interrupt every block. Not on the global table.
 
 A MIDI control change is a key like the pedals, in every mode (not CC 0, bank select, and not 68 / 69, the tempo).
 Its value moves its parameter links and MIDI out CCs (0..127 as heel..toe, along the curve); its blocks are on from
-64 up (TURN BLOCK OFF: off); its functions, scenes and program changes run from 64 up. A CC with links in the
+64 up (TURN BLOCK OFF: off), or, with Toggle on, inverted by each value from 64 up and left alone by lower ones (a
+controller that only ever sends 127 switches at every press); its functions, scenes and program changes run from 64
+up. A CC with links in the
 preset does that instead of its fixed meaning (the table in the original's MIDI chart, CC 30 for the scenes...),
 for that preset only.
 
@@ -310,7 +319,8 @@ Nothing here, which opens Same as every preset / Different in this preset / Noth
 the same hint as the pedal's, then Second function, Name and colour and, while the second function is on, Second
 name and colour (Toe switch for expression pedal 1). Opening a
 chip puts the action's destination in place of the map: Blocks (Turn it on and off or Change a knob; a pedal's On
-when it moves / On with this side; Knob, Only while held, Reversed, the two values and the curve), Scenes,
+when it moves / On with this side; Knob, Toggle (a pedal of protocol 28), Only while held, Reversed, the two values and
+the curve), Scenes,
 Functions, Modulators and MIDI (Send a control change / Send a program change, Controller or Program, Channel,
 Value when off / on, Sent or Curve). As on the pedal, a new action left without a choice goes, and an Every preset
 chip opened becomes the preset's only if something is changed (the copy of its group is taken back otherwise).

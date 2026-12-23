@@ -114,6 +114,8 @@ function check(ok, what) {
   check([TOE, EXP1A, EXP1A + 1, EXP2, MOD1, MIDI_KEY + 20].every((k) => !G.momentOk(c, g, { ...l, key: k })),
         'the toe switch, the pedals, a modulator, a MIDI CC: no');
   check(!G.momentOk(c, g, { ...l, flags: CF_ALT }), "a second function's link: no");
+  check(!G.momentOk(c, g, { ...l, action: 2, arg: 2 }) && G.momentOk(c, g, { ...l, action: 2, arg: 0 }),
+        'a block toggle: no, a block on / off: yes');
   c.keymode[B] = (STOMP << 4) | STOMP;                          // control_set_keymode(c, B, STOMP, 1)
   check(!G.momentOk(c, g, l), "an ALTERNATE key's first function: no");
   check(G.momentOk(c, g, { ...l, modes: STOMP | SCENE }), '... unless the link is also in a mode where the key is FREE');

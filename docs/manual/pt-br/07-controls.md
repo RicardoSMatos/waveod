@@ -107,7 +107,7 @@ Abaixo dela, uma linha para cada tipo de pisada:
 - `Hold`: o que segurar faz.
 
 Cada ação é uma **etiqueta**: um ponto na cor do bloco, o nome daquilo em que ela age e como: `on / off`, `off / on`
-(invertida), `20 » 100` (um knob movido de um valor para outro), `while held`, `right away`, `ch 1` (MIDI). Quando
+(invertida), `toggle`, `20 » 100` (um knob movido de um valor para outro), `while held`, `right away`, `ch 1` (MIDI). Quando
 uma linha tem mais etiquetas do que cabem, a última diz quantas há a mais (`+3`); toque nela para ver todas. À direita
 de cada linha, a [pílula de alcance](#este-preset-ou-todos-os-presets) diz de onde vêm as ações da linha.
 
@@ -389,6 +389,11 @@ Um pedal tem três escolhas no lugar dessas:
 
 Abaixo da escolha vêm as linhas do que ela faz:
 
+- `Toggle` (em `Turn it on and off`): `Each press flips just this block`, ou seja, cada pisada inverte só este bloco,
+  façam o que fizerem as outras ações do footswitch. Com dois blocos em `Toggle`, um ligado e o outro desligado, cada
+  pisada troca um pelo outro. Para um control change MIDI: `Flips at each value from 64 up, ignores lower ones`
+  ([O que um CC faz com as ações dele](#o-que-um-cc-faz-com-as-ações-dele)). Enquanto ele está ligado, as duas linhas
+  seguintes ficam escondidas.
 - `Only while held`: `On while your foot is down, off when you lift it`
   ([abaixo](#only-while-held-right-away-reversed)).
 - `Reversed`: `Off when the switch is on, on when it is off`. Para um control change MIDI: `Off from 64 up, on below`.
@@ -692,6 +697,9 @@ ou a um knob. O CC 0, o 68 e o 69 não podem ter ações.
 
 - Um knob e um control change MIDI enviado acompanham o valor: 0 é o valor `At 0`, 127 o valor `At 127`.
 - Um bloco fica ligado de 64 para cima e desligado abaixo disso (`Reversed`: ao contrário).
+- Um bloco com o `Toggle` ligado se inverte cada vez que chega um valor de 64 ou mais; valores menores não fazem nada. Use com
+  um controlador que manda sempre o mesmo valor, como 127, a cada pisada. Se o próprio controlador alterna entre 127
+  e 0, deixe o `Toggle` desligado, senão seriam necessárias duas pisadas.
 - Uma função, uma cena e um program change são executados cada vez que chega um valor de 64 ou mais. Um modulador
   dispara a partir de 64 e para abaixo disso.
 

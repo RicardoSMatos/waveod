@@ -105,7 +105,7 @@ Under it, one row for each kind of press:
 - `Hold`: what a hold does.
 
 Each action is a **chip**: a dot in the block's colour, the name of what it acts on, and how: `on / off`, `off / on`
-(reversed), `20 » 100` (a knob moved from one value to another), `while held`, `right away`, `ch 1` (MIDI). When a row
+(reversed), `toggle`, `20 » 100` (a knob moved from one value to another), `while held`, `right away`, `ch 1` (MIDI). When a row
 has more chips than fit, the last one says how many more (`+3`); tap it to see them. At the right of each row, the
 [scope pill](#this-preset-or-every-preset) says where its actions come from.
 
@@ -385,6 +385,10 @@ A pedal has three choices instead:
 
 Under the choice, rows for what it does:
 
+- `Toggle` (with `Turn it on and off`): `Each press flips just this block`, whatever the footswitch's other actions
+  do. With two blocks on `Toggle`, one on and one off, each press swaps them. For a MIDI control change:
+  `Flips at each value from 64 up, ignores lower ones`
+  ([What a CC does to its actions](#what-a-cc-does-to-its-actions)). While it is on, the next two rows are hidden.
 - `Only while held`: `On while your foot is down, off when you lift it`
   ([below](#only-while-held-right-away-reversed)).
 - `Reversed`: `Off when the switch is on, on when it is off`. For a MIDI control change: `Off from 64 up, on below`.
@@ -684,6 +688,9 @@ CC 0, 68 and 69 cannot have actions.
 
 - A knob and a MIDI control change sent out follow the value: 0 is the `At 0` value, 127 the `At 127` value.
 - A block is on from 64 up and off below (`Reversed`: the other way round).
+- A block with `Toggle` on flips each time a value of 64 or more arrives; lower values do nothing. Use it with a
+  controller that sends the same value, such as 127, at every press. If the controller itself alternates between 127
+  and 0, leave `Toggle` off, or it would need two presses.
 - A function, a scene and a program change run each time a value of 64 or more arrives. A modulator starts from 64
   and stops below.
 

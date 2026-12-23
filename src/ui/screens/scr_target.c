@@ -9,8 +9,8 @@
  *   Blocks      the chain's blocks as tiles (on / off as on the strip; the one looked at ringed in its colour, an
  *               amber dot on the one the link acts on), then a card: the block's name and place in the chain, what
  *               to do with it as segments ("Turn it on and off", "Change a knob"; a pedal "On when it moves", "On
- *               with this side"), then rows for what it does now: Knob (the parameter; a sheet lists them), Only
- *               while held, Reversed
+ *               with this side"), then rows for what it does now: Knob (the parameter; a sheet lists them);
+ *               on and off: Toggle (CB_TOGGLE), and while that is off Only while held and Reversed
  *   Scenes      scenes 1-4, then Next / Previous scene
  *   Functions   the footswitch functions, then "Remove this action"
  *   Modulators  MOD 1-4 with their type (an OFF one becomes an ADSR, another type is told it will not trigger)
@@ -95,7 +95,7 @@ enum { D_BLOCK, D_SCENE, D_FN, D_MOD, D_MIDI, D_KINDS };
 enum { A_TOGGLE, A_MOVE, A_GROUP, A_PARAM };                /* what to do with a block */
 
 /* the cursor's stops: a kind and an index */
-enum { ST_ACT = 1, ST_KNOB, ST_MOMENT, ST_REVERSE, ST_SCENE, ST_STEP, ST_FN, ST_MOD, ST_MIDI, ST_CELL };
+enum { ST_ACT = 1, ST_KNOB, ST_FLIP, ST_MOMENT, ST_REVERSE, ST_SCENE, ST_STEP, ST_FN, ST_MOD, ST_MIDI, ST_CELL };
 #define STOP(t, i) ((t) << 8 | (i))
 #define ST_T(s)    ((s) >> 8)
 #define ST_I(s)    ((s) & 255)
@@ -126,7 +126,7 @@ static struct {
     lv_obj_t *dots[PRESET_SLOTS];
     lv_obj_t *card, *name, *place, *sep, *sep2, *text;
     struct segs acts, steps, kinds;
-    struct row moment, reverse, knob;
+    struct row flip, moment, reverse, knob;
     struct choice choices[4];               /* scenes 1-4, MOD 1-4 */
     struct list_col fns;
     const lv_font_t *fn_font;
@@ -354,9 +354,15 @@ static int param_here(struct ui_ctx *ui, struct rig_param *p)
     return here(ui) && dest_kind() == D_BLOCK ? control_param_index(ui->rig, link(ui), p) : -1;
 }
 
-static int reverse_ok(struct ui_ctx *ui)
+/* an on / off link, on the block looked at: it can be a toggle */
+static int flip_ok(struct ui_ctx *ui)
 {
     return here(ui) && link(ui)->action == CA_BLOCK && !pedal(ui);
+}
+
+static int reverse_ok(struct ui_ctx *ui)
+{
+    return flip_ok(ui) && link(ui)->arg != CB_TOGGLE;
 }
 
 /* the cursor's stops on the destination looked at */
@@ -373,6 +379,8 @@ static void build_stops(struct ui_ctx *ui)
                 ADD(STOP(ST_ACT, i));
         if ((on && l->action == CA_PARAM) || (modulator(ui) && n))
             ADD(STOP(ST_KNOB, 0));
+        if (flip_ok(ui))
+            ADD(STOP(ST_FLIP, 0));
         if (on && moment_ok(ui))
             ADD(STOP(ST_MOMENT, 0));
         if (reverse_ok(ui))
@@ -591,6 +599,17 @@ static void flip_moment(struct ui_ctx *ui)
     if (!moment_ok(ui))
         return;
     l->when = (uint8_t)(l->when == CW_MOMENT ? CW_PRESS : CW_MOMENT);
+    edited(ui);
+}
+
+static void flip_toggle(struct ui_ctx *ui)
+{
+    struct control *l = link(ui);
+    if (!flip_ok(ui))
+        return;
+    l->arg = l->arg == CB_TOGGLE ? CB_ON : CB_TOGGLE;
+    if (l->arg == CB_TOGGLE && l->when == CW_MOMENT)
+        l->when = CW_PRESS;                         /* it flips on the press, never while held */
     edited(ui);
 }
 
@@ -935,6 +954,7 @@ static void activate(struct ui_ctx *ui, int st)
         break;
     }
     case ST_KNOB:    pars_open(ui); break;
+    case ST_FLIP:    flip_toggle(ui); break;
     case ST_MOMENT:  flip_moment(ui); break;
     case ST_REVERSE: flip_reverse(ui); break;
     case ST_SCENE:   take(ui, CA_SCENE, -1, i); break;
@@ -1098,6 +1118,7 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     all_fit &= list_col_fits(T(MSG_TARGET_REMOVE_ROW), CARD_W - LIST_COL_PAD - LIST_COL_END - 2 * IN_X);
     s.fn_font = list_col_font(all_fit);
     row_create(&s.knob, s.card, STOP(ST_KNOB, 0), 1);
+    row_create(&s.flip, s.card, STOP(ST_FLIP, 0), 0);
     row_create(&s.moment, s.card, STOP(ST_MOMENT, 0), 0);
     row_create(&s.reverse, s.card, STOP(ST_REVERSE, 0), 0);
     s.text = theme_label(s.card, &font_label_14, C_SECOND, 0);
@@ -1113,7 +1134,7 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     s.nparts = 0;
     lv_obj_t *const parts[] = { s.name, s.place, s.acts.box, s.steps.box, s.kinds.box, s.sep, s.sep2,
                                 s.choices[0].box, s.choices[1].box, s.choices[2].box, s.choices[3].box, s.fns.card,
-                                s.knob.box, s.moment.box, s.reverse.box, s.text };
+                                s.knob.box, s.flip.box, s.moment.box, s.reverse.box, s.text };
     for (unsigned i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         part(parts[i]);
         show_now(parts[i], 0);
@@ -1344,7 +1365,8 @@ static void refresh_block(struct ui_ctx *ui, int dock)
         y = SEP_Y;
     }
     int knob = (on && l->action == CA_PARAM) || (mod && n), moment = on && moment_ok(ui), rev = reverse_ok(ui);
-    show(s.sep, !mod && (knob || moment || rev));
+    int flip = flip_ok(ui);
+    show(s.sep, !mod && (knob || moment || flip));
     if (!mod)
         y += 4;
     const char *title, *sub;
@@ -1364,19 +1386,25 @@ static void refresh_block(struct ui_ctx *ui, int dock)
         return;
     }
     show(s.knob.box, 0);
-    if (moment) {
-        row_switch(&s.moment, IN_X, y, IN_W, ROW_H, title, sub, l->when == CW_MOMENT, cursor_on(STOP(ST_MOMENT, 0)));
+    /* Toggle; under it Only while held and Reversed side by side, without their sentences (either alone: whole) */
+    if (flip) {
+        row_switch(&s.flip, IN_X, y, IN_W, ROW_H, T(MSG_TARGET_ACT_FLIP),
+                   T(CK_IS_MIDI(l->key) ? MSG_TARGET_FLIP_CC : MSG_TARGET_FLIP_SUB), l->arg == CB_TOGGLE,
+                   cursor_on(STOP(ST_FLIP, 0)));
         y += ROW_H + 4;
-    } else {
-        show(s.moment.box, 0);
     }
-    show(s.sep2, moment && rev);
-    if (moment && rev) {
+    show(s.sep2, flip && (moment || rev));
+    if (flip && (moment || rev)) {
         pos(s.sep2, IN_X, y);
         y += 4;
     }
+    int both = moment && rev, w = both ? (IN_W - UI_GAP) / 2 : IN_W, h = both ? HALF_H : ROW_H;
+    if (moment)
+        row_switch(&s.moment, IN_X, y, w, h, title, sub, l->when == CW_MOMENT, cursor_on(STOP(ST_MOMENT, 0)));
+    else
+        show(s.moment.box, 0);
     if (rev)
-        row_switch(&s.reverse, IN_X, y, IN_W, ROW_H, T(MSG_TARGET_REVERSE),
+        row_switch(&s.reverse, both ? IN_X + w + UI_GAP : IN_X, y, both ? IN_W - w - UI_GAP : IN_W, h, T(MSG_TARGET_REVERSE),
                    T(CK_IS_MIDI(l->key) ? MSG_TARGET_REVERSE_CC : MSG_TARGET_REVERSE_SUB), l->arg != 0,
                    cursor_on(STOP(ST_REVERSE, 0)));
     else

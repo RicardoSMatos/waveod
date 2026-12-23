@@ -522,6 +522,92 @@ static int sent(uint8_t *buf)
     return test_midi_out(1, usb, 64) == n && !memcmp(buf, usb, (size_t)n) ? n : -1;
 }
 
+/* a block link that flips its block by itself (CB_TOGGLE), from a footswitch and from a MIDI CC */
+static void test_block_toggle(void)
+{
+    static struct rig r;
+    memset(&r, 0, sizeof r);
+    rig_init(&r, RIG_AVOID_NONE);
+    rig_load(&r, 0);
+    struct preset_controls *c = &r.preset.controls;
+    c->count = 0;
+    int s[3], n = 0;
+    for (int pos = 0; pos < r.preset.count && n < 3; pos++)
+        if (rig_slot_used(&r, r.preset.order[pos]))
+            s[n++] = r.preset.order[pos];
+    CHECK(n == 3, "01A has three blocks");
+    if (n != 3)
+        return;
+    struct preset_slot *b = r.preset.slot;
+    struct control t = { .key = CK_D, .modes = CM_STOMP, .when = CW_PRESS, .action = CA_BLOCK, .slot = (int8_t)s[0],
+                         .arg = CB_TOGGLE };
+    preset_control_add(c, &t);
+    t.slot = (int8_t)s[1];
+    preset_control_add(c, &t);
+    rig_set_on(&r, s[0], 1);
+    rig_set_on(&r, s[1], 0);
+    CHECK(control_state(&r, CK_D, CM_STOMP, 0) == 1, "the light: the first one's block");
+    CHECK(control_press(&r, CK_D, CM_STOMP, 0, run, 0) == 2 && !b[s[0]].on && b[s[1]].on, "a press swaps on and off");
+    CHECK(control_state(&r, CK_D, CM_STOMP, 0) == 0, "the light follows");
+    control_press(&r, CK_D, CM_STOMP, 0, run, 0);
+    CHECK(b[s[0]].on && !b[s[1]].on, "again: back");
+    rig_set_on(&r, s[1], 1);
+    control_press(&r, CK_D, CM_STOMP, 0, run, 0);
+    CHECK(!b[s[0]].on && !b[s[1]].on, "one switched elsewhere meanwhile: each flips as it is");
+
+    /* beside an on / off link: that one keeps the key's state, whatever the toggle before it shows */
+    t.slot = (int8_t)s[2];
+    t.arg = CB_ON;
+    preset_control_add(c, &t);
+    rig_set_on(&r, s[0], 1);
+    rig_set_on(&r, s[2], 0);
+    control_press(&r, CK_D, CM_STOMP, 0, run, 0);
+    CHECK(!b[s[0]].on && b[s[2]].on, "with an on / off link: its block on, the toggle's flipped");
+    control_press(&r, CK_D, CM_STOMP, 0, run, 0);
+    CHECK(b[s[0]].on && !b[s[2]].on, "... and both back");
+
+    /* a long press, and no momentary one */
+    c->count = 0;
+    t.arg = CB_TOGGLE;
+    t.when = CW_HOLD;
+    preset_control_add(c, &t);
+    control_press(&r, CK_D, CM_STOMP, 1, run, 0);
+    CHECK(b[s[2]].on, "a long press flips it too");
+    t.when = CW_PRESS;
+    CHECK(!control_moment_ok(&r, c, &t), "no toggle while held");
+    t.arg = CB_ON;
+    CHECK(control_moment_ok(&r, c, &t), "an on / off link: yes");
+
+    /* a MIDI CC: a controller that sends 127 on every press, the block off as the preset has it (issue #23) */
+    c->count = 0;
+    t.key = CK_MIDI + 71;
+    t.modes = CM_ALL;
+    t.arg = CB_TOGGLE;
+    preset_control_add(c, &t);
+    rig_set_on(&r, s[2], 0);
+    rig_set_dirty(&r, 0);
+    CHECK(control_midi(&r, 71, 127, run, 0) == 1 && b[s[2]].on, "CC 71 at 127: on at the first press");
+    CHECK(control_midi(&r, 71, 0, run, 0) == 0 && b[s[2]].on, "the 0 as the switch is let go: nothing");
+    control_midi(&r, 71, 63, run, 0);
+    CHECK(b[s[2]].on, "63: nothing");
+    control_midi(&r, 71, 64, run, 0);
+    CHECK(!b[s[2]].on, "64: off");
+    control_midi(&r, 71, 127, run, 0);
+    CHECK(b[s[2]].on, "127: on");
+    control_midi(&r, 71, 127, run, 0);
+    CHECK(!b[s[2]].on, "127 again: off");
+    CHECK(!r.dirty, "not an edit, as the other MIDI moves");
+
+    static uint8_t buf[4096];
+    static struct preset q;
+    t.key = CK_D;
+    t.modes = CM_STOMP;
+    preset_control_add(c, &t);
+    wvp_decode(buf, (unsigned)wvp_encode(&r.preset, buf, sizeof buf), &q);
+    CHECK(q.controls.count == 2 && q.controls.c[0].arg == CB_TOGGLE && q.controls.c[1].arg == CB_TOGGLE &&
+          q.controls.c[0].action == CA_BLOCK && q.controls.c[1].slot == s[2], "the format keeps it");
+}
+
 /* MIDI keys (CK_MIDI + CC) and MIDI out links (CA_MIDI) */
 static void test_midi_links(void)
 {
@@ -1820,6 +1906,7 @@ void test_controls(void)
     test_editing();
     test_learn();
     test_pedal_response();
+    test_block_toggle();
     test_midi_links();
     test_global();
     test_alt();

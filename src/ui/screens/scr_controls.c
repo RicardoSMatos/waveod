@@ -621,7 +621,8 @@ static uint32_t chip_words(struct ui_ctx *ui, const struct control *l, char *nam
     if (l->action == CA_BLOCK) {
         ui_slot_name(ui, l->slot, name, ns);
         lv_snprintf(what, ws, "%s", T(CK_IS_PEDAL(l->key) ? (l->arg ? MSG_CTLKEY_ON_MOVE : MSG_CTLKEY_WITH_GROUP)
-                                                         : (l->arg ? MSG_CTLKEY_OFF_ON : MSG_CTLKEY_ON_OFF)));
+                                                         : l->arg == CB_TOGGLE ? MSG_CTLKEY_FLIP
+                                                         : l->arg ? MSG_CTLKEY_OFF_ON : MSG_CTLKEY_ON_OFF));
     } else if (l->action == CA_PARAM) {
         struct rig_param p;
         if (control_param_index(r, l, &p) >= 0) {
@@ -689,7 +690,8 @@ void ui_link_text(struct ui_ctx *ui, const struct control *l, char *out, unsigne
                     T(l->arg ? MSG_CTL_ON_MOVE : MSG_CTL_WITH_GROUP));
     } else if (l->action == CA_BLOCK) {
         ui_slot_name(ui, l->slot, name, sizeof name);
-        lv_snprintf(out, size, "%s %s \xC2\xB7 %s", ui_slot_tag(ui, l->slot), name, T(l->arg ? MSG_CTL_BLOCK_OFF : MSG_CTL_BLOCK_ON));
+        lv_snprintf(out, size, "%s %s \xC2\xB7 %s", ui_slot_tag(ui, l->slot), name,
+                    T(l->arg == CB_TOGGLE ? MSG_CTL_BLOCK_FLIP : l->arg ? MSG_CTL_BLOCK_OFF : MSG_CTL_BLOCK_ON));
     } else if (l->action == CA_PARAM) {
         struct rig_param p;
         char lo[16], hi[16];

@@ -127,6 +127,16 @@ Not run on the pedal yet. Each step reversible (the settings go back from GLOBAL
 5. GLOBAL › MIDI: TEMPO SOURCE = USB CLOCK, the DAW sending clock: the BPM on the home screen follows.
    Back to INTERNAL + CLOCK (factory) afterwards.
 
+### Toggle, a block flipped by each press or value
+
+On the pedal (2026-12-23, over USB, links played live and never stored): a CC set to Toggle flipped its block at each of
+four values of 127 in a row, and at 64; 0 and 63 did nothing; twenty more brought it back where it was. A CC
+without Toggle still followed its value (127, 127, 0: on, on, off). Footswitch A, pressed through the remote controls,
+with two blocks set to Toggle, one on and one off: they swapped at each of four presses; with the CC and the footswitch
+on the same block each flipped it as it was. The stored preset came out unchanged.
+
+Not run: a controller on the MIDI jack, a foot on the footswitch, EXP 1's toe switch and the external footswitches.
+
 ## Protection, clock and LEDs on the pedal
 
 Not run on the pedal yet. Each step is reversible; unsaved preset edits are lost at each restart.

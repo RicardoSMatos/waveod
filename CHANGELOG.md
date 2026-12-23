@@ -4,6 +4,13 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 ## Unreleased
 
+- `Toggle`, a new switch under a block's `Turn it on and off`. On a footswitch, a pair, a long press or an external
+  footswitch, each press then flips that block, whatever the key's other actions do: two blocks on `Toggle`, one on
+  and one off, swap at each press. On a MIDI control change, each value from 64 up flips the block and
+  lower ones do nothing, so a controller that always sends 127 switches it at every press instead of every other one
+  (#23). waveod Studio has it too, with a pedal on this waveod. Earlier versions play such an action as `Reversed`. See
+  [Blocks](docs/manual/07-controls.md#blocks).
+
 - No more pop from the pedal's own start-up as the screen lights. Switched on, the input converters take about a
   second and a half to settle, with jumps as large as full scale, and that went through the preset to the outputs
   (heard on the phones). Now inputs and outputs stay silent until the converters are at rest, 1.2 to 3 s

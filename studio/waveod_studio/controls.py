@@ -30,6 +30,7 @@ ACTION_COUNT = 8                            # MOD_TRIG: triggers ADSR modulator 
 MOD_COUNT = 4
 LINEAR, SLOW, FAST = range(3)
 CF_ORDER, CF_PC, CF_ALT = 1, 2, 4      # CF_ALT: an ALTERNATE footswitch's second function (Table.keymode)
+CB_ON, CB_REVERSED, CB_TOGGLE = range(3)    # a block link's arg (not a pedal's): TOGGLE flips the block by itself
 WHEN_ALT = 0x80                             # in the chunk: a second function's link has when + WHEN_ALT
 SCENE_NEXT, SCENE_PREV = 0xFE, 0xFD
 SCENE_COUNT = 4
@@ -432,7 +433,7 @@ def scene_text(arg):
 def block_choice_text(link):
     if is_pedal(link.key):
         return 'LIGA AO MOVER' if link.arg else 'COM O GRUPO'
-    return 'DESLIGA O BLOCO' if link.arg else 'LIGA O BLOCO'
+    return ('LIGA O BLOCO', 'DESLIGA O BLOCO', 'ALTERNA O BLOCO')[link.arg if link.arg < 3 else CB_REVERSED]
 
 
 def link_text(link, blocks):

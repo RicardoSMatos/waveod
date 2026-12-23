@@ -4,6 +4,14 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
 
 ## Não lançado
 
+- `Toggle`, uma chave nova dentro do `Turn it on and off` de um bloco. Num footswitch, num par, numa pisada longa ou
+  num footswitch externo, cada pisada passa a inverter aquele bloco, façam o que fizerem as outras ações
+  da tecla: dois blocos em `Toggle`, um ligado e o outro desligado, trocam de lugar a cada pisada. Num control change
+  MIDI, cada valor de 64 para cima inverte o bloco e os menores não fazem nada, então um controlador que manda sempre
+  127 muda o bloco a cada pisada, e não uma sim, outra não (#23). O waveod Studio também tem a ação, com um pedal neste
+  waveod. Versões anteriores tocam essa ação como `Reversed`. Veja
+  [Blocos](docs/manual/pt-br/07-controls.md#blocos).
+
 - Acabou o estampido da própria partida do pedal quando a tela acende. Ao ligar, os conversores de entrada levam
   cerca de um segundo e meio para assentar, com saltos de até o fundo de escala, e isso passava pelo preset até as
   saídas (ouvido nos fones). Agora entradas e saídas ficam em silêncio até os conversores assentarem, de

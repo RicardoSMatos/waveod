@@ -192,7 +192,7 @@ enum control_when { CW_PRESS, CW_HOLD, CW_MOMENT };    /* released (not held) / 
 enum control_action {
     CA_NONE,
     CA_FN,                                  /* arg = enum fs_function (tuner, tap, presets, looper...) */
-    CA_BLOCK,                               /* slot on with the key; arg 1 = inverted (off with the key); on a pedal:
+    CA_BLOCK,                               /* slot on with the key, arg = enum control_block; on a pedal:
                                                arg 0 = on with its EXP 1 group, 1 = on when it moves (auto) */
     CA_PARAM,                               /* slot, arg = knob position: `on` / `off` value with the key; on a
                                                pedal `off` at the heel, `on` at the toe, along `curve` */
@@ -208,6 +208,10 @@ enum control_action {
                                                a MIDI CC is down from 64 up. The preset's table only. */
     CA_COUNT
 };
+/* CA_BLOCK's arg (not a pedal's): on with the key's state, off with it, or CB_TOGGLE: each press (a MIDI CC: each value
+   from 64 up, the lower ones ignored) flips the block as it is, whatever the key's other links do. No momentary one.
+   Firmware from before CB_TOGGLE plays it as CB_REVERSED. */
+enum control_block { CB_ON, CB_REVERSED, CB_TOGGLE };
 #define SCENE_NEXT 0xfe
 #define SCENE_PREV 0xfd
 

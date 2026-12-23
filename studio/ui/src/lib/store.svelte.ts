@@ -1076,6 +1076,8 @@ class Studio {
   /** protocol 25: the ADSR's Pick mode and the footswitch functions that play the global EQ's profiles (an older
    *  pedal plays Pick as While held and does nothing for those functions) */
   get canPick() { return (this.hello?.protocol ?? 0) >= 25 || this.link?.transport === 'demonstração'; }
+  /** protocol 28: block links that flip their block (an older pedal plays them as Reversed) */
+  get canToggle() { return (this.hello?.protocol ?? 0) >= 28 || this.link?.transport === 'demonstração'; }
   get canEqProfiles() { return (this.hello?.protocol ?? 0) >= 25 || this.link?.transport === 'demonstração'; }
 
   /** the stored preset deleted, asked first (the active one's unsaved edits go too); undone while its place stays

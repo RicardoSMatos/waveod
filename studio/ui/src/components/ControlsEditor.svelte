@@ -211,7 +211,7 @@
       : a === 'group' ? x.action === C.BLOCK && !x.arg : x.action === C.PARAM;
   }
   function takeAct(b: CtlBlock, a: Act) {
-    if (a === 'toggle') ctl.takeBlock(b.slot, 0, true);
+    if (a === 'toggle') ctl.takeBlock(b.slot, C.CB_ON, true);
     else if (a === 'move') ctl.takeBlock(b.slot, 1);
     else if (a === 'group') ctl.takeBlock(b.slot, 0);
     else if (!(here && l?.action === C.PARAM)) ctl.takeParam(b, knobsOf(b)[0]);
@@ -693,8 +693,14 @@
               {#if C.sweeps(l.key)}{@render curveCell()}{/if}
             </div>
           {/if}
+          {#if here && l.action === C.BLOCK && !C.isPedal(l.key) && (studio.canToggle || C.isToggle(l))}
+            <button class="srow" role="switch" aria-checked={C.isToggle(l)} onclick={() => ctl.flipToggle()}>
+              <span class="st"><b>{t('ctl.act_flip')}</b><small>{t(C.isMidi(l.key) ? 'ctl.flip_cc' : 'ctl.flip_sub')}</small></span>
+              <i class="toggle" class:on={C.isToggle(l)}></i>
+            </button>
+          {/if}
           {@render momentRow()}
-          {#if here && l.action === C.BLOCK && !C.isPedal(l.key)}
+          {#if here && l.action === C.BLOCK && !C.isPedal(l.key) && !C.isToggle(l)}
             <button class="srow" role="switch" aria-checked={!!l.arg} onclick={() => ctl.flipReverse()}>
               <span class="st"><b>{t('ctl.reverse')}</b><small>{t(C.isMidi(l.key) ? 'ctl.reverse_cc' : 'ctl.reverse_sub')}</small></span>
               <i class="toggle" class:on={!!l.arg}></i>

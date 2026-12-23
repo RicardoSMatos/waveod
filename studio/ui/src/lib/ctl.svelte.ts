@@ -650,6 +650,14 @@ class Ctl {
     if (l && this.momentOk) l.when = l.when === C.MOMENT ? C.PRESS : C.MOMENT;
   }
 
+  /** Toggle: each press (a MIDI CC: each value from 64 up) flips the block by itself */
+  flipToggle() {
+    const l = this.link;
+    if (!l || l.action !== C.BLOCK || C.isPedal(l.key)) return;
+    l.arg = C.isToggle(l) ? C.CB_ON : C.CB_TOGGLE;
+    if (C.isToggle(l) && l.when === C.MOMENT) l.when = C.PRESS;     // it flips on the press, never while held
+  }
+
   /** Reversed: a block off while the switch is on */
   flipReverse() {
     const l = this.link;

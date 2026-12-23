@@ -29,13 +29,15 @@ def main():
         link(C.EXP1A, C.ALL, C.PRESS, C.PARAM, 1, 3, C.FAST, 0, 0.0, 10.0),
         link(C.MIDI_KEY + 20, C.ALL, C.PRESS, C.MIDI, 3, 74, 0, 0, 0.0, 127.0),
         link(C.D, C.SCENE, C.HOLD, C.SCENE_ACT, -1, C.SCENE_NEXT),
+        link(C.MIDI_KEY + 71, C.ALL, C.PRESS, C.BLOCK, 4, C.CB_TOGGLE),
     ], colour=[1, 9, 0], label=['lead', 'muito comprido', ''])
     t = webapp.table_from(page)
-    check([l.key for l in t.links] == [C.A, C.EXP1A, C.MIDI_KEY + 20, C.D], 'unset links and links in no mode left out')
+    check([l.key for l in t.links] == [C.A, C.EXP1A, C.MIDI_KEY + 20, C.D, C.MIDI_KEY + 71], 'unset links and links in no mode left out')
     check(t.label[:2] == ['LEAD', 'MUITO CO'] and t.colour[:2] == [1, 1] and len(t.colour) == C.FOOTSWITCH_KEYS,
           'card names upper case, 8 characters; colours 0-7; six of each: %s %s' % (t.label[:2], t.colour[:2]))
     back = C.Table.decode(t.encode())
     check(back.links == t.links, 'the table the pedal reads is the one sent')
+    check(back.links[-1].arg == C.CB_TOGGLE, 'a toggle stays one')
     view = webapp.table_view(t)
     check(webapp.table_from(view).links == t.links, 'table_view / table_from round trip')
 

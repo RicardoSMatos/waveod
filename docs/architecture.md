@@ -653,7 +653,7 @@ FUN_00040D08 volume): patterns of u16 events at 120 ticks per beat, 16 voices pl
 
 The sounds and patterns are not in the repository: `tools/mkfw.py` takes the original's sample bank
 (0x8001AF78) and pattern bank (0x800BC310) from the base firmware's SDRAM image (`tools/drumpack.py`) and writes
-them into the region `.drum_pack` of waveod's SDRAM image (0xAA000 bytes, V1.2.2's pack is 678130, between the loaded data and the
+them into the region `.drum_pack` of waveod's SDRAM image (0xA6000 bytes, V1.2.2's pack is 678130, between the loaded data and the
 `.bss`), which the bootloader loads with the rest. A base without them leaves an empty header: the drum screen
 says so. The simulator builds the same pack from the firmware file (`host_flash.c`). The pattern bank is in
 genre order; the original's name table groups the names differently, so `model/drum_names.c` lists them in the

@@ -22,6 +22,9 @@ export const NONE = 0, FN = 1, BLOCK = 2, PARAM = 3, SCENE_ACT = 4, MIDI = 5, NO
 export const MOD_TRIG = 7;
 export const LINEAR = 0, SLOW = 1, FAST = 2;
 export const CF_ORDER = 1, CF_PC = 2;
+/** a block link's arg (not a pedal's; enum control_block): on with the key, off with it, or each press (a MIDI CC:
+ *  each value from 64 up) flips the block by itself */
+export const CB_ON = 0, CB_REVERSED = 1, CB_TOGGLE = 2;
 /** an ALTERNATE footswitch's second function (A-D, BANK -/+): its links play instead of the others once the key is
  *  held 2 s on the pedal, until it is held 2 s again; a FREE key keeps them but they do nothing */
 export const CF_ALT = 4;
@@ -300,7 +303,8 @@ export const sceneText = (arg: number, names?: string[]) =>
     : sceneName(arg, names) ? t('ctl.scene_named_w', { n: arg + 1, name: sceneName(arg, names) }) : t('ctl.scene_n', { n: arg + 1 });
 
 export const blockChoiceText = (l: CtlLink) =>
-  t(isPedal(l.key) ? (l.arg ? 'ctl.on_move' : 'ctl.with_group') : (l.arg ? 'ctl.block_off' : 'ctl.block_on'));
+  t(isPedal(l.key) ? (l.arg ? 'ctl.on_move' : 'ctl.with_group')
+    : l.arg === CB_TOGGLE ? 'ctl.block_flip' : l.arg ? 'ctl.block_off' : 'ctl.block_on');
 
 /** a modulator named as the pedal's chips name it: "MOD 1" (mod: 0-3) */
 const modWord = (mod: number) => `MOD ${(mod & 3) + 1}`;
@@ -364,6 +368,9 @@ export function chipWords(l: CtlLink, blocks: CtlBlock[], scenes?: string[], mod
   if (l.when === MOMENT && !sweeps(l.key)) what = t(holdsDown(l) ? 'ctl.w_while_held' : 'ctl.w_right_away');
   return { name, what };
 }
+
+/** a block link that flips its block by itself */
+export const isToggle = (l: CtlLink) => l.action === BLOCK && !isPedal(l.key) && l.arg === CB_TOGGLE;
 
 /** a momentary link holds something while the key is down (control_holds): a block, a knob, a MIDI CC, a gate */
 export const holdsDown = (l: CtlLink) =>

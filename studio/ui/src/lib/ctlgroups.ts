@@ -14,7 +14,7 @@ import type { CtlLink, CtlTable } from './types';
 const ALL = 7;
 const PRESS = 0, HOLD = 1, MOMENT = 2;
 const FN = 1, BLOCK = 2, PARAM = 3, MIDI = 5, NOTHING = 6, MOD_TRIG = 7;
-const CF_PC = 2, CF_ALT = 4;
+const CF_PC = 2, CF_ALT = 4, CB_TOGGLE = 2;
 const KEYS = 6, TOE = 11, EXP1A = 12, EXP2 = 14, MOD1 = 15, EXT1 = 19, EXT2 = 20, MIDI_KEY = 0x80;
 const PRESET = 1, SCENE = 4;
 const KM_SET = (mode: number) => mode << 4;
@@ -159,6 +159,7 @@ export function keepOut(p: CtlTable, glob: CtlTable | null, g: Group): boolean {
 export function momentOk(t: CtlTable, glob: CtlTable | null, l: CtlLink): boolean {
   const key = l.key;
   if (l.when === HOLD || sweeps(key) || key === TOE) return false;
+  if (l.action === BLOCK && l.arg === CB_TOGGLE) return false;    // it flips on the press
   if (key >= KEYS) return true;                       // a pair, the preset's key, an external footswitch
   if (l.flags & CF_ALT) return false;
   for (let m = PRESET; m <= SCENE; m <<= 1)
