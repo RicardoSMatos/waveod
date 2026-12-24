@@ -2,7 +2,13 @@
 
 waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.md)).
 
-## Unreleased
+## v0.6.0
+
+Captures made on the pedal itself, 33 Clone slots and Clone captures at a quarter of the processor time; `Levels`,
+a screen that shows what every block does to the volume; firmware updates in seconds; a volume for every jack, ten
+output EQ profiles and the Pro EQ block; the `Toggle` action, a name and a colour for a footswitch's second
+function, the `PRESET` meter and a tuner that reads a bass; and fixes for the start-up pop, the power-up preset,
+scenes, preset changes with trails and a MIDI cable loop.
 
 - Captures on the pedal: connect an amp, a preamp or a drive pedal to the FX loop, and the pedal copies its sound into
   a Clone slot by itself, in about five minutes, with no PC. `Listen to` then switches between the device and its
@@ -148,6 +154,12 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   (-40 dB) plays its shape, whatever the note does after (an "auto whammy" that always lands in the same place);
   footswitch and MIDI triggers still play it too. In waveod Studio too. Older builds read an ADSR in Pick mode as
   While held, so the Studio does not offer Pick to them.
+- waveod Studio: the pedal's presets as a list beside the chain, bank by bank, so another preset is one click away
+  while you edit. The button at the left of the preset bar shows and hides it (hidden at first). A click loads the
+  preset, asking first about unsaved edits, and the list follows the pedal when a footswitch changes the preset.
+- waveod Studio: a knob's value can be typed. Double-click the value, type the number (`2.5k` for thousands, with a
+  comma or a point) and press Enter; out of range, it goes to the nearest end, and Escape leaves it as it was.
+  A double click on the dial itself still resets it.
 - waveod Studio imports the original firmware's presets: **Import…** also takes the `.prst` files the original
   editor exports. Before anything is written it lists each block of the preset and what plays there on this pedal:
   the same effect, the menu's first effect with its default values when the pedal has no such effect, or nothing;

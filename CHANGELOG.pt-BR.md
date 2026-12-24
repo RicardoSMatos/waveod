@@ -2,7 +2,13 @@
 
 As versões do waveod (versionamento semântico). A versão em inglês, CHANGELOG.md, é a original.
 
-## Não lançado
+## v0.6.0
+
+Capturas feitas na própria pedaleira, 33 slots do Clone e capturas do Clone com um quarto do processador; `Levels`,
+uma tela que mostra o que cada bloco faz com o volume; atualização do firmware em segundos; volume para cada jack,
+dez perfis do EQ de saída e o bloco Pro EQ; a ação `Toggle`, nome e cor para a segunda função de um footswitch, o
+medidor `PRESET` e um afinador que lê contrabaixo; e correções do estampido ao ligar, do preset ao ligar, das cenas,
+da troca de preset com trails e de um laço de cabo MIDI.
 
 - Capturas na própria pedaleira: ligue um amplificador, um pré ou um pedal de drive no FX loop, e ela copia o som para
   um slot do Clone sozinha, em cerca de cinco minutos, sem PC. Depois, `Listen to` alterna entre o aparelho e a cópia,
@@ -154,6 +160,13 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   `Nível da palhetada` (-40 dB) toca a curva dele, faça a nota o que fizer depois (um "auto whammy" que sempre chega
   no mesmo lugar); os gatilhos de footswitch e MIDI continuam disparando também. No waveod Studio também. Versões
   anteriores leem um ADSR no modo Palhetada como Segurando, então o Studio não oferece Palhetada a elas.
+- waveod Studio: os presets da pedaleira numa lista ao lado da cadeia, banco por banco, para trocar de preset com um
+  clique enquanto você edita. O botão à esquerda da barra do preset mostra e esconde a lista (ela começa escondida).
+  Um clique carrega o preset, perguntando antes sobre edições não salvas, e a lista acompanha a pedaleira quando um
+  footswitch troca o preset.
+- waveod Studio: dá para digitar o valor de um knob. Dê dois cliques no valor, digite o número (`2.5k` para milhares,
+  com vírgula ou ponto) e aperte Enter; fora da faixa ele vai para o extremo mais próximo, e Esc deixa como estava.
+  Dois cliques no próprio knob continuam voltando ao valor inicial.
 - O waveod Studio importa os presets do firmware original: **Importar…** também aceita os arquivos `.prst` que o
   editor original exporta. Antes de gravar qualquer coisa, ele lista cada bloco do preset e o que toca no lugar
   neste pedal: o mesmo efeito, o primeiro efeito do menu com os valores padrão quando o pedal não tem aquele efeito,
