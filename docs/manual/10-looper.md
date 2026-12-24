@@ -7,10 +7,10 @@ last one back, play the loop at half speed or backwards, and make it close on th
 
 ![The looper, empty](images/10_looper.png)
 
-Open it with **C** and **D** together (as the pedal comes), with `Looper` on the menu screen, or with a footswitch or
-MIDI message set to `Looper` ([Functions](07-controls.md#functions)); MIDI control changes 59 to 67 and 75 to 77 work
+Open it with **C** and **D** together (as the pedal comes), with `Looper` in the menu's
+[`Utilities`](01-getting-around.md#utilities), or with a footswitch or MIDI message set to `Looper` ([Functions](07-controls.md#functions)); MIDI control changes 59 to 67 and 75 to 77 work
 it too ([Fixed MIDI messages](07-controls.md#fixed-midi-messages)). While it is open, the footswitches
-work the looper. Leaving the screen does not stop the loop: it keeps playing. The menu screen's `Looper` card says how
+work the looper. Leaving the screen does not stop the loop: it keeps playing. Its card in `Utilities` says how
 it is (`Empty`, `Playing`...).
 
 The top bar shows **‹**, `Looper`, and under it a reminder of what the buttons do:

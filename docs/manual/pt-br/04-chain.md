@@ -262,7 +262,8 @@ nada. **EXIT** fica com o último que você carregou.
 
 Uma ★ no fim da linha de um efeito quer dizer que ele tem um favorito padrão: escolher o efeito começa dos ajustes
 desse favorito ([Favoritos](#favoritos)). Na categoria `Clone`, as capturas da própria pedaleira ficam em `Captures`
-e as capturas NAM em NAM, com a taxa delas (`44.1k` ou `48k`) no fim da linha (veja [NAM](../../nam.md)).
+e as capturas NAM em NAM, com a taxa delas (`44.1k` ou `48k`) no fim da linha (veja [NAM](../../nam.md)). A pedaleira também faz
+capturas dos seus próprios amplificadores e pedais: veja [Captura](13-capture.md).
 
 | Controle | O que faz |
 |---|---|

@@ -4,6 +4,18 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
 
 ## Não lançado
 
+- Capturas na própria pedaleira: ligue um amplificador, um pré ou um pedal de drive no FX loop, e ela copia o som para
+  um slot do Clone sozinha, em cerca de cinco minutos, sem PC. Depois, `Listen to` alterna entre o aparelho e a cópia,
+  com a sua guitarra, para comparar. Menu › `Utilities` › `Capture`. Veja
+  [Captura](docs/manual/pt-br/13-capture.md).
+- 33 slots do Clone em vez de 20, para capturas NAM e do Clone. As que você tem ficam onde estão. Um waveod mais
+  antigo ou o firmware original não mostra os slots novos; eles continuam lá quando você volta.
+- As capturas do Clone (não as NAM) gastam cerca de um quarto do processador que gastavam, num motor próprio do
+  waveod: 5 % em vez de 23 % numa captura do original, medido no pedal. O som não é mais idêntico ao do original bit a
+  bit; a diferença fica cerca de 80 dB abaixo do som.
+- O menu tem dois cartões novos: `Volumes`, o nível de cada jack, e `Utilities`, onde agora ficam o looper, a bateria
+  e o teste de latência, junto com a captura. Os footswitches e botões que os abrem são os mesmos.
+
 - `Toggle`, uma chave nova dentro do `Turn it on and off` de um bloco. Num footswitch, num par, numa pisada longa ou
   num footswitch externo, cada pisada passa a inverter aquele bloco, façam o que fizerem as outras ações
   da tecla: dois blocos em `Toggle`, um ligado e o outro desligado, trocam de lugar a cada pisada. Num control change
@@ -56,6 +68,10 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   continuava com a cor da função. `Tap tempo` continua piscando no tempo. As luzes que mostram um estado mantêm
   as cores: o footswitch de um preset fica branco no preset que está tocando, e `Pedal side A/B` fica verde ou
   vermelho.
+- Corrigido: a pedaleira ligava no último preset salvo, e não naquele em que foi desligada. O preset que toca agora é
+  lembrado depois de tocar por 3 segundos, seja como for que ele foi escolhido (na pedaleira, por MIDI ou pelo
+  waveod Studio). Mudar um ajuste global depois de salvar também podia fazer a pedaleira voltar, ao ligar, para o
+  preset em que ela tinha ligado antes.
 - Corrigido: num preset com muitos knobs de cena, um knob podia mudar nas quatro cenas. Cabem 32 num preset, e um
   bloco Cab sozinho pode ocupar 12, a maioria com o mesmo valor em todas as cenas. Com tudo ocupado, um knob girado
   numa cena agora toma o lugar de um que é igual nas quatro, sem mudar o som. Se não houver nenhum assim, o waveod

@@ -7,7 +7,7 @@ estilos, e até 20 ritmos seus. Ela pode ter o seu próprio andamento ou seguir 
 
 ![A bateria eletrônica, tocando](../images/11_drums.png)
 
-Aperte **DRUM** para abri-la, ou toque em `Drums` na tela do menu. A barra superior mostra **‹**, `Drums` e
+Aperte **DRUM** para abri-la, ou toque em `Drums` em [`Utilities`](01-getting-around.md#utilities), no menu. A barra superior mostra **‹**, `Drums` e
 `They keep playing when you leave` e, à direita, uma chave, `Follow the preset tempo`, com `Off` ou `On`
 ([abaixo](#seguindo-o-andamento-dos-efeitos)).
 
@@ -20,8 +20,8 @@ Os cartões dos knobs: `Style` (no canto, o número do ritmo entre os 100: `Rhyt
 `Volume` (0 a 100).
 
 A bateria continua tocando quando você sai da tela, e o som dela vai para as duas saídas. A pedaleira lembra o ritmo,
-o andamento, o volume e se a bateria segue o andamento dos efeitos, também depois de reiniciar. O cartão `Drums` da
-tela do menu diz `Playing` ou `Stopped`.
+o andamento, o volume e se a bateria segue o andamento dos efeitos, também depois de reiniciar. O cartão dela em
+`Utilities` diz `Playing` ou `Stopped`.
 
 | Controle | O que faz |
 |---|---|

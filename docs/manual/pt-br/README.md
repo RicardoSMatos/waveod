@@ -16,7 +16,8 @@ qualquer ordem. [English version](../README.md).
 | [9. Afinador](09-tuner.md) | Afinar uma corda, ou as seis de uma vez |
 | [10. Looper](10-looper.md) | Gravar loops e sobrepor camadas |
 | [11. Bateria eletrônica](11-drums.md) | Ritmos para tocar junto |
-| [12. Configurações globais](12-global.md) | Ajustes da pedaleira inteira, o EQ geral, o teste de latência |
+| [12. Configurações globais](12-global.md) | Ajustes da pedaleira inteira, o volume de cada jack, o EQ geral, o teste de latência |
+| [13. Captura](13-capture.md) | Copiar o som do seu próprio amplificador ou pedal para um preset |
 
 ## Os textos da tela estão em inglês
 
@@ -32,7 +33,9 @@ duas línguas:
 | `What A–D do` | O que A–D fazem |
 | `Menu` | Menu |
 | `Chain`, `Tuner`, `Presets`, `Controls` | Cadeia, Afinador, Presets, Controles |
-| `Looper`, `Drums`, `Output EQ`, `Settings` | Looper, Bateria, EQ geral, Ajustes |
+| `Output EQ`, `Settings`, `Volumes`, `Utilities` | EQ geral, Ajustes, Volumes, Utilitários |
+| `Looper`, `Drums`, `Capture` | Looper, Bateria, Captura |
+| `Listen to`, `Device`, `Device type`, `Replace?` | Ouvir, Aparelho, Tipo de aparelho, Substituir? |
 | `IN`, `PRESET`, `OUT`, `DSP`, `MEM` | Entrada, nível do preset, Saída, Processador, Memória |
 | `Input and output`, `Tuner`, `USB audio`, `Expression pedals`, `Output EQ`, `Pedal 2 jack` | Entrada e saída, Afinador, Áudio USB, Pedais de expressão, EQ geral, Jack do pedal 2 |
 | `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About` | MIDI, Presets, Controles, Tela, Latência, Sobre |

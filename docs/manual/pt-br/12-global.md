@@ -64,7 +64,9 @@ Página 2: `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About`.
 
 #### Volumes
 
-O nível de cada jack num lugar só: `Input`, `FX return` e `Aux in` na linha de cima, `Out L`, `Out R` e `FX send`
+![Os volumes, como vêm de fábrica](../images/12_volumes.png)
+
+O nível de cada jack num lugar só (também `Volumes` na [tela do menu](01-getting-around.md#a-tela-do-menu)): `Input`, `FX return` e `Aux in` na linha de cima, `Out L`, `Out R` e `FX send`
 embaixo. `Input` é o `Input level` acima (de −20 a +20 dB) e `Aux in` é o `Aux in level` (de 0 a 100): as mesmas
 configurações, mudadas de qualquer um dos dois lugares. O `FX return` e as saídas têm um volume próprio, de 0 a 100:
 100 é o jack como ele vem (de fábrica), 50 é −12 dB, 0 é silêncio. A linha sob o título diz `Normal I/O` (os jacks do
@@ -323,6 +325,8 @@ A pedaleira guarda o EQ quando você sai da tela; se isso falhar, ela diz `Could
 
 ### Perfis e saídas
 
+![Os perfis do EQ geral](../images/12_eq_profiles.png)
+
 O EQ tem dez perfis, cada um um EQ inteiro com nome (`EQ 1` a `EQ 10` de fábrica): um para o PA, um para fones,
 um para uma sala. O chip no canto superior esquerdo do gráfico diz qual está tocando (`1 · EQ 1`), e as saídas
 quando não são `L + R`. Toque nele, aperte **SAVE**, ou gire o **knob MENU** depois de `Level` até ele (fica com
@@ -344,7 +348,8 @@ As funções de footswitch e MIDI `EQ profile 1` a `EQ profile 10`, `EQ profile 
 ![O teste de latência, depois de um teste com um cabo](../images/12_latency.png)
 
 A latência é o pequeno tempo que o som leva para atravessar a pedaleira, da entrada até a saída. Esta tela,
-`Latency test`, mede esse tempo. Abra-a em Settings › `Latency`, apertando o **knob MENU**.
+`Latency test`, mede esse tempo. Abra-a em Settings › `Latency`, apertando o **knob MENU**, ou em
+[`Utilities`](01-getting-around.md#utilities), no menu.
 
 Escolha um teste na linha de cima:
 

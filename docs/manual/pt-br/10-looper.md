@@ -8,11 +8,11 @@ tempo.
 
 ![O looper, vazio](../images/10_looper.png)
 
-Abra o looper com **C** e **D** juntos (como vem de fábrica), com `Looper` na tela do menu, ou com um footswitch ou
-uma mensagem MIDI configurados para `Looper` ([Funções](07-controls.md#funções)); os control changes MIDI 59 a 67
+Abra o looper com **C** e **D** juntos (como vem de fábrica), com `Looper` em
+[`Utilities`](01-getting-around.md#utilities), no menu, ou com um footswitch ou uma mensagem MIDI configurados para `Looper` ([Funções](07-controls.md#funções)); os control changes MIDI 59 a 67
 e 75 a 77 também o controlam ([Mensagens MIDI fixas](07-controls.md#mensagens-midi-fixas)). Enquanto ele está aberto,
-os footswitches controlam o looper. Sair da tela não para o loop: ele continua tocando. O cartão `Looper` da tela do
-menu mostra como ele está (`Empty`, `Playing`...).
+os footswitches controlam o looper. Sair da tela não para o loop: ele continua tocando. O cartão dele em `Utilities`
+mostra como ele está (`Empty`, `Playing`...).
 
 A barra superior mostra **‹**, `Looper` e, abaixo, um lembrete do que os botões fazem:
 `BANK −: reverse · BANK +: half speed · C + D leaves, the loop plays on`. Abaixo da barra superior, de cima para

@@ -7,7 +7,7 @@ your own. It can keep its own tempo or follow the tempo of your effects.
 
 ![The drum machine, playing](images/11_drums.png)
 
-Press **DRUM** to open it, or tap `Drums` on the menu screen. The top bar shows **‹**, `Drums` and
+Press **DRUM** to open it, or tap `Drums` in the menu's [`Utilities`](01-getting-around.md#utilities). The top bar shows **‹**, `Drums` and
 `They keep playing when you leave`, and at the right a switch, `Follow the preset tempo` with `Off` or `On`
 ([below](#following-the-effects-tempo)).
 
@@ -20,8 +20,8 @@ The knob cards: `Style` (with the rhythm's number among the 100 in its corner, `
 and `Volume` (0 to 100).
 
 The drums keep playing when you leave the screen, and they come out of both outputs. The pedal remembers the rhythm,
-the tempo, the volume and whether the drums follow the effects' tempo, also after it restarts. The menu screen's
-`Drums` card says `Playing` or `Stopped`.
+the tempo, the volume and whether the drums follow the effects' tempo, also after it restarts. Its card in
+`Utilities` says `Playing` or `Stopped`.
 
 | Control | What it does |
 |---|---|

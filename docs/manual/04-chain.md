@@ -254,7 +254,8 @@ the last one you loaded.
 
 A ★ at the end of an effect's row means it has a default favorite: choosing it starts from that favorite's settings
 ([Favorites](#favorites)). In the `Clone` category, the pedal's own captures are under `Captures` and NAM captures
-under NAM, with their rate (`44.1k` or `48k`) at the end of the row (see [NAM](../nam.md)).
+under NAM, with their rate (`44.1k` or `48k`) at the end of the row (see [NAM](../nam.md)). The pedal makes captures of your own amps and
+pedals too: see [Capture](13-capture.md).
 
 | Control | What it does |
 |---|---|

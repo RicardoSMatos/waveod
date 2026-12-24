@@ -1,7 +1,7 @@
 # 01-getting-around: the home screen, a screen with ‹ and a title (the settings), a toast (the mode changed on the
-# chain), the menu screen, the footswitch mode chooser
+# chain), the menu screen, its utilities, the footswitch mode chooser
 wait:3000 shot:01_home
 wait:3000 press:GLOBAL wait:500 shot:01_settings
 wait:3000 press:MENU wait:500 press:UP+DOWN wait:300 shot:01_toast
-wait:3000 tap:24,20 wait:500 shot:01_menu
+wait:3000 tap:24,20 wait:500 shot:01_menu tap:420,218 wait:500 shot:01_utilities
 wait:3000 tap:70,20 wait:600 shot:01_mode_chooser

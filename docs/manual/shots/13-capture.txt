@@ -1,0 +1,4 @@
+# 13-capture: the capture screen (Menu > Utilities > Capture) on the last slot, empty; then a whole capture into slot 1
+# through a cable from FX SEND to FX RETURN, its result, and the list of slots
+wait:3000 tap:24,20 wait:400 tap:420,218 wait:400 tap:120,210 wait:600 shot:13_capture
+wait:3000 loop:SEND:20 tap:24,20 wait:400 tap:420,218 wait:400 tap:120,210 wait:600 turn:K1:1 wait:300 press:MENU wait:1000 shot:13_capture_done tap:340,75 wait:500 shot:13_capture_slots

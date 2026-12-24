@@ -1,8 +1,11 @@
 # 12-global: the settings (page 1 with USB audio, page 2 with Display), About, the faster processor's warning, the
-# output EQ (band 2 raised, a test tone for the spectrum), the latency test after a test with a cable
+# output EQ (band 2 raised, a test tone for the spectrum) and its profiles (SAVE), the volumes from the menu, the
+# latency test after a test with a cable
 wait:3000 press:GLOBAL turn:MENU:2 wait:300 shot:12_global
 wait:3000 press:GLOBAL turn:MENU:9 wait:300 shot:12_global_page2
 wait:3000 press:GLOBAL turn:MENU:11 press:MENU wait:300 shot:12_global_about
 wait:3000 press:GLOBAL turn:MENU:11 press:MENU wait:300 turn:MENU:2 wait:200 turn:K1:1 wait:600 shot:12_global_turbo
 wait:3000 tone:220 press:GLOBAL turn:MENU:4 press:MENU turn:MENU:3 press:EFX turn:K3:6 wait:1500 shot:12_eq
+wait:3000 press:GLOBAL turn:MENU:4 press:MENU wait:300 press:SAVE wait:600 shot:12_eq_profiles
+wait:3000 tap:24,20 wait:400 tap:305,218 wait:600 shot:12_volumes
 wait:3000 loop:L:20 press:GLOBAL turn:MENU:10 press:MENU wait:300 press:MENU wait:5000 shot:12_latency

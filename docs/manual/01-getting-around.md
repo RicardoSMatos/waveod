@@ -179,10 +179,10 @@ in %) and the effects' memory the preset uses (`MEM`, in %: the fullest of the m
 | `Tuner` | The tuner (its reference pitch, `A = 440 Hz`) | [Tuner](09-tuner.md#the-tuner) |
 | `Presets` | The preset list (the bank playing) | [Playing live](02-playing-live.md#the-preset-list) |
 | `Controls` | The footswitch map: footswitches, pedals and MIDI | [Footswitches, pedals and MIDI](07-controls.md#the-footswitch-map) |
-| `Looper` | The looper (`Empty`, `Playing`...) | [Looper](10-looper.md#the-looper) |
-| `Drums` | The drum machine (`Playing` or `Stopped`) | [Drum machine](11-drums.md#the-drum-machine) |
 | `Output EQ` | The EQ on the pedal's output (`On` or `Off`) | [Global settings](12-global.md#the-output-eq) |
 | `Settings` | The settings | [Global settings](12-global.md#the-settings) |
+| `Volumes` | The level of every jack, and what **MASTER** turns | [Global settings](12-global.md#volumes) |
+| `Utilities` | The looper, the drum machine, the capture and the latency test (`4 tools`) | [Below](#utilities) |
 
 A screen opened here takes the menu's place: **EXIT** there goes back to the screen where you tapped **≡**. From
 `Chain` and `Tuner` it goes to the home screen.
@@ -195,6 +195,21 @@ A screen opened here takes the menu's place: **EXIT** there goes back to the scr
 | **EXIT** or **‹** | Back. |
 | **EFX**, **CTRL**, **Knobs 1, 2, 3** | Nothing. |
 | Other buttons, footswitches | As on every screen ([What the buttons do on each screen](#what-the-buttons-do-on-each-screen)). |
+
+### Utilities
+
+![Utilities](images/01_utilities.png)
+
+The tools that are not part of a preset, each with a word on how it is now:
+
+| Card | Opens | Chapter |
+|---|---|---|
+| `Looper` | The looper (`Empty`, `Playing`...) | [Looper](10-looper.md#the-looper) |
+| `Drums` | The drum machine (`Playing` or `Stopped`) | [Drum machine](11-drums.md#the-drum-machine) |
+| `Capture` | The capture of an amp or a pedal (the `Clone` slots in use, `3 of 33 used`) | [Capture](13-capture.md#the-capture-screen) |
+| `Latency test` | The latency test (its last result) | [Global settings](12-global.md#the-latency-test) |
+
+The controls are the menu screen's. **EXIT** in a tool comes back here.
 
 ## Choosing the footswitch mode
 
@@ -240,14 +255,14 @@ details.
 | **MENU knob**: turn | Moves the white ring, or steps through what the screen lists. | Home screens: the previous or next preset. Microphone screen: the microphone type. Tuner, looper: nothing. |
 | **MENU knob**: push | Opens or chooses what the ring is on. | Home screens: the chain. A block's screen: the next row of knobs (on a cabinet's or IR's microphone rows: the microphone screen). `Home screen knobs`: one step of knob 1. Microphone screen: the other microphone. Bank selection: the whole preset list. Preset list, while it asks to delete: delete. Save screen: save. Drums: start or stop. Output EQ: the selected stage on or off. Looper: erase the stopped loop. Tuner: leave. |
 | **MENU knob**: hold | The same as a push. | Removes what the ring is on: a block on the chain, an action on a footswitch's screen and on the screens that set an action up, a modulator's knob or trigger. On a favorite: its actions. |
-| **Knobs 1, 2, 3** | Turn the value on the card above each. | Preset list, bank selection: knob 1 steps a bank (while the preset list asks to delete: nothing). Save screen: knob 1 the place, knob 2 the bank. Name keyboard: knob 1 a row of keys. Assigning a footswitch to a block or a knob: knob 1 another block or knob. `Home screen knobs`: knob 1 the block, knob 2 its value. Latency test: any knob picks the route. A MIDI CC's screen: knob 1 the CC. Menu screen, tuner, footswitch map, a footswitch's screen, the modulators' overview: nothing. |
+| **Knobs 1, 2, 3** | Turn the value on the card above each. | Preset list, bank selection: knob 1 steps a bank (while the preset list asks to delete: nothing). Save screen: knob 1 the place, knob 2 the bank. Name keyboard: knob 1 a row of keys. Assigning a footswitch to a block or a knob: knob 1 another block or knob. `Home screen knobs`: knob 1 the block, knob 2 its value. Latency test: any knob picks the route. A MIDI CC's screen: knob 1 the CC. Capture: knob 1 the slot, knob 2 `Listen to`, knob 3 `Device type`. Menu screen, `Utilities`, tuner, footswitch map, a footswitch's screen, the modulators' overview: nothing. |
 | **EXIT** or **‹** | Back one screen. | A sheet: closes it. Preset list, while it asks to delete: keep the preset. Save screen: cancel. Name keyboard: back without changes. Settings › `About`: back to the groups. Pedal calibration, during its steps: cancels them. A footswitch's screen while editing every preset: back to this preset's actions. Home screens: nothing. |
 | Hold **EXIT** | The home screen. | The name keyboard of a preset's name: back to the save screen only. |
 | **EFX** | The chain. | See the next table. |
 | **CTRL** | Depends on the screen. | See the next table. |
-| **SAVE** | The save screen. | Save screen: save. Name keyboard: keep the name (as `Done`). Tuner, looper: nothing. |
+| **SAVE** | The save screen. | Output EQ: its profiles. Save screen: save. Name keyboard: keep the name (as `Done`). Tuner, looper: nothing. |
 | **DRUM** | The drum machine. | Drum machine: start or stop. Save screen, name keyboard, tuner, looper: nothing. |
-| **GLOBAL** | The settings. | Settings, output EQ, pedal calibration, latency test: back. Tuner: leave. Save screen, name keyboard, looper: nothing. |
+| **GLOBAL** | The settings. | Settings, `Volumes`, output EQ, pedal calibration, latency test: back. Tuner: leave. Save screen, name keyboard, looper: nothing. |
 | **EXP** | What expression pedal 1 moves. | A block's screen: what moves the knob turned last. Assigning a footswitch to a block or a knob: back. A footswitch's screen: nothing. Save screen, name keyboard, tuner, looper: nothing. |
 | Footswitches | Play as the footswitch mode says. | Preset list, bank selection: choose a preset (while the preset list asks to delete one: nothing). Save screen: choose the place. Name keyboard: nothing. Tuner: **A**–**D** leave, **BANK −** and **BANK +** do nothing. Looper: its own controls. A screen waiting for a footswitch: the one you step on is taken (while it asks `Keep both` or `Replace`: nothing). |
 
@@ -256,7 +271,7 @@ details.
 | Screen | **EFX** | **CTRL** |
 |---|---|---|
 | Home screens (Presets, Stomp, Scenes) | The chain | The footswitch map |
-| Menu screen | Nothing | Nothing |
+| Menu screen, `Utilities` | Nothing | Nothing |
 | The chain | The selected block on or off (nothing when no block is selected) | A block selected: assign a footswitch to it (`Step on a footswitch`). An empty place: the model list. |
 | A block's screen | The block on or off | The model list (`Replace the effect`) |
 | Model list | The chain (nothing while a favorite's actions are shown) | Nothing |
@@ -280,6 +295,8 @@ details.
 | Output EQ | The whole EQ on or off | `Spectrum` on or off |
 | Pedal calibration | Nothing | Nothing |
 | Latency test | Nothing | Nothing |
+| `Volumes` | Nothing | Nothing |
+| Capture | Nothing | Nothing |
 | The mode chooser, the scene menu (over any screen) | Nothing | As on the screen under them |
 
 **EFX** reaches the chain as a home screen does: **EXIT** from there goes to the home screen, not back to the screen

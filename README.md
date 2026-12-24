@@ -21,8 +21,10 @@ still there, and the stock firmware is one update away.
   12 reverbs, 14 dynamics, 8 filter and pitch effects, 6 wahs and 5 EQs were rewritten from the stock firmware,
   bit for bit the same sound, and then optimised: about 30% fewer CPU cycles than the originals.
 - **NAM in the Clone slots.** A native Neural Amp Modeler engine plays your `.nam` captures, at 44.1 kHz or at
-  48 kHz through a resampler, in 20 Clone slots instead of 10; waveod Studio also converts any `.nam` into a
+  48 kHz through a resampler, in 33 Clone slots instead of 10; waveod Studio also converts any `.nam` into a
   capture the stock Clone engine plays.
+- **Captures on the pedal itself.** Connect an amp or a drive to the FX loop and the pedal copies its sound into a
+  Clone slot in about five minutes, no PC needed; then compare the two from the same screen.
 - **Cabinets with two virtual mics.** waveod's own Cab / IR engine: two mics on a cab (or on two different cabs
   and IRs), each with position, distance, angle and one of five types, mixed with a delay and phase between them,
   for the CPU of one.
@@ -224,9 +226,10 @@ with the active row of knobs below: tap for a cursor, hold to freeze. See [docs/
 
 A Clone slot that holds a NAM capture (the A2-Lite network of a `.nam` file, written from waveod Studio's NAM
 tab or with `python -m waveod_studio nam amp.nam --slot N`) runs on waveod's own NAM engine, at 48 kHz through a
-resampler for captures trained at 48 kHz; the other Clone slots keep the original's engine. There are 20 slots:
-the original's ten, untouched, and ten more in the same Clone area. On the pedal they are under CLONE › NAM with
-their rate. See [docs/nam.md](docs/nam.md); converting a `.nam` for the original's engine:
+resampler for captures trained at 48 kHz; the other Clone slots play on waveod's own, faster version of the
+original's engine. There are 33 slots: the original's ten, untouched, and 23 more. On the pedal they are under
+CLONE › NAM with their rate. The pedal also captures a device of yours into a slot: see
+[Capture](docs/manual/13-capture.md) in the manual. See [docs/nam.md](docs/nam.md); converting a `.nam` for the original's engine:
 [docs/clone_fit.md](docs/clone_fit.md).
 
 ## Effect blocks of waveod's own

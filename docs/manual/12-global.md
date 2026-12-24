@@ -62,7 +62,9 @@ Page 2: `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About`.
 
 #### Volumes
 
-Every jack's level in one place: `Input`, `FX return` and `Aux in` on the top row, `Out L`, `Out R` and `FX send`
+![The volumes, as the pedal comes](images/12_volumes.png)
+
+Every jack's level in one place (also `Volumes` on the [menu screen](01-getting-around.md#the-menu-screen)): `Input`, `FX return` and `Aux in` on the top row, `Out L`, `Out R` and `FX send`
 below. `Input` is the `Input level` above (−20 to +20 dB) and `Aux in` is `Aux in level` (0 to 100): the same
 settings, changed from either place. `FX return` and the outputs have a volume of their own, 0 to 100: 100 is the
 jack as it comes (as the pedal comes), 50 is −12 dB, 0 is silence. The line under the title says `Normal I/O` (the FX
@@ -316,6 +318,8 @@ The pedal stores the EQ when you leave the screen; if that fails it says `Could 
 
 ### Profiles and outputs
 
+![The output EQ's profiles](images/12_eq_profiles.png)
+
 The EQ has ten profiles, each a whole EQ with a name (`EQ 1` to `EQ 10` as the pedal comes): one for the PA, one
 for headphones, one for a room. The chip at the top left of the graph says which one plays (`1 · EQ 1`), and the
 outputs when they are not `L + R`. Tap it, push **SAVE**, or turn the **MENU knob** past `Level` onto it (it rings
@@ -338,7 +342,8 @@ The footswitch and MIDI functions `EQ profile 1` to `EQ profile 10`, `EQ profile
 ![The latency test, after a test with a cable](images/12_latency.png)
 
 Latency is the short time the sound takes to go through the pedal, from the input to the output. This screen,
-`Latency test`, measures it. Open it with Settings › `Latency` and push the **MENU knob**.
+`Latency test`, measures it. Open it with Settings › `Latency` and push the **MENU knob**, or from the menu's
+[`Utilities`](01-getting-around.md#utilities).
 
 Choose a test on the top row:
 

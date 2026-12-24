@@ -184,10 +184,10 @@ numa linha pequena, como está agora o que ele abre.
 | `Tuner` | O afinador (a frequência de referência dele, `A = 440 Hz`) | [Afinador](09-tuner.md#o-afinador) |
 | `Presets` | A lista de presets (o banco que está tocando) | [Tocando ao vivo](02-playing-live.md#a-lista-de-presets) |
 | `Controls` | O mapa dos footswitches: footswitches, pedais e MIDI | [Footswitches, pedais e MIDI](07-controls.md#o-mapa-dos-footswitches) |
-| `Looper` | O looper (`Empty`, `Playing`...) | [Looper](10-looper.md#o-looper) |
-| `Drums` | A bateria eletrônica (`Playing` ou `Stopped`) | [Bateria eletrônica](11-drums.md#a-bateria-eletrônica) |
 | `Output EQ` | O EQ na saída da pedaleira (`On` ou `Off`) | [Configurações globais](12-global.md#o-eq-geral) |
 | `Settings` | Os ajustes | [Configurações globais](12-global.md#os-ajustes) |
+| `Volumes` | O nível de cada jack, e o que o **MASTER** controla | [Configurações globais](12-global.md#volumes) |
+| `Utilities` | O looper, a bateria eletrônica, a captura e o teste de latência (`4 tools`) | [Abaixo](#utilities) |
 
 Uma tela aberta por aqui toma o lugar do menu: **EXIT** lá volta para a tela em que você tocou em **≡**. A partir de
 `Chain` e `Tuner`, vai para a tela inicial.
@@ -200,6 +200,21 @@ Uma tela aberta por aqui toma o lugar do menu: **EXIT** lá volta para a tela em
 | **EXIT** ou **‹** | Voltar. |
 | **EFX**, **CTRL**, **knobs 1, 2, 3** | Nada. |
 | Outros botões, footswitches | Como em todas as telas ([O que os botões fazem em cada tela](#o-que-os-botões-fazem-em-cada-tela)). |
+
+### Utilities
+
+![Utilities](../images/01_utilities.png)
+
+As ferramentas que não fazem parte de um preset, cada uma com uma palavra sobre como está agora:
+
+| Cartão | Abre | Capítulo |
+|---|---|---|
+| `Looper` | O looper (`Empty`, `Playing`...) | [Looper](10-looper.md#o-looper) |
+| `Drums` | A bateria eletrônica (`Playing` ou `Stopped`) | [Bateria eletrônica](11-drums.md#a-bateria-eletrônica) |
+| `Capture` | A captura de um amplificador ou de um pedal (os slots `Clone` em uso, `3 of 33 used`) | [Captura](13-capture.md#a-tela-de-captura) |
+| `Latency test` | O teste de latência (o último resultado) | [Configurações globais](12-global.md#o-teste-de-latência) |
+
+Os controles são os da tela do menu. **EXIT** numa ferramenta volta para cá.
 
 ## Escolhendo o modo dos footswitches
 
@@ -245,14 +260,14 @@ tem os detalhes.
 | **knob MENU**: girar | Mover o anel branco, ou passar pelo que a tela lista. | Telas iniciais: o preset anterior ou o próximo. Tela do microfone: o tipo de microfone. Afinador, looper: nada. |
 | **knob MENU**: apertar | Abrir ou escolher o que está no anel. | Telas iniciais: a cadeia. Tela de um bloco: a próxima linha de knobs (nas linhas do microfone de um gabinete ou de um IR: a tela do microfone). `Home screen knobs`: um passo do knob 1. Tela do microfone: o outro microfone. Seleção de banco: a lista de presets inteira. Lista de presets, enquanto ela pergunta se apaga: apagar. Tela de salvar: salvar. Bateria eletrônica: começar ou parar. EQ geral: ligar ou desligar o estágio selecionado. Looper: apagar o loop parado. Afinador: sair. |
 | **knob MENU**: segurar | O mesmo que apertar. | Remover o que está no anel: um bloco na cadeia, uma ação na tela de um footswitch e nas telas que configuram uma ação, um knob ou um gatilho de um modulador. Num favorito: as ações dele. |
-| **knobs 1, 2, 3** | Girar o valor do cartão acima de cada um. | Lista de presets, seleção de banco: o knob 1 passa um banco (enquanto a lista de presets pergunta se apaga: nada). Tela de salvar: o knob 1 a posição, o knob 2 o banco. Teclado de nomes: o knob 1 uma linha de teclas. Atribuindo um footswitch a um bloco ou a um knob: o knob 1 outro bloco ou knob. `Home screen knobs`: o knob 1 o bloco, o knob 2 o valor dele. Teste de latência: qualquer knob escolhe a rota. Tela de um CC MIDI: o knob 1 o CC. Tela do menu, afinador, mapa dos footswitches, tela de um footswitch, visão geral dos moduladores: nada. |
+| **knobs 1, 2, 3** | Girar o valor do cartão acima de cada um. | Lista de presets, seleção de banco: o knob 1 passa um banco (enquanto a lista de presets pergunta se apaga: nada). Tela de salvar: o knob 1 a posição, o knob 2 o banco. Teclado de nomes: o knob 1 uma linha de teclas. Atribuindo um footswitch a um bloco ou a um knob: o knob 1 outro bloco ou knob. `Home screen knobs`: o knob 1 o bloco, o knob 2 o valor dele. Teste de latência: qualquer knob escolhe a rota. Tela de um CC MIDI: o knob 1 o CC. Captura: o knob 1 o slot, o knob 2 `Listen to`, o knob 3 `Device type`. Tela do menu, `Utilities`, afinador, mapa dos footswitches, tela de um footswitch, visão geral dos moduladores: nada. |
 | **EXIT** ou **‹** | Voltar uma tela. | Um painel: fechar o painel. Lista de presets, enquanto ela pergunta se apaga: manter o preset. Tela de salvar: cancelar. Teclado de nomes: voltar sem mudanças. Settings › `About`: voltar aos grupos. Calibração do pedal, durante os passos: cancelar os passos. Tela de um footswitch, editando todos os presets: voltar às ações deste preset. Telas iniciais: nada. |
 | Segurar **EXIT** | A tela inicial. | O teclado de nomes do nome de um preset: voltar só até a tela de salvar. |
 | **EFX** | A cadeia. | Veja a próxima tabela. |
 | **CTRL** | Depende da tela. | Veja a próxima tabela. |
-| **SAVE** | A tela de salvar. | Tela de salvar: salvar. Teclado de nomes: ficar com o nome (como `Done`). Afinador, looper: nada. |
+| **SAVE** | A tela de salvar. | EQ geral: os perfis dele. Tela de salvar: salvar. Teclado de nomes: ficar com o nome (como `Done`). Afinador, looper: nada. |
 | **DRUM** | A bateria eletrônica. | Bateria eletrônica: começar ou parar. Tela de salvar, teclado de nomes, afinador, looper: nada. |
-| **GLOBAL** | Os ajustes. | Ajustes, EQ geral, calibração do pedal, teste de latência: voltar. Afinador: sair. Tela de salvar, teclado de nomes, looper: nada. |
+| **GLOBAL** | Os ajustes. | Ajustes, `Volumes`, EQ geral, calibração do pedal, teste de latência: voltar. Afinador: sair. Tela de salvar, teclado de nomes, looper: nada. |
 | **EXP** | O que o pedal de expressão 1 move. | Tela de um bloco: o que move o knob girado por último. Atribuindo um footswitch a um bloco ou a um knob: voltar. Tela de um footswitch: nada. Tela de salvar, teclado de nomes, afinador, looper: nada. |
 | Footswitches | Funcionar como o modo dos footswitches manda. | Lista de presets, seleção de banco: escolher um preset (enquanto a lista de presets pergunta se apaga um: nada). Tela de salvar: escolher a posição. Teclado de nomes: nada. Afinador: **A**–**D** saem, **BANK −** e **BANK +** não fazem nada. Looper: os controles dele. Uma tela que espera um footswitch: o footswitch em que você pisar é o escolhido (enquanto ela pergunta `Keep both` ou `Replace`: nada). |
 
@@ -261,7 +276,7 @@ tem os detalhes.
 | Tela | **EFX** | **CTRL** |
 |---|---|---|
 | Telas iniciais (Presets, Stomp, Cenas) | A cadeia | O mapa dos footswitches |
-| Tela do menu | Nada | Nada |
+| Tela do menu, `Utilities` | Nada | Nada |
 | A cadeia | Ligar ou desligar o bloco selecionado (nada quando nenhum bloco está selecionado) | Com um bloco selecionado: atribuir um footswitch a ele (`Step on a footswitch`). Numa posição vazia: a lista de modelos. |
 | A tela de um bloco | Ligar ou desligar o bloco | A lista de modelos (`Replace the effect`) |
 | Lista de modelos | A cadeia (nada enquanto as ações de um favorito estão à mostra) | Nada |
@@ -285,6 +300,8 @@ tem os detalhes.
 | EQ geral | Ligar ou desligar o EQ inteiro | Ligar ou desligar `Spectrum` |
 | Calibração do pedal | Nada | Nada |
 | Teste de latência | Nada | Nada |
+| `Volumes` | Nada | Nada |
+| Captura | Nada | Nada |
 | A escolha do modo, o menu de cenas (sobre qualquer tela) | Nada | Como na tela por baixo deles |
 
 **EFX** chega à cadeia como uma tela inicial chega: **EXIT** a partir dela vai para a tela inicial, não de volta para

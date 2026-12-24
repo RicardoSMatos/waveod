@@ -4,6 +4,18 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 ## Unreleased
 
+- Captures on the pedal: connect an amp, a preamp or a drive pedal to the FX loop, and the pedal copies its sound into
+  a Clone slot by itself, in about five minutes, with no PC. `Listen to` then switches between the device and its
+  copy, with your guitar, to compare them. Menu › `Utilities` › `Capture`. See
+  [Capture](docs/manual/13-capture.md).
+- 33 Clone slots instead of 20, for NAM and Clone captures. The ones you have stay where they are. An older waveod or
+  the original firmware does not show the new ones; they are still there when you come back.
+- Clone captures (not NAM) take about a quarter of the processor time they took, on an engine of waveod's own: 5 %
+  instead of 23 % for one of the original's captures, measured on the pedal. They are no longer the original's sound
+  bit for bit; the difference is about 80 dB under the sound.
+- The menu has two new cards: `Volumes`, the level of every jack, and `Utilities`, where the looper, the drum machine
+  and the latency test now are, with the capture. The footswitches and buttons that open them are the same.
+
 - `Toggle`, a new switch under a block's `Turn it on and off`. On a footswitch, a pair, a long press or an external
   footswitch, each press then flips that block, whatever the key's other actions do: two blocks on `Toggle`, one on
   and one off, swap at each press. On a MIDI control change, each value from 64 up flips the block and

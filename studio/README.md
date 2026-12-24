@@ -39,7 +39,7 @@ latency [L|R|SEND|AUX|PRESET]`.
 - **Effects** (protocol 5): the effect modules installed in the pedal's library (waveod/docs/blocks.md): install
   `.elf` modules built by `../tools/wvfx.py build`, remove them. The pedal checks the library and rebuilds the
   edited preset at once. `WAVEOD_EMU_WVLIB=LIB.bin` gives the emulated pedal a library at start-up.
-- **NAM** (protocol 6): the 10 Clone slots and what each holds (original capture, NAM at 44.1 kHz or at 48 kHz
+- **NAM** (protocol 6): the 33 Clone slots and what each holds (original capture, NAM at 44.1 kHz or at 48 kHz
   resampled, NAM with a broken CRC, empty; a NAM capture's rate, loudness and CRC); "Write a .nam capture…"
   writes the A2-Lite network of a `.nam` into the selected slot after a dialog with its name, the rate choice and
   what the slot loses (`../docs/nam.md`). Command line: `python -m waveod_studio nam F.nam --slot N`, `clone`.
@@ -156,7 +156,7 @@ again afterwards. The same tab has a second source, **wvlib**: the community's l
 the effect's page and **Install and try**, which drops it into the edited preset; the source switch sits beside
 the title.
 
-**NAM** (protocol 6): the 10 Clone slots, what each holds (empty, the original's capture, a NAM capture and the rate
+**NAM** (protocol 6): the 33 Clone slots, what each holds (empty, the original's capture, a NAM capture and the rate
 it runs at, loudness, the weights' CRC); a `.nam` goes into a slot after a sheet that names what the slot loses
 (red when it holds something), with the 48 kHz / 44.1 kHz choice for captures trained at 48 kHz.
 

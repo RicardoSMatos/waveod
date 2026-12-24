@@ -16,7 +16,8 @@ in any order. [Versão em português](pt-br/README.md).
 | [9. Tuner](09-tuner.md) | Tuning one string, or all six at once |
 | [10. Looper](10-looper.md) | Recording and layering loops |
 | [11. Drum machine](11-drums.md) | Rhythms to play along with |
-| [12. Global settings](12-global.md) | Settings for the whole pedal, the output EQ, the latency test |
+| [12. Global settings](12-global.md) | Settings for the whole pedal, the volume of each jack, the output EQ, the latency test |
+| [13. Capture](13-capture.md) | Copying the sound of your own amp or pedal into a preset |
 
 ## The PC app
 
