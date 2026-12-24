@@ -273,6 +273,7 @@ details.
 | Home screens (Presets, Stomp, Scenes) | The chain | The footswitch map |
 | Menu screen, `Utilities` | Nothing | Nothing |
 | The chain | The selected block on or off (nothing when no block is selected) | A block selected: assign a footswitch to it (`Step on a footswitch`). An empty place: the model list. |
+| Levels | The selected block on or off (nothing on `MIX` and `OUT`) | Nothing |
 | A block's screen | The block on or off | The model list (`Replace the effect`) |
 | Model list | The chain (nothing while a favorite's actions are shown) | Nothing |
 | Microphone screen | The microphone back to where the IR was captured | Nothing |

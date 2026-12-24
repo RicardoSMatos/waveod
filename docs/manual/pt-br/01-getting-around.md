@@ -278,6 +278,7 @@ tem os detalhes.
 | Telas iniciais (Presets, Stomp, Cenas) | A cadeia | O mapa dos footswitches |
 | Tela do menu, `Utilities` | Nada | Nada |
 | A cadeia | Ligar ou desligar o bloco selecionado (nada quando nenhum bloco está selecionado) | Com um bloco selecionado: atribuir um footswitch a ele (`Step on a footswitch`). Numa posição vazia: a lista de modelos. |
+| Níveis | Ligar ou desligar o bloco selecionado (nada em `MIX` e `OUT`) | Nada |
 | A tela de um bloco | Ligar ou desligar o bloco | A lista de modelos (`Replace the effect`) |
 | Lista de modelos | A cadeia (nada enquanto as ações de um favorito estão à mostra) | Nada |
 | Tela do microfone | O microfone de volta para onde o IR foi capturado | Nada |

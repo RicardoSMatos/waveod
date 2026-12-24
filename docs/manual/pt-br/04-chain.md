@@ -1,9 +1,9 @@
 # 4. A cadeia
 
 A cadeia é a sequência de efeitos por onde a sua guitarra passa num preset. Este capítulo mostra como lê-la, como
-adicionar, mover e remover blocos, como escolher o efeito de um bloco, como dividir o sinal em duas pistas e como dar
-a uma linha uma entrada e uma saída próprias. A tela de um bloco, com todos os ajustes dele, está em
-[Editando um bloco](05-editing-blocks.md).
+adicionar, mover e remover blocos, como escolher o efeito de um bloco, como dividir o sinal em duas pistas, como dar
+a uma linha uma entrada e uma saída próprias e como ver o que cada bloco faz com o volume. A tela de um bloco, com
+todos os ajustes dele, está em [Editando um bloco](05-editing-blocks.md).
 
 ## A tela da cadeia
 
@@ -30,6 +30,7 @@ branco. A barra abaixo dos blocos é do bloco selecionado:
 - Onde o bloco está: `3 of 11` (o terceiro de onze blocos). Com duas pistas, ou com linhas com entrada e saída
   próprias, a barra diz a parte da cadeia no lugar disso (veja abaixo).
 - Um botão de página, como `1/2 ›`, quando o bloco tem mais de três valores: ele mostra os três seguintes.
+- `Levels`: mostra o que cada bloco faz com o volume ([Níveis](#níveis)).
 - `Edit`: abre a tela do bloco ([A tela de um bloco](05-editing-blocks.md#a-tela-de-um-bloco)).
 
 Os cartões dos knobs mostram três valores do bloco, que os **knobs 1, 2, 3** giram. O primeiro cartão tem a categoria
@@ -53,6 +54,7 @@ quando você seleciona `IN`, um ◆ ou o fim de uma linha ([Duas pistas](#duas-p
 | Arrastar um ◆ para o lado | Mover o split ou o merge. |
 | Tocar em `On` / `Off` | Ligar ou desligar o bloco selecionado. |
 | Tocar no nome do efeito | A lista de modelos, para trocar o efeito. |
+| Tocar em `Levels` | A tela de níveis ([Níveis](#níveis)). |
 | Tocar em `Edit` | A tela do bloco selecionado. |
 | Tocar no botão de página | Os três valores seguintes, depois de volta aos primeiros. |
 | Arrastar um cartão de knob | Mudar o valor dele. |
@@ -240,6 +242,76 @@ Se você deslizar para outro preset, eles continuam à mostra.
 Com Settings › `Presets` › `Global tempo` ligado ([`Presets`](12-global.md#presets)), os efeitos seguem o andamento
 global: o cartão `Tempo` diz `Global`, e o valor dele é o do próprio preset, guardado para quando o andamento global
 estiver desligado. O waveod Studio também muda os dois valores, na barra de preset dele.
+
+## Níveis
+
+![Os níveis do preset 01A durante a execução, com o amplificador selecionado](../images/04_levels.png)
+
+Quando um preset está alto ou baixo demais, a tela de níveis mostra em qual bloco mexer: o que cada bloco faz com o
+volume, todos de uma vez, enquanto você toca. Selecione um bloco na cadeia e toque em `Levels` na barra abaixo dos
+blocos. **EXIT** ou **‹** volta para a cadeia.
+
+Toque a guitarra por um momento. Cada etapa da cadeia tem uma coluna, na ordem em que o sinal passa por elas: os
+blocos, com a categoria abreviada como na cadeia, e `OUT` no fim, que é o volume do preset. Uma barra parte da linha
+do meio:
+
+- para cima, em laranja (`Adds`): o bloco deixa o sinal mais alto;
+- para baixo, em azul (`Takes away`): o bloco deixa o sinal mais baixo;
+- um traço cinza curto sobre a linha: o bloco muda o sinal em menos de meio dB;
+- sem barra e com a categoria em cinza: o bloco está desligado.
+
+Quanto mais alta a barra, maior a mudança. Os números à direita são a escala em dB, `+12` em cima e `−12` embaixo;
+ela cresce para 18 ou 24 dB quando um bloco muda o nível em mais do que isso, e uma barra que ainda assim não cabe é
+cortada, com um entalhe perto da ponta.
+
+Uma faixa mais clara marca a coluna selecionada. O nome e a mudança dela ficam no canto superior direito
+(`Brit 50JP` `+10.4 dB` na imagem), e a linha abaixo do título traz o nível da guitarra que entra e o do preset que
+sai, antes do **MASTER** (`In −27.3 · Preset −18.5 dB`). Com uma pista, as mudanças de todas as colunas, somadas, dão
+a diferença entre os dois.
+
+As barras são a média dos últimos 3 segundos em que você tocou, por isso se movem devagar. Quando você para de tocar,
+elas ficam como estavam, esmaecidas, e a linha abaixo do título começa com `Held`. Antes de você tocar qualquer
+coisa, ela diz `No signal`, e a tela diz `Play: the levels show while the guitar sounds`. Depois de girar um knob ou
+de ligar ou desligar um bloco aqui, toque a guitarra de novo por um momento: a média recomeça.
+
+Os cartões dos knobs mudam o que você vê sem sair da tela:
+
+- o primeiro é o knob de volume do próprio bloco selecionado, com o nome do bloco no canto (`Volume` na maioria dos
+  efeitos); ele fica vazio quando o bloco não tem um, e em `OUT`;
+- o terceiro é sempre o volume do preset, `Preset vol`, com o que ele faz em dB no canto (`−1.9 dB` em 40; 50 não
+  muda nada).
+
+![Um bloco antes do amplificador: a linha abaixo do título diz o que a mudança dele faz](../images/04_levels_before.png)
+
+O número de um bloco é o que o bloco faz com o sinal no ponto em que ele está, e isso nem sempre é o que ele faz com
+o volume que você ouve. Um drive, um amplificador ou uma captura que recebe um sinal mais alto fica, na maior parte,
+mais distorcido, não mais alto. Por isso, quando o bloco selecionado vem antes de um deles, a linha abaixo do título
+avisa: `Before Brit 50JP: more drive than volume`. Do último drive, amplificador ou captura em diante, o que um bloco
+soma ou tira é o que o volume ganha ou perde.
+
+![Duas pistas: os blocos de cada pista lado a lado, e o merge selecionado](../images/04_levels_paths.png)
+
+Com duas pistas, esquerda e direita, ou linhas com entrada e saída próprias, as colunas de cada parte ficam lado a
+lado, com o nome dela embaixo (`Path A`, `Path B`, `Out L`, `Out R`, `Row 2`). Onde duas delas se encontram há uma
+coluna `MIX`, chamada `Merge` no canto superior direito: misturar duas pistas tira um pouco de nível de cada uma, 3 dB
+na imagem. O primeiro cartão de knob passa a ser o valor do próprio merge (`Mix A / B`). `OUT` também conta o nível
+de saída e o pan de cada linha.
+
+| Controle | O que faz |
+|---|---|
+| Tocar em uma coluna | Selecionar a coluna. |
+| Arrastar o primeiro ou o terceiro cartão de knob | Mudar o valor dele. |
+| **knob MENU**: girar | A coluna seguinte ou a anterior; da última, de volta à primeira. |
+| **knob MENU**: apertar | A tela do bloco selecionado ([A tela de um bloco](05-editing-blocks.md#a-tela-de-um-bloco)); **EXIT** a partir dela volta para cá. Nada em `MIX` e `OUT`. |
+| **knob 1** | O knob de volume do bloco selecionado; em `MIX`, o valor do merge. Nada quando o primeiro cartão está vazio. |
+| **knob 3** | O volume do preset. |
+| **EFX** | Ligar ou desligar o bloco selecionado. Nada em `MIX` e `OUT`. |
+| **EXIT** ou **‹** | Voltar para a cadeia, com o bloco que você selecionou aqui. |
+| **knob 2**, **CTRL** | Nada. |
+| Outros botões, footswitches | Como em todas as telas ([O que os botões fazem em cada tela](01-getting-around.md#o-que-os-botões-fazem-em-cada-tela)). |
+
+A tela gasta um pouco de tempo do processador enquanto está aberta, e nenhum quando está fechada. Como ela mede:
+[Níveis](../../levels.md).
 
 ## A lista de modelos
 

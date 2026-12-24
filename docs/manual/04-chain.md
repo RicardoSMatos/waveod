@@ -1,9 +1,9 @@
 # 4. The chain
 
 The chain is the line of effects your guitar goes through in a preset. This chapter shows how to read it, how to
-add, move and remove blocks, how to choose the effect in a block, how to split the signal into two paths, and how to
-give a row an input and an output of its own. A block's own screen, with all its settings, is in
-[Editing a block](05-editing-blocks.md).
+add, move and remove blocks, how to choose the effect in a block, how to split the signal into two paths, how to
+give a row an input and an output of its own, and how to see what each block does to the volume. A block's own
+screen, with all its settings, is in [Editing a block](05-editing-blocks.md).
 
 ## The chain screen
 
@@ -29,6 +29,7 @@ belongs to the selected block:
 - Where the block is: `3 of 11` (the third of eleven blocks). With two paths, or rows of their own, it names the part
   of the chain instead (see below).
 - A page button such as `1/2 ›` when the block has more than three values: it shows the next three.
+- `Levels`: shows what every block does to the volume ([Levels](#levels)).
 - `Edit`: opens the block's screen ([A block's screen](05-editing-blocks.md#a-blocks-screen)).
 
 The knob cards show three of the block's values, which **Knobs 1, 2, 3** turn. The first card has the block's short
@@ -51,6 +52,7 @@ select `IN`, a ◆ or the end of a row ([Two paths](#two-paths-and-left-and-righ
 | Drag a ◆ sideways | Move the split or the merge. |
 | Tap `On` / `Off` | Turn the selected block on or off. |
 | Tap the effect's name | The model list, to replace the effect. |
+| Tap `Levels` | The levels screen ([Levels](#levels)). |
 | Tap `Edit` | The selected block's screen. |
 | Tap the page button | The next three values, then back to the first. |
 | Drag a knob card | Change its value. |
@@ -232,6 +234,75 @@ them shown.
 With Settings › `Presets` › `Global tempo` on ([`Presets`](12-global.md#presets)), the effects follow the global
 tempo: the `Tempo` card says `Global`, and its value is the preset's own, kept for when the global tempo is off.
 waveod Studio changes the two values too, in its preset bar.
+
+## Levels
+
+![The levels of preset 01A while playing, with the amp selected](images/04_levels.png)
+
+When a preset is too loud or too quiet, the levels screen shows which block to turn: what every block does to the
+volume, all of them at once, while you play. Select a block on the chain and tap `Levels` in the bar under the
+blocks. **EXIT** or **‹** goes back to the chain.
+
+Play for a moment. Each step of the chain has a column, in the order the signal passes them: the blocks, under their
+short kinds as on the chain, and `OUT` at the end, which is the preset's volume. A bar starts from the line in the
+middle:
+
+- up, in orange (`Adds`): the block makes the signal louder;
+- down, in blue (`Takes away`): the block makes it quieter;
+- a short grey dash on the line: the block changes it by less than half a dB;
+- no bar and the kind in grey: the block is off.
+
+The taller the bar, the larger the change. The numbers at the right are the scale in dB, `+12` at the top and `−12`
+at the bottom; it grows to 18 or 24 dB when a block changes the level by more than that, and a bar that still does
+not fit is cut, with a notch near its end.
+
+A lighter band marks the selected column. Its name and its change are at the top right (`Brit 50JP` `+10.4 dB` in
+the picture), and the line under the title has the level of the guitar coming in and of the preset going out, before
+**MASTER** (`In −27.3 · Preset −18.5 dB`). With one path, the changes of all the columns add up to the difference
+between the two.
+
+The bars are the average of the last 3 seconds you played, so they move slowly. When you stop playing they stay as
+they were, dimmed, and the line under the title starts with `Held`. Before you play anything it says `No signal`,
+and the screen says `Play: the levels show while the guitar sounds`. After you turn a knob or switch a block here,
+play again for a moment: the average starts again.
+
+The knob cards change what you see without leaving the screen:
+
+- the first one is the selected block's own volume knob, with the block's name in its corner (`Volume` on most
+  effects); it is empty when the block has none, and on `OUT`;
+- the third one is always the preset's volume, `Preset vol`, with what it does in dB in its corner (`−1.9 dB` at 40;
+  50 changes nothing).
+
+![A block before the amp: the line under the title says what its change does](images/04_levels_before.png)
+
+A block's number is what the block does to the signal where it stands, and that is not always what it does to the
+volume you hear. A drive, an amp or a capture that gets a louder signal mostly gets more distorted, not louder. So
+when the selected block comes before one of them, the line under the title says it:
+`Before Brit 50JP: more drive than volume`. From the last drive, amp or capture on, what a block adds or takes away
+is what the volume gains or loses.
+
+![Two paths: the blocks of each path side by side, and the merge selected](images/04_levels_paths.png)
+
+With two paths, left and right, or rows with their own input and output, the columns of each part stand side by
+side with its name under them (`Path A`, `Path B`, `Out L`, `Out R`, `Row 2`). Where two of them meet there is a
+`MIX` column, named `Merge` at the top right: mixing two paths takes some level away from each, 3 dB in the picture.
+The first knob card is then the merge's own value (`Mix A / B`). `OUT` also counts each row's output level and pan.
+
+| Control | What it does |
+|---|---|
+| Tap a column | Select it. |
+| Drag the first or the third knob card | Change its value. |
+| **MENU knob**: turn | The next or the previous column; from the last one round to the first. |
+| **MENU knob**: push | The selected block's screen ([A block's screen](05-editing-blocks.md#a-blocks-screen)); **EXIT** there comes back here. Nothing on `MIX` and `OUT`. |
+| **Knob 1** | The selected block's volume knob; on `MIX`, the merge's value. Nothing when the first card is empty. |
+| **Knob 3** | The preset's volume. |
+| **EFX** | Turn the selected block on or off. Nothing on `MIX` and `OUT`. |
+| **EXIT** or **‹** | Back to the chain, with the block you selected here. |
+| **Knob 2**, **CTRL** | Nothing. |
+| Other buttons, footswitches | As on every screen ([What the buttons do on each screen](01-getting-around.md#what-the-buttons-do-on-each-screen)). |
+
+The screen takes a little processor time while it is open, and none when it is closed. How it measures:
+[Levels](../levels.md).
 
 ## The model list
 

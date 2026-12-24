@@ -21,3 +21,10 @@ wait:3000 press:MENU wait:400 tap:405,116 wait:600 shot:04_add
 wait:3000 press:MENU wait:400 tap:339,68 wait:300 tap:120,162 wait:600 shot:04_replace
 # save the amp as a favorite (Favorites, Save as favorite, SAVE on the name keyboard), then hold it for its actions
 wait:3000 press:MENU wait:400 tap:339,68 wait:300 tap:120,162 wait:600 drag:70,60:70,250 wait:400 tap:70,65 wait:400 tap:310,65 wait:600 press:SAVE wait:3000 long:310,94 wait:300 shot:04_favorites
+# the levels with two paths: the amp selected, Levels, a tone at the input, then the MIX column
+wait:3000 press:MENU wait:400 tap:17,72 wait:300 tap:245,162 wait:400 tap:339,68 wait:300 tap:372,162 wait:400 tone:220 wait:1500 turn:MENU:-1 wait:300 shot:04_levels_paths
+# 04_levels.png and 04_levels_before.png are not made here: the simulator does not run the original's effects, so
+# every bar but the cabinet's would be flat. They come from the firmware itself in the emulator, playing a guitar
+# recording (any dry take, 44.1 kHz, 16 bits, about -20 dBFS RMS) through preset 01A:
+#   python tools/emu.py FIRMWARE.bin --out DIR wait:3000 press:MENU wait:800 tap:372,162 wait:800 wav=GUITAR.wav
+#     play:2500 turn:MENU:4 play:400 wait:100 shot:04_levels turn:MENU:-1 play:400 wait:100 shot:04_levels_before

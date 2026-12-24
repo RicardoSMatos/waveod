@@ -8,7 +8,7 @@ qualquer ordem. [English version](../README.md).
 | [1. Primeiros passos](01-getting-around.md) | Os controles, as partes da tela, como passar de uma tela para outra, a tela sensível ao toque |
 | [2. Tocando ao vivo](02-playing-live.md) | Os modos dos footswitches (Presets, Stomp, Cenas), os bancos, a lista de presets |
 | [3. Salvar e dar nome](03-saving.md) | Salvar um preset, o teclado de nomes |
-| [4. A cadeia](04-chain.md) | Adicionar, mover e remover blocos, escolher efeitos, favoritos, duas pistas, andamento e volume |
+| [4. A cadeia](04-chain.md) | Adicionar, mover e remover blocos, escolher efeitos, favoritos, duas pistas, andamento e volume, o que cada bloco faz com o volume |
 | [5. Editando um bloco](05-editing-blocks.md) | Mudar os knobs de um efeito, o analisador de espectro, os microfones do gabinete |
 | [6. Cenas](06-scenes.md) | Quatro variações de um preset, uma em cada footswitch |
 | [7. Footswitches, pedais e MIDI](07-controls.md) | O que cada footswitch, pedal de expressão e mensagem MIDI controla |
@@ -41,6 +41,7 @@ duas línguas:
 | `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About` | MIDI, Presets, Controles, Tela, Latência, Sobre |
 | `About this pedal` | Sobre este pedal |
 | `Tempo and volume of this preset` | Tempo e volume deste preset |
+| `Levels`, `Adds`, `Takes away`, `Preset vol` | Níveis, Soma, Tira, Vol. do preset |
 | `Add an effect`, `Replace the effect`, `Favorites` | Adicionar um efeito, Trocar o efeito, Favoritos |
 | `Microphone A` | Microfone A |
 | `Save`, `Name` | Salvar, Nome |
