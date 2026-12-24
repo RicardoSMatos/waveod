@@ -221,7 +221,7 @@ def main():
         check(kinds[:2] == [(protocol.CLONE_NAM_48K, 'NAM 48k', 48000), (protocol.CLONE_NAM, 'NAM 44k', 48000)] and
               kinds[2][0] in (protocol.CLONE_EMPTY, protocol.CLONE_ORIGINAL),
               'the slots as the Studio reads them (protocol 6): %s' % [protocol.CLONE_KINDS[k] for k, _, _ in kinds])
-        check(len(slots) == 20 and (slots[15]['kind'], slots[15]['name']) == (protocol.CLONE_NAM, 'NAM slot 16') and
+        check(len(slots) == protocol.CLONE_SLOTS and (slots[15]['kind'], slots[15]['name']) == (protocol.CLONE_NAM, 'NAM slot 16') and
               len(names) == 10,
               '20 slots, slot 16 written (%s, %s); the original\'s names message still has 10' %
               (len(slots), slots[15]['name'] if len(slots) > 15 else '-'))

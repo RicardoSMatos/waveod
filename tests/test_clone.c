@@ -147,6 +147,8 @@ void test_clone_long(void)
     put32(cap, 0, CLONE_LONG_MAGIC);
     CHECK(blocks_clone_engine(cap, 0x2000) == &clone_fast_block, "a WVCL capture runs on Clone Fast");
     CHECK(clone_fast_block.flags & WVFX_ENGINE, "Clone Fast: an engine block, not listed");
+    CHECK(!block_is_nam(blocks_clone_engine(cap, 0x2000)) && !block_is_nam(0),
+          "a Clone capture, and an empty slot, are listed under Captures, not under NAM");
     CHECK(clone_long_block.flags & WVFX_ENGINE, "an engine block, not listed");
     CHECK(!blocks_clone_engine(cap, 0x80), "not in a slot too small for its header");
     cap[0x12] = 1;

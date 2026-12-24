@@ -13,6 +13,7 @@
 #include "engine/pools.h"
 #include "editor/editor.h"
 #include "fw/ir_fs.h"
+#include "fw/ir_store.h"
 #include "input/input.h"
 #include "model/rig.h"
 #include "model/sysmon.h"
@@ -54,7 +55,7 @@ static struct capture_run run SDRAM_BSS;
 int capture_job_start(int slot, int cab, const char *name, const uint8_t *dev, uint32_t dev_size,
                       uint32_t dev_latency)
 {
-    if (job.booked || job.running || slot < 0 || slot >= 20)
+    if (job.booked || job.running || slot < 0 || slot >= IR_CLONE_SLOTS)
         return -1;
     uint32_t seq = job.st.seq;
     memset(&job.st, 0, sizeof job.st);

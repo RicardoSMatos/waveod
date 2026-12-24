@@ -26,9 +26,13 @@ const struct wvfx_desc *blocks_engine(int menu, int any);
 const struct wvfx_desc *blocks_replacement(int menu);
 
 /* The engine block of a Clone item with this data (`size` bytes of its slot, 0 = none): NAM for a NAM capture
-   (engine/nam_block.c), the long IR 2 Clone for a "WVCL" capture (blocks/clone/clone_long.h), else 0 (the
-   original's Clone module). */
+   (engine/nam_block.c), Clone Fast for any other capture (blocks/clone/clone_fast.c), else 0 (nothing it can play:
+   the original's Clone module). */
 const struct wvfx_desc *blocks_clone_engine(const void *data, uint32_t size);
+
+/* the engine of a NAM capture (a Clone capture has a block of its own too: clone_fast_block) */
+extern const struct wvfx_desc nam_block;
+static inline int block_is_nam(const struct wvfx_desc *d) { return d == &nam_block; }
 
 /* Parameter k of a block, as the library's records read (lib_param). 0 = there is one. */
 int blocks_param(const struct wvfx_desc *d, int k, struct lib_param *out);

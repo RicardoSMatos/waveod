@@ -3,7 +3,7 @@
  * development command: the test signal out of FX SEND, the device's answer recorded from FX RETURN, the analysis and
  * the tuning, the Clone slot written.
  *
- * It owns the pedal for about seven minutes, the audio silent: capture_job_start only books it, capture_job_step (the
+ * It owns the pedal for about five minutes, the audio silent: capture_job_start only books it, capture_job_step (the
  * main loop's) runs it to its end. Meanwhile the looper's buffer (its loop is lost) and the module buffer pool are the
  * capture heap and the module state pool its fast area; the watchdogs are fed by the tick (safety_busy), the CPU's
  * temperature still watched, and the screen redrawn every 200 ms by the caller's hook, which shows capture_job_get.
@@ -46,7 +46,7 @@ struct cj_status {
     char name[CJ_NAME_LEN + 1];
 };
 
-/* book a capture into Clone slot `slot` (0..19) named `name`; cab: the device includes a cabinet. dev: a Clone
+/* book a capture into Clone slot `slot` (from 0, fw/ir_store.h IR_CLONE_SLOTS) named `name`; cab: the device includes a cabinet. dev: a Clone
    capture to play as the device instead of FX SEND / RETURN (dev_size bytes, copied; dev_latency samples late), or 0.
    0, or -1 when one is running. */
 int capture_job_start(int slot, int cab, const char *name, const uint8_t *dev, uint32_t dev_size,

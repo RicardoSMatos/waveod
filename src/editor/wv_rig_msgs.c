@@ -38,6 +38,7 @@
  * 4 named values (options).
  */
 #include "editor/server.h"
+#include "engine/blocks.h"
 #include "fw/bytes.h"
 #include "fw/catalog.h"
 #include "model/param_format.h"
@@ -148,7 +149,7 @@ static int kind_of(const struct catalog_item *item, int index)
 static const char *type_of(int menu, const struct catalog_item *item)
 {
     if (menu == MENU_CLONE)
-        return item->block ? "NAM" : "Capturas";
+        return block_is_nam(item->block) ? "NAM" : "Capturas";
     if (menu == MENU_IR)
         return "Usu\xC3\xA1rio";
     if (catalog_is_special(menu))

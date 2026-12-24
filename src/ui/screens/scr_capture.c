@@ -10,7 +10,7 @@
  *   - Capture (the MENU knob's ring: MENU press is it). A slot that holds something asks first (the button turns into
  *     Replace?, a second press goes ahead). The name is the next free "CAPTURE NN".
  *
- * While it captures (about seven minutes) the job owns the pedal: this screen is redrawn by its hook with the stage,
+ * While it captures (about five minutes) the job owns the pedal: this screen is redrawn by its hook with the stage,
  * a bar and the time left; EXIT stops it. Then the result, and the A/B on the new clone.
  *
  * Controls: MENU turns or knob 1 = slot, knob 2 = listen to, knob 3 = device type, MENU press = capture, EXIT or

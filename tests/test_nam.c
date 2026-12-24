@@ -212,6 +212,7 @@ static void test_block(const float *w)
     make_capture(blob, w, 44100.0f, -12.0f);
     const struct wvfx_desc *d = blocks_clone_engine(blob, IRFS_CAPTURE_SIZE);
     CHECK(d && d->menu == WVFX_CLONE && (d->flags & WVFX_ENGINE), "a capture runs on the NAM block");
+    CHECK(block_is_nam(d), "and is listed under NAM");
     CHECK(!blocks_clone_engine(blob, 0x1000), "not in a slot too small for it");
     uint8_t other[64] = {1, 2, 3};
     CHECK(!blocks_clone_engine(other, sizeof other), "other data: the original's Clone module");
