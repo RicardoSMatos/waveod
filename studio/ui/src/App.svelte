@@ -19,6 +19,8 @@
   import PresetBar from './components/PresetBar.svelte';
   import Grid from './components/Grid.svelte';
   import ParamPanel from './components/ParamPanel.svelte';
+  import LevelsPanel from './components/LevelsPanel.svelte';
+  import { levels } from './lib/levels.svelte';
   import Toast from './components/Toast.svelte';
   import Dialog from './components/Dialog.svelte';
   import PresetsScreen from './components/PresetsScreen.svelte';
@@ -133,7 +135,7 @@
       <main>
         <PresetBar />
         <Grid />
-        <ParamPanel />
+        {#if levels.open && studio.canLevels}<LevelsPanel />{:else}<ParamPanel />{/if}
       </main>
     {/if}
   </div>

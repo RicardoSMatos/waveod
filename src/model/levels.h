@@ -23,6 +23,7 @@
 #define LEVELS_LIVE_MS  400             /* no played frame for this long: the reading is held */
 #define LEVELS_SMALL_DB 0.5f            /* a change under this is nothing to speak of */
 #define LEVELS_MAX_DB   24              /* the widest scale; a larger change is drawn cut */
+#define LEVELS_KNOB_REST 0.015f         /* of a knob's range: a move up to this is no new setting */
 
 enum levels_kind { LCOL_BLOCK, LCOL_MIX, LCOL_OUT };
 enum levels_state { LEVELS_NONE, LEVELS_LIVE, LEVELS_HELD };
@@ -37,8 +38,10 @@ struct levels_col {
     int8_t lane;                        /* a block's lane (route_lane) */
     uint8_t group;                      /* enum levels_group */
     uint8_t on;                         /* a block: switched on (the others: 1) */
-    uint8_t known;                      /* db holds a reading */
+    uint8_t known;                      /* db and in_db hold a reading */
     float db;                           /* the change it makes, -99..99 */
+    float in_db;                        /* the level at its input, RMS on the PRESET meter's scale (a merge: its two
+                                           strands together; OUT: what the rows bring) */
 };
 
 struct levels {
@@ -72,3 +75,20 @@ int levels_state(const struct levels *l, uint32_t now_ms);      /* enum levels_s
 /* The last block that is on and saturates (a drive, an amp, a capture) after column `col` on its path: a change
    before it is more drive than volume. Its slot, -1 = none (or the column is no block). */
 int levels_drive_after(const struct levels *l, const struct preset *p, int col);
+
+/* The blocks, their order and where they sit: when it changes, what was measured is another chain's. */
+uint32_t levels_shape(const struct preset *p);
+
+/* Everything that sets a level (the blocks on / off, every knob, the routing's levels, the preset's volume): when
+   it changes, what was measured before is old. */
+uint32_t levels_settings(const struct preset *p);
+
+/* The same without the knobs: a change here is always a new setting. */
+uint32_t levels_switches(const struct preset *p);
+
+/* A knob of a parameter that goes from `min` to `max` went from `was` to `now`: 1 = a new setting, 0 = one step
+   of a long range (LEVELS_KNOB_REST). An expression pedal at rest moves the knob it is linked to by a step now and
+   then (the noise of its reading), and that must not start the reading again each time; what a step of 1 in 100
+   does to the level is under the reading's own tenth of a dB anyway. A switch, a list or a short range has no
+   step that small: any move of those counts. */
+int levels_knob_moved(float was, float now, float min, float max);

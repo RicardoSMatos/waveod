@@ -8,6 +8,7 @@
 #include "editor/lzo.h"
 #include "fw/ir_fs.h"
 #include "model/globals.h"
+#include "model/levels_live.h"
 #include "platform/time.h"
 #include "usb/usb_device.h"
 #include "usb/usb_midi.h"
@@ -227,6 +228,10 @@ void editor_poll(void)
 {
     link_poll();
     notify_flush();
+    /* The reading of the levels, which the Levels screen and wv_levels_msgs.c share (model/levels_live.h). The
+       main loop's own pass would be its place (app/app.c), but that runs from the ITCM, which has no room for
+       one more call; this runs from SDRAM, every pass, with or without an editor. */
+    levels_live_poll(srv.rig, time_ms());
 }
 
 void editor_capture_poll(void)

@@ -6,7 +6,7 @@ import type {
   CloneSlot, ControlsData, CtlTable, DumpDone, EqProfiles, FirmwareFile, IrFile, IrSlot, SettingChanges, SettingsReply, ModSettings, NamFile, UpdateDone,
   BackupInfo, CatalogItem, DrumPattern, DrumState, EditResult, FxLibrary, FxModule, Hello, Latency, LinkStatus, MidiPreview, ModulePick, PedalInfo, Param, PresetDetail, PresetEntry,
   PresetFile, Progress, Rig, Profile, ExportDone, PackChoice, PackItem, PackPlan, BenchModule, BenchTarget, BenchOpts, BenchResult, ReampInfo, ReampState, Meters,
-  ClipModel, Favorite, LevelPlan, LevelResult, LevelUndo, Release, WvlibList, T3kKind, T3kState, CompareResult,
+  ClipModel, Favorite, LevelPlan, LevelResult, LevelUndo, Release, WvlibList, T3kKind, T3kState, CompareResult, Levels,
 } from './types';
 
 export interface Backend {
@@ -17,6 +17,7 @@ export interface Backend {
   status(): Promise<LinkStatus>;
   retry(): Promise<void>;
   meters(): Promise<Meters | null>;      // the status bar's meters; null while the pedal is busy or too old
+  levels(): Promise<Levels | null>;      // what each block does to the level (protocol 29); null likewise
   hello(): Promise<Hello>;
   rig(): Promise<Rig>;
   block(slot: number): Promise<Param[]>;
@@ -151,6 +152,7 @@ interface PyApi {
   status(): Promise<LinkStatus>;
   retry(): Promise<null>;
   meters(): Promise<Meters | null>;
+  levels(): Promise<Levels | null>;
   hello(): Promise<Hello>;
   rig(): Promise<Rig>;
   block(slot: number): Promise<Param[]>;
@@ -280,6 +282,7 @@ class PyBackend implements Backend {
   status() { return this.api.status(); }
   async retry() { await this.api.retry(); }
   meters() { return this.api.meters(); }
+  levels() { return this.api.levels(); }
   hello() { return this.api.hello(); }
   rig() { return this.api.rig(); }
   block(slot: number) { return this.api.block(slot); }

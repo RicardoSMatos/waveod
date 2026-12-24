@@ -22,10 +22,10 @@
  * Controls: MENU turns = the column, MENU press = edit the block, EFX = the block on / off, knobs 1 and 3 as the
  * dock says, EXIT = back to the chain. Touch: tap a column = select it, drag a card = its knob.
  *
- * The audio engine measures only while this screen shows (engine/level_taps.h).
+ * The reading is model/levels_live.h's, which the PC editor shows too: the audio engine measures while this
+ * screen shows or the editor asks.
  */
-#include "engine/level_taps.h"
-#include "model/levels.h"
+#include "model/levels_live.h"
 #include "model/route.h"
 #include "platform/time.h"
 #include "ui/i18n.h"
@@ -61,21 +61,22 @@ static const uint32_t takes_of[THEME_COUNT] = { 0x5B9BF0, 0x5B9BF0, 0x5B9BF0, 0x
 static struct {
     lv_obj_t *panel;
     struct dock dock;
-    struct levels lv;
     int sel;                            /* the selected column */
     int knob;                           /* the selected block's level parameter (library order), -1 = none */
     int knob_slot;                      /* ... the slot it was looked up for */
-    uint32_t shape;                     /* the chain's shape the readings belong to */
+    uint32_t shape;                     /* the chain's shape the selection belongs to */
     uint32_t loads;
+    uint32_t rev;                       /* the reading as last drawn (levels_live_rev) */
     int state;                          /* enum levels_state as last drawn */
-    uint8_t shown;
 } s SDRAM_BSS;
+
+#define LV (levels_live())              /* the reading: the main loop keeps it (model/levels_live.c) */
 
 /* ---------------------------------------------------------------- the selection */
 
 static const struct levels_col *col_at(int i)
 {
-    return i >= 0 && i < s.lv.cols ? &s.lv.col[i] : 0;
+    return i >= 0 && i < LV->cols ? &LV->col[i] : 0;
 }
 
 static int sel_slot(void)
@@ -91,24 +92,6 @@ static int pos_of(const struct ui_ctx *ui, int slot)
         if (p->order[i] == slot)
             return i;
     return -1;
-}
-
-/* the blocks, their order and where they sit: when it changes, what was measured is another chain's */
-static uint32_t shape_of(const struct preset *p)
-{
-    uint32_t h = 2166136261u;
-#define MIX_IN(v) h = (h ^ (uint32_t)(v)) * 16777619u
-    MIX_IN(p->count);
-    MIX_IN(p->route.mode);
-    MIX_IN(p->route.split);
-    MIX_IN(p->route.merge);
-    for (int i = 0; i < PRESET_SLOTS; i++) {
-        MIX_IN(p->order[i]);
-        MIX_IN(p->slot[i].id);
-        MIX_IN(p->route.cell[i]);
-    }
-#undef MIX_IN
-    return h;
 }
 
 static int same_name(const char *a, const char *b)
@@ -152,7 +135,7 @@ static int sel_mix(void)
 
 static void select_col(struct ui_ctx *ui, int i)
 {
-    int n = s.lv.cols;
+    int n = LV->cols;
     if (n <= 0)
         return;
     s.sel = ((i % n) + n) % n;
@@ -162,10 +145,10 @@ static void select_col(struct ui_ctx *ui, int i)
     ui->rev++;
 }
 
-/* something that sets a level moved: what was measured before is old */
+/* something that sets a level moved (the main loop's next pass takes the reading as old: levels_live_poll) */
 static void moved(struct ui_ctx *ui)
 {
-    levels_restart(&s.lv);
+    (void)ui;
     ui_changed();
 }
 
@@ -178,17 +161,17 @@ struct geo {
 
 static void geo_of(struct geo *g)
 {
-    g->n = s.lv.cols > 0 ? s.lv.cols : 1;
+    g->n = LV->cols > 0 ? LV->cols : 1;
     g->rows = 0;
-    for (int i = 0; i < s.lv.cols; i++)
-        g->rows |= s.lv.col[i].group != LGRP_NONE;
+    for (int i = 0; i < LV->cols; i++)
+        g->rows |= LV->col[i].group != LGRP_NONE;
     g->half = g->rows ? HALF_ROWS : HALF;
     g->zero = PT + g->half;
     g->bottom = PT + 2 * g->half;
     g->cw = (float)(PW - OUT_GAP) / (float)g->n;
     int bw = (int)g->cw - 12;
     g->bw = bw > BAR_MAX ? BAR_MAX : bw < 8 ? 8 : bw;
-    g->k = (float)g->half / (float)(s.lv.full ? s.lv.full : 12);
+    g->k = (float)g->half / (float)(LV->full ? LV->full : 12);
 }
 
 static int col_x(const struct geo *g, int i)
@@ -295,7 +278,7 @@ static void draw(lv_event_t *e)
     int ox = pa.x1, oy = pa.y1;
     struct geo g;
     geo_of(&g);
-    int state = s.state, held = state == LEVELS_HELD, full = s.lv.full ? s.lv.full : 12;
+    int state = s.state, held = state == LEVELS_HELD, full = LV->full ? LV->full : 12;
     char buf[48];
 
     /* what the colours mean */
@@ -330,8 +313,8 @@ static void draw(lv_event_t *e)
     }
 
     /* the bars and the columns' tags */
-    for (int i = 0; i < s.lv.cols; i++) {
-        const struct levels_col *c = &s.lv.col[i];
+    for (int i = 0; i < LV->cols; i++) {
+        const struct levels_col *c = &LV->col[i];
         int cx = ox + col_x(&g, i), x = cx + ((int)g.cw - g.bw) / 2;
         if (state != LEVELS_NONE && c->on && c->known) {
             float a = c->db < 0 ? -c->db : c->db;
@@ -353,9 +336,9 @@ static void draw(lv_event_t *e)
     }
 
     /* the columns two paths (two outputs, a row of its own) hold: their name under them, a rule either side */
-    for (int i = 0; i < s.lv.cols && g.rows;) {
-        int grp = s.lv.col[i].group, j = i + 1;
-        while (j < s.lv.cols && s.lv.col[j].group == grp)
+    for (int i = 0; i < LV->cols && g.rows;) {
+        int grp = LV->col[i].group, j = i + 1;
+        while (j < LV->cols && LV->col[j].group == grp)
             j++;
         if (grp != LGRP_NONE) {
             const char *t = group_text(grp, buf, sizeof buf);
@@ -417,7 +400,6 @@ static void on_card(struct ui_ctx *ui, const struct gesture *g)
         return;
     if (g->tag == 2) {
         ui_volume_drag(ui, g);
-        levels_restart(&s.lv);
         return;
     }
     if (g->tag != 0)
@@ -425,7 +407,6 @@ static void on_card(struct ui_ctx *ui, const struct gesture *g)
     int slot = sel_slot(), mix = sel_mix();
     if (slot >= 0 && knob_of(ui) >= 0) {
         ui_param_drag(ui, slot, knob_of(ui), g);
-        levels_restart(&s.lv);
     } else if (mix >= 0) {
         if (g->first)
             start = route_param(&ui->rig->preset.route, mix);
@@ -447,35 +428,30 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     dock_create(&s.dock, root);
     for (int i = 0; i < DOCK_CELLS; i++)
         gesture_bind(s.dock.cell[i].box, on_card, i);
-    memset(&s.lv, 0, sizeof s.lv);
     s.sel = 0;
     s.knob = s.knob_slot = -1;
-    s.shown = 0;
 }
 
 static void enter(struct ui_ctx *ui)
 {
     const struct preset *p = &ui->rig->preset;
-    levels_clear(&s.lv);
-    levels_layout(&s.lv, p);
-    s.shape = shape_of(p);
+    levels_live_hold(ui->rig, time_ms());   /* the engine measures; the columns are laid out */
+    s.shape = levels_shape(p);
     s.loads = ui->rig->loads;
-    s.state = LEVELS_NONE;
+    s.rev = levels_live_rev();
+    s.state = levels_state(LV, time_ms());  /* the editor may have been looking: a reading is there */
     s.knob_slot = -2;                       /* looked up again */
     s.sel = 0;
     if (ui->sel >= 0 && ui->sel < p->count)     /* the block the chain screen had selected */
-        for (int i = 0; i < s.lv.cols; i++)
-            if (s.lv.col[i].kind == LCOL_BLOCK && s.lv.col[i].slot == p->order[ui->sel])
+        for (int i = 0; i < LV->cols; i++)
+            if (LV->col[i].kind == LCOL_BLOCK && LV->col[i].slot == p->order[ui->sel])
                 s.sel = i;
-    s.shown = 1;
-    level_taps_watch(&ui->rig->chain);
 }
 
 static void leave(struct ui_ctx *ui)
 {
     (void)ui;
-    s.shown = 0;
-    level_taps_watch(0);                    /* no cost in the audio while another screen shows */
+    levels_live_release();                  /* no cost in the audio while no one looks */
 }
 
 static void refresh_dock(struct ui_ctx *ui)
@@ -514,32 +490,32 @@ static void refresh_dock(struct ui_ctx *ui)
 static void refresh(struct ui_ctx *ui)
 {
     const struct preset *p = &ui->rig->preset;
-    uint32_t shape = shape_of(p);
+    uint32_t shape = levels_shape(p);
+    levels_live_poll(ui->rig, time_ms());   /* the columns are this preset's before they are drawn */
     if (ui->rig->loads != s.loads || shape != s.shape) {        /* another preset, or another chain */
         int reload = ui->rig->loads != s.loads;
         s.loads = ui->rig->loads;
         s.shape = shape;
-        levels_clear(&s.lv);
         s.knob_slot = -2;
         if (reload)
             s.sel = 0;
     }
-    levels_layout(&s.lv, p);
-    if (s.sel >= s.lv.cols)
-        s.sel = s.lv.cols - 1;
-    s.state = levels_state(&s.lv, time_ms());
+    if (s.sel >= LV->cols)
+        s.sel = LV->cols - 1;
+    s.rev = levels_live_rev();
+    s.state = levels_state(LV, time_ms());
 
     char note[96], in[12], out[12], name[32];
     const struct levels_col *sc = col_at(s.sel);
-    int drive = sc && sc->on ? levels_drive_after(&s.lv, p, s.sel) : -1;    /* a block that is off changes nothing */
+    int drive = sc && sc->on ? levels_drive_after(LV, p, s.sel) : -1;    /* a block that is off changes nothing */
     if (s.state == LEVELS_NONE) {
         lv_snprintf(note, sizeof note, "%s", T(MSG_LATENCY_SCR_NO_SIGNAL));
     } else if (drive >= 0) {
         ui_slot_name(ui, drive, name, sizeof name);
         lv_snprintf(note, sizeof note, T(MSG_LEVELS_BEFORE), name);
     } else {
-        db_text(in, sizeof in, s.lv.in_db, 0);
-        db_text(out, sizeof out, s.lv.preset_db, 0);
+        db_text(in, sizeof in, LV->in_db, 0);
+        db_text(out, sizeof out, LV->preset_db, 0);
         lv_snprintf(note, sizeof note, T(s.state == LEVELS_HELD ? MSG_LEVELS_TOTAL_HELD : MSG_LEVELS_TOTAL), in, out);
     }
     top_bar_sub_note(T(MSG_LEVELS_TITLE), note);
@@ -548,15 +524,10 @@ static void refresh(struct ui_ctx *ui)
     lv_obj_invalidate(s.panel);
 }
 
-/* the engine's frames as they come (ten a second while the chain plays), and the reading going from live to held */
+/* the reading as the main loop takes it (ten frames a second while the chain plays), and live turning held */
 static void tick(struct ui_ctx *ui)
 {
-    struct level_frame f;
-    uint32_t now = time_ms();
-    int changed = 0;
-    while (level_taps_read(&f))
-        changed |= levels_feed(&s.lv, &f, now);
-    if (changed || levels_state(&s.lv, now) != s.state)
+    if (levels_live_rev() != s.rev)
         ui->rev++;
 }
 

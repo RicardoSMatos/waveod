@@ -301,8 +301,12 @@ The first knob card is then the merge's own value (`Mix A / B`). `OUT` also coun
 | **Knob 2**, **CTRL** | Nothing. |
 | Other buttons, footswitches | As on every screen ([What the buttons do on each screen](01-getting-around.md#what-the-buttons-do-on-each-screen)). |
 
-The screen takes a little processor time while it is open, and none when it is closed. How it measures:
-[Levels](../levels.md).
+waveod Studio shows the same levels: `Levels`, in its preset bar, puts these bars under the chain in the place of
+the knobs, with each bar's number at its end. Click a column to select that block; the two knobs beside the bars
+are the block's own volume and `Preset vol`. Click `Levels` again for the block's other knobs.
+
+The screen takes a little processor time while it is open, and none when it is closed; the same goes for the
+Studio's view. How it measures: [Levels](../levels.md).
 
 ## The model list
 

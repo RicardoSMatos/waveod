@@ -45,6 +45,7 @@ METERS = 0x1F000028                                                 # protocol 2
 ERASE = 0x1F000029                                                  # protocol 22: a stored preset deleted
 LIVE = 0x1F00002A                                                   # protocol 23: links + modulators played unstored
 EQ_PROFILES = 0x1F00002B                                            # protocol 25: the global EQ's profiles
+LEVELS = 0x1F00002E                                                 # protocol 29: what each block does to the level
 EQ_PROFILE_COUNT = 10
 FAV_NEW = 0xFFFFFFFF
 FAV_INLINE = 0xFFFFFFFF                             # FAV_APPLY with the record in the request (protocol 19)
@@ -275,6 +276,33 @@ class Pedal:
                 preset, = struct.unpack_from('<f', r, at)
         return dict(in_peak=i, out_peak=o, preset_rms=preset, worst_ms=w, period_ms=per,
                     temp_c=None if temp != temp else round(temp, 1), core_mhz=round(mhz), pools=pools, mods=mods)
+
+    def levels(self, timeout=0.5):
+        """what each block of the edited preset does to the level (protocol 29; the pedal's Levels screen,
+        docs/levels.md): `gen`, `loads` (the rig's, as rig() gives them), `state` (0 nothing played yet, 1 live,
+        2 held: the last reading stays), `scale` (the dB the pedal's own chart goes to), `plain` (the routing is
+        one of the plain modes), `in_db` and `preset_db` (the chain's input and the preset, RMS in dB on the PRESET
+        meter's scale; None before any reading) and `cols`: one per step of the chain in the order the signal
+        passes them, {kind (0 a block, 1 a merge, 2 the outputs), slot (a block's, else -1), third (a merge: the
+        third row's), group (0 none, 1 path A, 2 path B, 3 left, 4 right, 5.. row 1..), on, db (the change it
+        makes; None without a reading), in_db (the level at its input; None likewise), drive (the slot of the last
+        drive, amp or capture after it on its path, -1 none: a change before it is more drive than volume)}.
+        The pedal measures for 1.5 s after each request: ask a few times a second while the reading shows."""
+        r = self.request(LEVELS, timeout=timeout)
+        if len(r) < 20 or len(r) < 20 + 14 * r[11]:
+            raise PedalError(tr('py.levels_short'))
+        gen, loads, state, scale, flags, n = struct.unpack_from('<IIBBBB', r)
+        level_in, preset = struct.unpack_from('<2f', r, 12)
+        cols = []
+        for k in range(n):
+            kind, slot, third, group, f, drive, db, at = struct.unpack_from('<BbBBBb2f', r, 20 + 14 * k)
+            known = bool(f & 2)
+            cols.append(dict(kind=kind, slot=slot, third=bool(third), group=group, on=bool(f & 1),
+                             db=round(db, 2) if known else None, in_db=round(at, 2) if known else None,
+                             drive=drive))
+        return dict(gen=gen, loads=loads, state=state, scale=scale, plain=bool(flags & 1),
+                    in_db=round(level_in, 2) if state else None, preset_db=round(preset, 2) if state else None,
+                    cols=cols)
 
     def clocks(self):
         """the clock tree's registers (protocol 20): `regs` = {address: (value at start-up, before the firmware

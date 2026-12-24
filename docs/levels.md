@@ -2,7 +2,8 @@
 
 A screen that shows what every block of the chain does to the level, all of them at once, to see which one to turn
 when a preset is too loud or too quiet. Opened by the `Levels` pill of the chain screen (with a block selected);
-EXIT or the back arrow returns to the chain. The user's guide to it is [Levels](manual/04-chain.md#levels) in the
+EXIT or the back arrow returns to the chain. waveod Studio shows the same reading under its chain
+([In waveod Studio](#in-waveod-studio)). The user's guide to it is [Levels](manual/04-chain.md#levels) in the
 manual; this page is how it works.
 
 ```
@@ -45,8 +46,14 @@ block that saturates on, a dB is a dB at the output.
   scale). Silence does not join it: stop playing and the last reading stays, the bars dimmed and `Held` before the
   levels. `No signal` until something is played.
 - A step that got less than −90 dB at its input has no reading (a dash).
-- Turning a knob or switching a block here starts the mean again, so what shows is the new setting's after a
-  moment of playing.
+- Anything that sets a level starts the mean again, wherever it was changed from (this screen, another one, the
+  Studio, a footswitch, a scene, an expression pedal): a knob, a block on or off, the routing's levels, the
+  preset's volume. The sums the engine was in the middle of are dropped too, so no reading holds the sound of
+  before and after. What shows is the new setting's after a moment of playing; until then the last one stays,
+  held.
+- One exception: a knob no further than 1.5 % of its range from where it was when the mean started is the same
+  setting. An expression pedal at rest moves its knob a step up and down with the noise of its reading, and that
+  would start the mean again several times a second.
 - A merge reads against its two rows together: at `Mix` 50, −6 dB when the rows have nothing in common (or one is
   silent) and −3 dB when they carry the same signal.
 - `OUT` reads the preset's level against what the rows bring to the outputs. In series that is the preset's volume
@@ -79,12 +86,42 @@ block that saturates on, a dB is a dB at the output.
   energies averaged and only then turned into dB, so a gate's or a tail's quiet stretches do not weigh more than
   the notes. The scale goes up at once and comes down only when the largest change is well inside the next one
   down.
+- **One reading for whoever shows it** (`model/levels_live.c`): the taps have one reader and one chain watched,
+  so the frames are read in one place of the main loop and the pedal's screen and the Studio look at the same
+  columns. The engine measures while someone looks: the screen from when it shows until it leaves, the Studio for
+  1.5 s after each of its requests, so an editor that stops asking, or is unplugged, stops the measuring by
+  itself. What is kept follows the preset itself and not the rig's change count: another preset or another chain
+  forgets every reading, any other setting that changes empties the window (the knobs are compared with what they
+  were when the window started, `levels_knob_moved`).
 - **Screen** (`ui/screens/scr_levels.c`): one panel drawn in a draw callback (no canvas, no object per bar).
+
+## In waveod Studio
+
+![waveod Studio: the levels under the chain, the amp selected](images/studio_levels.png)
+
+The `Levels` button of the preset bar (protocol 29 on; hidden on an older firmware) puts the same chart in the
+place of the knobs' panel, under the chain:
+
+- the columns, bars, scale, `Held` and `No signal` are the pedal's, with each bar's number at its end;
+- a click on a column selects that block in the chain too, and the other way round; pointing at a column gives
+  the levels either side of it;
+- beside the chart, what sets the level there: the selected block's level knob (the same rule as the pedal's knob
+  1; a merge's `Mix`), the block's on / off switch, and the preset's volume.
+
+The Studio draws nothing of its own: it asks the pedal for the columns four times a second while the view is open
+and the chain's tab shows (`0x1F00002E`, `editor/wv_levels_msgs.c`: per column its kind, slot, group, on / off,
+the change, the level at its input and the block that saturates after it; with the levels at the chain's input
+and at the preset, the state and the pedal's scale). Closing the view, changing tab or closing the window stops
+the requests and, 1.5 s later, the measuring.
+
+Not there yet: what each block does to the final volume when it stands before a drive or an amp (switching it off
+and measuring the output, as the mockups' "At the output" column).
 
 ## Cost
 
 - Memory: about 4.5 KB of SDRAM for the window and 0.5 KB of OCRAM for the sums; the looper's buffer gave 8192
-  samples (0.19 s in mono) for the screen's code.
+  samples (0.19 s in mono) for the screen's code. The Studio's side took about 2.2 KB more of the SDRAM (code, the
+  answer's buffer and the knobs as they were; 4.4 KB are left before the looper's buffer) and nothing of the ITCM.
 - Processor time: only with the screen open. On factory preset 01A (11 blocks, 7 on) the emulator counts 167,490
   instructions an audio block with the screen open against 159,250 with it closed: +8,240. On the pedal, same
   preset, the slowest block took about 2 points more of the block's time with the screen open (28.4 % against
@@ -93,4 +130,13 @@ block that saturates on, a dB is a dB at the output.
 ## Checks
 
 `tests/test_levels.c`: the columns of every routing, the changes of known gains, the gate, held and restarted
-readings, the scale's steps, the hand-over between the interrupt and the main loop.
+readings, the scale's steps, the hand-over between the interrupt and the main loop; and the shared reading: who
+keeps the engine measuring, the lease running out, what a changed setting, chain or preset does to it, a frame
+half summed when a setting changes, a knob a step away from where it was.
+
+`studio/tests/test_emulator.py` `levels()`, on the firmware in the ARM emulator with the real effects: the
+columns are the rig's chain, in series the changes add up to the preset's level against the input's and each
+step starts at the level the one before left, the PRESET meter reads the same, a volume changed from the PC
+shows after the next frame, a knob one step on leaves the reading going and three steps start it again, a block
+before the amp names it, the measuring stops when no one asks, and the pedal's own screen and the Studio read
+together. It plays 01D, which the tests before it leave as the factory made it.

@@ -310,8 +310,13 @@ de saída e o pan de cada linha.
 | **knob 2**, **CTRL** | Nada. |
 | Outros botões, footswitches | Como em todas as telas ([O que os botões fazem em cada tela](01-getting-around.md#o-que-os-botões-fazem-em-cada-tela)). |
 
-A tela gasta um pouco de tempo do processador enquanto está aberta, e nenhum quando está fechada. Como ela mede:
-[Níveis](../../levels.md).
+O waveod Studio mostra os mesmos níveis: `Levels`, na barra de preset dele, põe estas barras embaixo da cadeia, no
+lugar dos knobs, com o número de cada barra na ponta. Clique numa coluna para selecionar aquele bloco; os dois knobs
+ao lado das barras são o volume do próprio bloco e o `Preset vol`. Clique em `Levels` de novo para ver os outros
+knobs do bloco.
+
+A tela gasta um pouco de tempo do processador enquanto está aberta, e nenhum quando está fechada; vale o mesmo para
+a vista do Studio. Como ela mede: [Níveis](../../levels.md).
 
 ## A lista de modelos
 

@@ -1079,6 +1079,8 @@ class Studio {
   get canPick() { return (this.hello?.protocol ?? 0) >= 25 || this.link?.transport === 'demonstração'; }
   /** protocol 28: block links that flip their block (an older pedal plays them as Reversed) */
   get canToggle() { return (this.hello?.protocol ?? 0) >= 28 || this.link?.transport === 'demonstração'; }
+  /** what each block does to the level (the pedal's Levels screen; lib/levels.svelte.ts) */
+  get canLevels() { return (this.hello?.protocol ?? 0) >= 29 || this.link?.transport === 'demonstração'; }
   get canEqProfiles() { return (this.hello?.protocol ?? 0) >= 25 || this.link?.transport === 'demonstração'; }
 
   /** the stored preset deleted, asked first (the active one's unsaved edits go too); undone while its place stays

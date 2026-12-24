@@ -47,6 +47,8 @@ export const ICONS = {
   // the block clipboard: two sheets (copy), a clipboard (paste)
   copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
   compare: 'M4 4h6v16H4zM14 4h6v16h-6M14 9h6M14 14h6',
+  // the levels: bars up and down from a line
+  levels: 'M3 12h18M6 12v6M10.5 12V5M15 12V8M19.5 12v7',
   paste: 'M9 3h6v3H9zM7 4.5H5V21h14V4.5h-2M9 12h6M9 16h4',
   globe: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9',
   io: 'M3 12h5M16 12h5M18.5 9.5L21 12l-2.5 2.5M8 7h8v10H8z',

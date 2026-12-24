@@ -5,7 +5,7 @@
 import type { Backend } from './api';
 import { fxValue } from './fx.svelte';
 import { stepped, valueText } from './format';
-import { MENUS } from './menus';
+import { MENUS, menuInfo } from './menus';
 import { t, type MsgKey } from './i18n.svelte';
 import { EDIT } from './types';
 import { MOD1, PARAM as CA_PARAM, isMod } from './controls';
@@ -15,7 +15,7 @@ import type {
   CloneSlot, ControlsData, CtlBlock, CtlParam, CtlTable, DumpDone, EqProfiles, FirmwareFile, FlashArea, IrFile, IrSlot, SettingChanges, SettingsReply, ModSettings, NamFile, UpdateDone,
   BackupInfo, Block, CatalogItem, DrumPattern, DrumState, EditResult, FxLibrary, FxModule, Hello, Latency, LinkStatus, MidiPreview, ModulePick, Param, PedalInfo, PresetDetail,
   PresetEntry, PresetFile, Progress, Rig, Profile, ExportDone, PackItem, PackPlan, BenchModule, BenchTarget, BenchOpts, BenchResult, ReampInfo, ReampState, Meters,
-  Favorite, Release, WvlibItem, WvlibList, T3kKind, T3kState, CompareResult, ModNow,
+  Favorite, Release, WvlibItem, WvlibList, T3kKind, T3kState, CompareResult, ModNow, Levels, LevelsCol,
 } from './types';
 import data from './demo.json';
 
@@ -224,6 +224,59 @@ export class DemoBackend implements Backend {
              pools: [{ used: 41_216, size: 131_072 }, { used: 9_984, size: 131_072 }, { used: 158_720, size: 278_528 },
                      { used: 1_258_496, size: 7_139_328 }],
              mods: this.modsNow() };
+  }
+
+  /** the levels of a demonstration: each kind of block changes the level by what such a block usually does, the
+   *  guitar comes and goes (so the reading is held now and then); ?levels=none: nothing played yet, =live / =held:
+   *  always so (the pictures) */
+  async levels(): Promise<Levels | null> {
+    const r = this.cur();
+    const CHANGE: Record<string, number> = { DYN: -1.2, WAH: 0.8, DRV: 4.6, AMP: 10.6, CAB: -7.4, EQ: 1.4, FLT: -0.6,
+                                             MOD: -0.3, DLY: 0.9, RVB: 1.7, VOL: -3.8, NAM: 9.2 };
+    const mode = r.route.mode, { split, merge } = r.route;
+    const placed = r.blocks.filter((b) => b.cell >= 0 && b.cell < 12).sort((a, b) => a.cell - b.cell);
+    const row1 = placed.filter((b) => b.cell < 6), row2 = placed.filter((b) => b.cell >= 6);
+    const how = new URLSearchParams(location.search).get('levels');
+    const none = how === 'none';
+    const held = !none && how !== 'live' && (how === 'held' || Math.sin(Date.now() / 1000 * 0.45) < -0.75);
+    const wobble = () => (held || none ? 0 : (Math.random() - 0.5) * 0.16);
+    const cols: LevelsCol[] = [];
+    let at = -28 + wobble();
+    const input = at;
+    const block = (b: (typeof placed)[number], group: number, lvl: number): number => {
+      const tag = menuInfo(b.menu).tag;
+      const db = b.on ? (CHANGE[tag] ?? 0) + ((b.id % 7) - 3) * 0.2 + (Math.abs(CHANGE[tag] ?? 0) > 0.5 ? wobble() : 0) : 0;
+      const later = placed.filter((x) => x.on && x.cell > b.cell && ['DRV', 'AMP', 'NAM'].includes(menuInfo(x.menu).tag) &&
+                                         (mode === 0 || (x.cell < 6) === (b.cell < 6) || (b.cell < 6 && b.cell < split)));
+      cols.push({ kind: 0, slot: b.slot, third: false, group, on: b.on, db: none ? null : Math.round(db * 100) / 100,
+                  in_db: none ? null : Math.round(lvl * 100) / 100, drive: b.on && later.length ? later[later.length - 1].slot : -1 });
+      return lvl + db;
+    };
+    const join = (a: number, b: number) => 10 * Math.log10(10 ** (a / 10) + 10 ** (b / 10));
+    const step = (kind: number, db: number, lvl: number) => {
+      cols.push({ kind, slot: -1, third: false, group: 0, on: true, db: none ? null : Math.round(db * 100) / 100,
+                  in_db: none ? null : Math.round(lvl * 100) / 100, drive: -1 });
+      return lvl + db;
+    };
+    if (mode === 0) {
+      for (const b of [...row1, ...row2]) at = block(b, 0, at);
+    } else {
+      for (const b of row1.filter((x) => x.cell < split)) at = block(b, 0, at);
+      let a = at - (mode === 1 ? 3 : 0), bb = a;
+      const end = mode === 1 ? merge : 6;
+      for (const b of row1.filter((x) => x.cell >= split && x.cell < end)) a = block(b, mode === 1 ? 1 : 3, a);
+      for (const b of row2) bb = block(b, mode === 1 ? 2 : 4, bb);
+      at = join(a, bb);
+      if (mode === 1) {
+        at = step(1, -3 - (r.route.joints[3] - 50) * 0.04, at);
+        for (const b of row1.filter((x) => x.cell >= merge)) at = block(b, 0, at);
+      }
+    }
+    at = step(2, 20 * Math.log10(Math.max(r.volume, 1) / 50), at);
+    const peak = Math.max(0, ...cols.map((c) => (c.on && c.db != null ? Math.abs(c.db) : 0)));
+    return { gen: r.gen, loads: r.loads, state: none ? 0 : held ? 2 : 1, scale: peak > 18 ? 24 : peak > 12 ? 18 : 12,
+             plain: true, in_db: none ? null : Math.round(input * 100) / 100,
+             preset_db: none ? null : Math.round(at * 100) / 100, cols };
   }
 
   async hello(): Promise<Hello> {

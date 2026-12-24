@@ -20,7 +20,8 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   cima quando ele soma nível e para baixo quando ele tira, com a quantidade em dB. Toque a guitarra por um momento e
   o bloco que deixa o preset alto ou baixo demais aparece; o knob 1 passa a ser o nível desse bloco e o knob 3 o
   volume do preset, sem sair da tela. Abre pela pílula `Levels` da tela da cadeia. O looper ficou 0,19 s mais curto
-  para dar lugar a ela. Veja [Níveis](docs/manual/pt-br/04-chain.md#níveis).
+  para dar lugar a ela. O waveod Studio mostra as mesmas barras embaixo da cadeia, com o knob de nível do bloco e o
+  volume do preset ao lado: `Levels`, na barra de preset. Veja [Níveis](docs/manual/pt-br/04-chain.md#níveis).
 
 - `Toggle`, uma chave nova dentro do `Turn it on and off` de um bloco. Num footswitch, num par, numa pisada longa ou
   num footswitch externo, cada pisada passa a inverter aquele bloco, façam o que fizerem as outras ações

@@ -28,6 +28,17 @@ SDRAM_FUNC void level_taps_watch(const struct chain *c)
     level_taps_chain = c;
 }
 
+SDRAM_FUNC void level_taps_restart(void)
+{
+    const struct chain *c = level_taps_chain;
+    if (!c)
+        return;
+    level_taps_chain = 0;                   /* as level_taps_watch: nothing is summed while the rest changes */
+    lt.clear = 1;
+    lt.seen = lt.seq;
+    level_taps_chain = c;
+}
+
 SDRAM_FUNC int level_taps_read(struct level_frame *out)
 {
     uint32_t s;

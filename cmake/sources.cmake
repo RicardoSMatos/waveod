@@ -39,6 +39,7 @@ set(WAVEOD_APP_SOURCES
     editor/wv_bench_msgs.c
     editor/wv_fav_msgs.c
     editor/wv_fw_msgs.c
+    editor/wv_levels_msgs.c
     editor/wv_capture_msgs.c
     editor/global_msgs.c
     editor/link.c
@@ -112,6 +113,7 @@ set(WAVEOD_APP_SOURCES
     model/route.c
     model/route_prog.c
     model/levels.c
+    model/levels_live.c
     model/tuner.c
     ui/screens/scr_assign.c
     ui/screens/scr_browse.c
@@ -239,7 +241,7 @@ set(WAVEOD_TESTED_SOURCES
     blocks/amps/supero_od.c blocks/amps/supero_cl.c blocks/amps/calif_bass.c
     blocks/chorus.c blocks/flanger.c blocks/phaser.c blocks/rotary.c blocks/vibe.c blocks/tremolo.c blocks/delay.c
     blocks/reverb.c blocks/plate.c blocks/spring.c blocks/synth.c blocks/pro_eq.c engine/cabmic.c engine/cabmic_tables.c dsp/rfft.c dsp/spectrum.c
-    engine/scope.c engine/level_taps.c model/levels.c engine/drums.c model/drum_names.c model/drum_user.c model/favorites.c fw/wv_favorite.c engine/pools.c engine/chain_tail.c engine/chain_prog.c
+    engine/scope.c engine/level_taps.c model/levels.c model/levels_live.c engine/drums.c model/drum_names.c model/drum_user.c model/favorites.c fw/wv_favorite.c engine/pools.c engine/chain_tail.c engine/chain_prog.c
     engine/module_loader.c engine/overload.c model/param_format.c model/param_format_table.c model/route.c model/route_prog.c model/rig.c
     model/control.c model/modulation.c engine/modulators.c model/expression.c fw/preset_controls.c host/host_flash.c
     editor/lzo.c fw/ir_fs.c midi/midi.c ui/i18n.c ui/i18n_msgs.c model/tuner.c model/io_volume.c model/eq_profile.c

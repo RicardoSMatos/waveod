@@ -357,6 +357,7 @@ def main():
     live_controls(p)
     sound_editing(p)
     preset_meter(p, w)
+    levels(p, w)
     print('%d failed' % failed)
     return 1 if failed else 0
 
@@ -382,6 +383,142 @@ def preset_meter(p, w):
           'meters: MASTER top -> middle, PRESET %.1f -> %.1f dBFS, OUT %.1f -> %.1f dBFS' % (
               db(a['preset_rms']), db(b['preset_rms']), db(a['out_peak']), db(b['out_peak'])))
 
+
+def levels(p, w):
+    """protocol 29 (src/editor/wv_levels_msgs.c): what each block does to the level, the reading the pedal's Levels
+    screen shows. The pedal measures while it is asked (or while its own screen shows) and stops by itself."""
+    if p.info()['protocol'] < 29:
+        check(False, 'protocol 29: the levels')
+        return
+    # 01D: a preset the tests before leave as the factory made it, in series (the sums below are a series chain's)
+    p.load(3)
+    w.play(0.5)
+    rig = p.rig()
+    check(p.presets()[3]['place'] == 1 and rig['route']['mode'] == 0 and len(rig['order']) >= 3,
+          'levels: "%s", in series, %d blocks' % (rig['name'], len(rig['order'])))
+    lv = p.levels()
+    cols = lv['cols']
+    check(lv['state'] == 0 and lv['in_db'] is None and [c['slot'] for c in cols if c['kind'] == 0] == rig['order']
+          and cols[-1]['kind'] == 2 and lv['loads'] == rig['loads'] and all(c['db'] is None for c in cols),
+          'levels: the columns of the chain before any reading: %s' % [c['slot'] for c in cols])
+    # (the emulator's main loop sees 1 ms for each audio block of 1.45 ms: the lease below is 1.5 s of those)
+    for _ in range(5):                      # asked a few times a second, as the Studio's view does
+        w.play(0.3)
+        lv = p.levels()
+    cols = lv['cols']
+    read = [c for c in cols if c['db'] is not None]
+    check(lv['state'] == 1 and len(read) >= 2 and all(c['db'] is not None for c in cols if c['on']),
+          'levels: live, In %s, Preset %s dB: %s' % (lv['in_db'], lv['preset_db'],
+                                                    ' '.join('%+.1f' % c['db'] for c in read)))
+    # series: the changes add up to the preset's level against the input's, and each step starts where the one
+    # before it ended
+    total = sum(c['db'] for c in read)
+    check(abs(total - (lv['preset_db'] - lv['in_db'])) < 0.1,
+          'levels: the changes add up, %+.2f = %.2f - %.2f' % (total, lv['preset_db'], lv['in_db']))
+    steps = [abs(b['in_db'] - (a['in_db'] + a['db'])) for a, b in zip(read, read[1:])]
+    check(abs(read[0]['in_db'] - lv['in_db']) < 0.05 and max(steps) < 0.05,
+          'levels: each step starts at the level the one before left (%.2f dB apart at most)' % max(steps))
+    p.meters()                              # (the meters read since they were last asked)
+    w.play(0.3)
+    p.levels()
+    m = p.meters()
+    meter = 20 * math.log10(max(m['preset_rms'] or 0, 1e-12))
+    check(abs(meter - lv['preset_db']) < 1.0, 'levels: the PRESET meter reads the same, %.1f / %.1f dB' % (
+        meter, lv['preset_db']))
+
+    # the preset's volume turned from the PC: the old reading stays, held, until something is played
+    out, vol = cols[-1]['db'], 50 if rig['volume'] != 50 else 40
+    was = 20 * math.log10(max(rig['volume'], 1) / 50)
+    p.edit(PR.EDIT_VOLUME, vol)
+    lv = p.levels()
+    check(lv['state'] == 2 and abs(lv['cols'][-1]['db'] - out) < 0.01 and abs(out - was) < 0.1,
+          'levels: a setting changed, the reading held: OUT %+.2f at volume %d' % (out, rig['volume']))
+    w.play(0.3)
+    lv = p.levels()
+    now = 20 * math.log10(vol / 50)
+    check(lv['state'] == 1 and abs(lv['cols'][-1]['db'] - now) < 0.2,
+          'levels: and the next frame is the new one: OUT %+.2f at volume %d' % (lv['cols'][-1]['db'], vol))
+    # a knob one step of a long range away is the same setting (an expression pedal at rest moves its knob so):
+    # the reading goes on; further than that it is a new one, and starts again
+    at = next(k for k, c in enumerate(cols) if c['kind'] == 0 and c['on'])
+    slot = cols[at]['slot']
+    q = next((q for q in p.block(slot) if not q['options'] and not q['synced'] and q['step'] > 0 and
+              (q['max'] - q['min']) / q['step'] >= 100 and q['value'] + 3 * q['step'] <= q['max']), None)
+    if q is None:
+        check(False, 'levels: block %d has no knob of a hundred steps' % slot)
+    else:
+        w.play(0.3)
+        p.levels()
+        p.edit(PR.EDIT_PARAM, slot, q['k'], 0, q['value'] + q['step'])
+        one = p.levels()['state']
+        w.play(0.3)
+        p.levels()
+        p.edit(PR.EDIT_PARAM, slot, q['k'], 0, q['value'] + 3 * q['step'])
+        three = p.levels()['state']
+        check(one == 1 and three == 2, 'levels: %s of block %d one step on, the reading goes on (%d); three steps, '
+              'it starts again (%d)' % (q['name'], slot, one, three))
+        p.edit(PR.EDIT_PARAM, slot, q['k'], 0, q['value'])
+        w.play(0.3)
+        p.levels()
+    # a block switched off is told so
+    slot = cols[at]['slot']
+    p.edit(PR.EDIT_ON, slot, 0)
+    lv = p.levels()
+    check(not lv['cols'][at]['on'] and lv['cols'][at]['drive'] == -1 and
+          [c['on'] for c in lv['cols'][at + 1:]] == [c['on'] for c in cols[at + 1:]], 'levels: block %d off' % slot)
+    p.edit(PR.EDIT_ON, slot, 1)
+
+    # a block before the amp changes the drive more than the volume: its column names the amp (01D's drive is off,
+    # and says nothing; switched on, it does)
+    order, by = rig['order'], {b['slot']: b for b in rig['blocks']}
+    first = order[0]
+    amp = next((s for s in reversed(order[1:]) if by[s]['on'] and by[s]['menu'] in (3, 4)), None)
+    if amp is None:
+        check(False, 'levels: no amp after block %d' % first)
+    else:
+        p.edit(PR.EDIT_ON, first, 0)
+        off = {c['slot']: c['drive'] for c in p.levels()['cols'] if c['kind'] == 0}
+        p.edit(PR.EDIT_ON, first, 1)
+        on = {c['slot']: c['drive'] for c in p.levels()['cols'] if c['kind'] == 0}
+        check(off[first] == -1 and on[first] == amp and all(on[s] == -1 for s in order[order.index(amp):]),
+              'levels: %s before %s, more drive than volume; off, or after it, not' % (
+                  by[first]['name'], by[amp]['name']))
+        p.edit(PR.EDIT_ON, first, 1 if by[first]['on'] else 0)
+    # no one asks: the pedal stops measuring, and a new look starts from nothing
+    w.play(3.0)
+    lv = p.levels()
+    check(lv['state'] == 0 and all(c['db'] is None for c in lv['cols']), 'levels: left alone for 2 s, a new look is empty')
+
+    # the pedal's own Levels screen (MENU, the Levels pill): it keeps the engine measuring, and both read the same
+    for _ in range(3):
+        p.controls(buttons=['EXIT'])
+        w.play(0.1)
+        p.controls()
+        w.play(0.3)
+    p.controls(buttons=['MENU'])
+    w.play(0.1)
+    p.controls()
+    w.play(0.8)
+    p.controls(touch=(372, 162))
+    w.play(0.1)
+    p.controls(touch=False)
+    w.play(3.0)                             # the screen alone: no request for longer than the lease
+    lv = p.levels()
+    check(lv['state'] == 1 and all(c['db'] is not None for c in lv['cols'] if c['on']),
+          'levels: the pedal\'s screen measures by itself, the Studio joins its reading: %s' % ' '.join(
+              '%+.1f' % c['db'] for c in lv['cols'] if c['db'] is not None))
+    p.controls(buttons=['EXIT'])            # back to the chain: the screen let go, the request above still holds
+    w.play(0.1)
+    p.controls()
+    w.play(0.5)
+    check(p.levels()['state'] == 1, 'levels: the screen left, the Studio still reads')
+    w.play(3.0)
+    check(p.levels()['state'] == 0, 'levels: and with no one asking it stops')
+    p.controls(buttons=['EXIT'])
+    w.play(0.1)
+    p.controls()
+    p.load(0)
+    w.play(2.5)                             # the last request's lease runs out: nothing left measuring
 
 def sound_editing(p):
     """protocol 24: the scenes' blocks and values in the rig, EDIT_SCENE_FILL, the modulated parameters in the meters,

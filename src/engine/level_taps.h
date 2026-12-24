@@ -40,6 +40,10 @@ struct level_frame {
 /* Main loop: measure chain `c` from its next block on (0 = stop). The sums start afresh. */
 void level_taps_watch(const struct chain *c);
 
+/* Main loop: the sums start afresh and what was handed over is dropped (a setting changed: a frame that holds the
+   sound of before and after would read neither). */
+void level_taps_restart(void);
+
 /* Main loop: the frame handed over since the last call; 0 = none. */
 int level_taps_read(struct level_frame *out);
 

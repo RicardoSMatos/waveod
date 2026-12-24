@@ -635,6 +635,21 @@ class Api:
         finally:
             self._lock.release()
 
+    def levels(self):
+        """what each block does to the level (protocol.levels), or None: no pedal, one older than protocol 29, or
+        another call has it (the levels view asks a few times a second, like the meters: never queued)"""
+        if self._pedal is None or self._updating or (self._info or {}).get('protocol', 0) < 29:
+            return None
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            pedal = self._pedal
+            return pedal.levels() if pedal is not None else None
+        except Exception:                           # noqa: BLE001 - the link's own watch tells when it is gone
+            return None
+        finally:
+            self._lock.release()
+
     def hello(self):
         if self._emu:
             self._booted.wait()

@@ -540,6 +540,30 @@ export interface Meters {
   /** protocol 24: the parameters the modulators move, as the chain plays them now */
   mods?: ModNow[] | null;
 }
+/** a step of the chain and what it does to the level (protocol.levels; the pedal's Levels screen, docs/levels.md) */
+export interface LevelsCol {
+  kind: number;                        // 0 a block, 1 a merge, 2 the outputs
+  slot: number;                        // a block's, else -1
+  third: boolean;                      // a merge: the third row's
+  group: number;                       // 0 none, 1 path A, 2 path B, 3 left, 4 right, 5.. row 1..
+  on: boolean;
+  db: number | null;                   // the change it makes, dB; null without a reading
+  in_db: number | null;                // the level at its input, dB on the PRESET meter's scale; null likewise
+  /** the slot of the last drive, amp or capture after it on its path, -1 none: a change before it is more drive
+   *  than volume */
+  drive: number;
+}
+/** what each block of the edited preset does to the level, the mean of the last 3 s played (protocol 29) */
+export interface Levels {
+  gen: number; loads: number;
+  state: number;                       // 0 nothing played yet, 1 live, 2 held: the last reading stays
+  scale: number;                       // the dB the pedal's own chart goes to
+  plain: boolean;
+  in_db: number | null;                // the chain's input and the preset, dB on the PRESET meter's scale
+  preset_db: number | null;
+  cols: LevelsCol[];                   // in the order the signal passes them
+}
+
 /** a modulated parameter (protocol.meters): knob = its knob position (Param.knob); off / on = the values at the
  *  modulator's 0 and 1 (the range it sweeps) */
 export interface ModNow { mod: number; slot: number; knob: number; value: number; off: number; on: number }

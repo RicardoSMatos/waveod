@@ -110,6 +110,7 @@
   "studio.py.bad_info": "unerwartete Antwort auf die Info-Anfrage",
   "studio.py.flash_status_short": "kurze Antwort auf die Flash-Status-Anfrage (Protokoll 13?)",
   "studio.py.clocks_short": "kurze Antwort auf die Takt-Anfrage (Protokoll 20?)",
+  "studio.py.levels_short": "kurze Antwort auf die Anfrage der Pegel (Protokoll 29?)",
   "studio.py.meters_short": "kurze Antwort auf die Anfrage der Pegelanzeigen (Protokoll 21?)",
   "studio.py.lock_test_short": "kurze Antwort auf den Sperrtest",
   "studio.py.get_failed": "das Pedal hat Preset {n} nicht geliefert",

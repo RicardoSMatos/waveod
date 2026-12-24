@@ -90,6 +90,7 @@ void levels_layout(struct levels *l, const struct preset *p)
         if (i < l->cols && old->kind == col[i].kind && old->slot == col[i].slot && old->mix == col[i].mix) {
             col[i].known = old->known;
             col[i].db = old->db;
+            col[i].in_db = old->in_db;
         }
     }
     memcpy(l->col, col, sizeof(struct levels_col) * (unsigned)n);
@@ -167,7 +168,8 @@ static void work_out(struct levels *l)
             in = s.outs;
             out = s.preset;
         }
-        c->known = rms_db(in, samples) > LEVELS_FLOOR_DB;
+        c->in_db = rms_db(in, samples);
+        c->known = c->in_db > LEVELS_FLOOR_DB;
         c->db = c->known ? db_of(out, in) : 0.0f;
     }
     l->in_db = rms_db(s.in, samples);
@@ -214,4 +216,51 @@ int levels_drive_after(const struct levels *l, const struct preset *p, int col)
             found = d->slot;
     }
     return found;
+}
+
+/* (kept out of line and small: unrolled into its callers at -O3, this was 6 KB of the SDRAM's code) */
+__attribute__((noinline, minsize)) static uint32_t fnv(uint32_t h, const void *data, unsigned n)
+{
+    const uint8_t *b = data;
+    while (n--)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+
+__attribute__((noinline, minsize)) uint32_t levels_shape(const struct preset *p)
+{
+    uint32_t h = 2166136261u;
+    h = fnv(h, &p->count, sizeof p->count);
+    h = fnv(h, &p->route.mode, sizeof p->route.mode);
+    h = fnv(h, &p->route.split, sizeof p->route.split);
+    h = fnv(h, &p->route.merge, sizeof p->route.merge);
+    h = fnv(h, p->order, sizeof p->order);
+    h = fnv(h, p->route.cell, sizeof p->route.cell);
+    for (int i = 0; i < PRESET_SLOTS; i++)
+        h = fnv(h, &p->slot[i].id, sizeof p->slot[i].id);
+    return h;
+}
+
+__attribute__((noinline, minsize)) uint32_t levels_switches(const struct preset *p)
+{
+    uint32_t h = 2166136261u;
+    h = fnv(h, &p->volume, sizeof p->volume);
+    h = fnv(h, &p->pan, sizeof p->pan);
+    for (int i = 0; i < PRESET_SLOTS; i++)          /* field by field: the struct's padding is not the preset's */
+        h = fnv(h, &p->slot[i].on, sizeof p->slot[i].on);
+    return fnv(h, &p->route, sizeof p->route);
+}
+
+__attribute__((noinline, minsize)) uint32_t levels_settings(const struct preset *p)
+{
+    uint32_t h = levels_switches(p);
+    for (int i = 0; i < PRESET_SLOTS; i++)
+        h = fnv(h, p->slot[i].knobs, sizeof p->slot[i].knobs);
+    return h;
+}
+
+int levels_knob_moved(float was, float now, float min, float max)
+{
+    float d = now < was ? was - now : now - was, range = max - min;
+    return range <= 0.0f || d > range * LEVELS_KNOB_REST;
 }

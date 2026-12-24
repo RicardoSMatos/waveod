@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import LevelField from './LevelField.svelte';
   import { ctl } from '../lib/ctl.svelte';
+  import { levels } from '../lib/levels.svelte';
   import { scrollTo } from '../lib/floating';
   import { presetLabel, studio } from '../lib/store.svelte';
   import { t, isAny } from '../lib/i18n.svelte';
@@ -180,6 +181,13 @@
           title={t('preset.compare_title')} aria-label={t('preset.compare_title')}>
     <Icon name="compare" size={16} stroke={1.9} /> <span class="ptext">{t('preset.compare')}</span>
   </button>
+  {#if studio.canLevels}
+    <!-- what each block does to the level, in the place of the knobs' panel (LevelsPanel.svelte) -->
+    <button class="pill" class:on={levels.open} aria-pressed={levels.open} disabled={!rig}
+            onclick={() => levels.show(!levels.open)} title={t('levels.pill_title')} aria-label={t('levels.title')}>
+      <Icon name="levels" size={16} stroke={1.9} /> <span class="ptext">{t('levels.title')}</span>
+    </button>
+  {/if}
 
   <div class="levels">
     <!-- the preset's own BPM; under the global tempo it is kept for when that is off (the pedal's BPM knob too) -->
@@ -306,6 +314,9 @@
   .pill :global(svg) { color: var(--second); }
   .pill:hover:not(:disabled) { background: var(--raised); }
   .pill:disabled { color: var(--faint); cursor: default; }
+  /* a view that is on: the button raised, as a segment's picked one */
+  .pill.on { background: var(--picked); }
+  .pill.on :global(svg) { color: var(--primary); }
   .save { background: var(--accent); color: var(--on-fill); }
   .save :global(svg) { color: var(--on-fill); }
   .save:hover:not(:disabled) { background: var(--accent-hover); }

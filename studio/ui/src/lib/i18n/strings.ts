@@ -146,6 +146,7 @@ export type MsgKey =
   | 'py.bad_info'
   | 'py.flash_status_short'
   | 'py.clocks_short'
+  | 'py.levels_short'
   | 'py.meters_short'
   | 'py.lock_test_short'
   | 'py.get_failed'
@@ -1283,6 +1284,24 @@ export type MsgKey =
   | 'preset.duplicate_title'
   | 'preset.copy_to'
   | 'preset.export'
+  | 'levels.title'
+  | 'levels.pill_title'
+  | 'levels.adds'
+  | 'levels.takes'
+  | 'levels.total'
+  | 'levels.held'
+  | 'levels.no_signal'
+  | 'levels.play'
+  | 'levels.before'
+  | 'levels.preset_vol'
+  | 'levels.outputs'
+  | 'levels.left'
+  | 'levels.right'
+  | 'levels.no_knob'
+  | 'levels.out_note'
+  | 'levels.reads'
+  | 'levels.none'
+  | 'levels.chart_aria'
   | 'preset.compare'
   | 'preset.compare_title'
   | 'cmp.kicker'
@@ -2097,6 +2116,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.bad_info": "unexpected answer to the information request",
     "py.flash_status_short": "short answer to the flash status request (protocol 13?)",
     "py.clocks_short": "short answer to the clocks request (protocol 20?)",
+    "py.levels_short": "short answer to the levels request (protocol 29?)",
     "py.meters_short": "short answer to the meters request (protocol 21?)",
     "py.lock_test_short": "short answer to the lock test",
     "py.get_failed": "the pedal did not return preset {n}",
@@ -3234,6 +3254,24 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "preset.duplicate_title": "A copy in the next empty place",
     "preset.copy_to": "Copy to…",
     "preset.export": "Export…",
+    "levels.title": "Levels",
+    "levels.pill_title": "What each block does to the volume, to see which one to turn",
+    "levels.adds": "Adds",
+    "levels.takes": "Takes away",
+    "levels.total": "In {in} · Preset {out} dB",
+    "levels.held": "Held",
+    "levels.no_signal": "No signal",
+    "levels.play": "Play: the levels show while the guitar sounds",
+    "levels.before": "Before {name}: more drive than volume",
+    "levels.preset_vol": "Preset vol",
+    "levels.outputs": "Output",
+    "levels.left": "Left",
+    "levels.right": "Right",
+    "levels.no_knob": "This block has no level knob",
+    "levels.out_note": "The outputs: the preset's volume sets their level",
+    "levels.reads": "{in} dB in, {out} dB out",
+    "levels.none": "Nothing reaches it",
+    "levels.chart_aria": "What each step of the chain does to the level",
     "preset.compare": "Compare…",
     "preset.compare_title": "Compare this preset with another, or with the edits playing now",
     "cmp.kicker": "Compare presets",
@@ -4047,6 +4085,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.bad_info": "resposta inesperada ao pedido de informações",
     "py.flash_status_short": "resposta curta ao pedido do estado da flash (protocolo 13?)",
     "py.clocks_short": "resposta curta ao pedido dos clocks (protocolo 20?)",
+    "py.levels_short": "resposta curta ao pedido dos níveis (protocolo 29?)",
     "py.meters_short": "resposta curta ao pedido dos medidores (protocolo 21?)",
     "py.lock_test_short": "resposta curta ao teste da trava",
     "py.get_failed": "o pedal não devolveu o preset {n}",
@@ -5184,6 +5223,24 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "preset.duplicate_title": "Uma cópia no próximo lugar vazio",
     "preset.copy_to": "Copiar para…",
     "preset.export": "Exportar…",
+    "levels.title": "Níveis",
+    "levels.pill_title": "O que cada bloco faz com o volume, para ver em qual mexer",
+    "levels.adds": "Soma",
+    "levels.takes": "Tira",
+    "levels.total": "Entrada {in} · Preset {out} dB",
+    "levels.held": "Retido",
+    "levels.no_signal": "Sem sinal",
+    "levels.play": "Toque: os níveis aparecem enquanto a guitarra soa",
+    "levels.before": "Antes de {name}: mais drive do que volume",
+    "levels.preset_vol": "Vol. do preset",
+    "levels.outputs": "Saída",
+    "levels.left": "Esquerda",
+    "levels.right": "Direita",
+    "levels.no_knob": "Este bloco não tem knob de nível",
+    "levels.out_note": "As saídas: o volume do preset define o nível delas",
+    "levels.reads": "{in} dB na entrada, {out} dB na saída",
+    "levels.none": "Nada chega até ele",
+    "levels.chart_aria": "O que cada etapa da cadeia faz com o nível",
     "preset.compare": "Comparar…",
     "preset.compare_title": "Comparar este preset com outro, ou com a edição que está tocando",
     "cmp.kicker": "Comparar presets",
@@ -5997,6 +6054,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.bad_info": "respuesta inesperada a la solicitud de información",
     "py.flash_status_short": "respuesta corta a la solicitud del estado de la flash (¿protocolo 13?)",
     "py.clocks_short": "respuesta corta a la solicitud de los relojes (¿protocolo 20?)",
+    "py.levels_short": "respuesta corta a la petición de los niveles (¿protocolo 29?)",
     "py.meters_short": "respuesta corta a la petición de los medidores (¿protocolo 21?)",
     "py.lock_test_short": "respuesta corta a la prueba del bloqueo",
     "py.get_failed": "el pedal no devolvió el preset {n}",
@@ -7134,6 +7192,24 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "preset.duplicate_title": "Una copia en el siguiente lugar vacío",
     "preset.copy_to": "Copiar a…",
     "preset.export": "Exportar…",
+    "levels.title": "Niveles",
+    "levels.pill_title": "Lo que cada bloque hace con el volumen, para ver cuál ajustar",
+    "levels.adds": "Suma",
+    "levels.takes": "Quita",
+    "levels.total": "Entrada {in} · Preset {out} dB",
+    "levels.held": "Retenido",
+    "levels.no_signal": "Sin señal",
+    "levels.play": "Toca: los niveles aparecen mientras suena la guitarra",
+    "levels.before": "Antes de {name}: más drive que volumen",
+    "levels.preset_vol": "Vol. del preset",
+    "levels.outputs": "Salida",
+    "levels.left": "Izquierda",
+    "levels.right": "Derecha",
+    "levels.no_knob": "Este bloque no tiene control de nivel",
+    "levels.out_note": "Las salidas: el volumen del preset fija su nivel",
+    "levels.reads": "{in} dB a la entrada, {out} dB a la salida",
+    "levels.none": "No le llega nada",
+    "levels.chart_aria": "Lo que cada etapa de la cadena hace con el nivel",
     "preset.compare": "Comparar…",
     "preset.compare_title": "Comparar este preset con otro, o con la edición que está sonando",
     "cmp.kicker": "Comparar presets",
@@ -7947,6 +8023,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.bad_info": "unerwartete Antwort auf die Info-Anfrage",
     "py.flash_status_short": "kurze Antwort auf die Flash-Status-Anfrage (Protokoll 13?)",
     "py.clocks_short": "kurze Antwort auf die Takt-Anfrage (Protokoll 20?)",
+    "py.levels_short": "kurze Antwort auf die Anfrage der Pegel (Protokoll 29?)",
     "py.meters_short": "kurze Antwort auf die Anfrage der Pegelanzeigen (Protokoll 21?)",
     "py.lock_test_short": "kurze Antwort auf den Sperrtest",
     "py.get_failed": "das Pedal hat Preset {n} nicht geliefert",
@@ -9084,6 +9161,24 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "preset.duplicate_title": "Eine Kopie am nächsten freien Platz",
     "preset.copy_to": "Kopieren nach…",
     "preset.export": "Exportieren…",
+    "levels.title": "Pegel",
+    "levels.pill_title": "Was jeder Block mit der Lautstärke macht: so sieht man, an welchem zu drehen ist",
+    "levels.adds": "Hebt an",
+    "levels.takes": "Senkt ab",
+    "levels.total": "Ein {in} · Preset {out} dB",
+    "levels.held": "Gehalten",
+    "levels.no_signal": "Kein Signal",
+    "levels.play": "Spielen: die Pegel erscheinen, solange die Gitarre klingt",
+    "levels.before": "Vor {name}: mehr Drive als Lautstärke",
+    "levels.preset_vol": "Preset-Vol.",
+    "levels.outputs": "Ausgang",
+    "levels.left": "Links",
+    "levels.right": "Rechts",
+    "levels.no_knob": "Dieser Block hat keinen Pegelregler",
+    "levels.out_note": "Die Ausgänge: die Preset-Lautstärke bestimmt ihren Pegel",
+    "levels.reads": "{in} dB am Eingang, {out} dB am Ausgang",
+    "levels.none": "Es kommt nichts an",
+    "levels.chart_aria": "Was jede Stufe der Kette mit dem Pegel macht",
     "preset.compare": "Vergleichen…",
     "preset.compare_title": "Dieses Preset mit einem anderen vergleichen, oder mit den Änderungen, die gerade spielen",
     "cmp.kicker": "Presets vergleichen",
@@ -9897,6 +9992,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.bad_info": "risposta inattesa alla richiesta di informazioni",
     "py.flash_status_short": "risposta troppo corta alla richiesta dello stato della flash (protocollo 13?)",
     "py.clocks_short": "risposta troppo corta alla richiesta dei clock (protocollo 20?)",
+    "py.levels_short": "risposta breve alla richiesta dei livelli (protocollo 29?)",
     "py.meters_short": "risposta breve alla richiesta degli indicatori (protocollo 21?)",
     "py.lock_test_short": "risposta troppo corta al test del blocco",
     "py.get_failed": "il pedale non ha restituito il preset {n}",
@@ -11034,6 +11130,24 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "preset.duplicate_title": "Una copia nel prossimo posto vuoto",
     "preset.copy_to": "Copia in…",
     "preset.export": "Esporta…",
+    "levels.title": "Livelli",
+    "levels.pill_title": "Cosa fa ogni blocco al volume, per vedere quale regolare",
+    "levels.adds": "Aggiunge",
+    "levels.takes": "Toglie",
+    "levels.total": "Ingresso {in} · Preset {out} dB",
+    "levels.held": "Tenuto",
+    "levels.no_signal": "Nessun segnale",
+    "levels.play": "Suona: i livelli appaiono mentre la chitarra suona",
+    "levels.before": "Prima di {name}: più drive che volume",
+    "levels.preset_vol": "Vol. preset",
+    "levels.outputs": "Uscita",
+    "levels.left": "Sinistra",
+    "levels.right": "Destra",
+    "levels.no_knob": "Questo blocco non ha una manopola di livello",
+    "levels.out_note": "Le uscite: il volume del preset ne fissa il livello",
+    "levels.reads": "{in} dB in ingresso, {out} dB in uscita",
+    "levels.none": "Non gli arriva nulla",
+    "levels.chart_aria": "Cosa fa ogni passo della catena al livello",
     "preset.compare": "Confronta…",
     "preset.compare_title": "Confronta questo preset con un altro, o con le modifiche che stanno suonando",
     "cmp.kicker": "Confronta preset",
