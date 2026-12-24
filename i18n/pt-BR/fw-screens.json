@@ -297,5 +297,13 @@
   "fw.capture.err_memory": "Sem memória para uma captura.",
   "fw.capture.cancelled": "Nada foi salvo: o slot continua como estava.",
   "fw.capture.auto_name": "CAPTURA %02d",
-  "fw.name.bar_clone": "Nome do Clone %d"
+  "fw.name.bar_clone": "Nome do Clone %d",
+  "fw.levels.title": "Níveis",
+  "fw.levels.adds": "Soma",
+  "fw.levels.takes": "Tira",
+  "fw.levels.total": "Entrada %s · Preset %s dB",
+  "fw.levels.total_held": "Retido · Entrada %s · Preset %s dB",
+  "fw.levels.play": "Toque: os níveis aparecem enquanto a guitarra soa",
+  "fw.levels.before": "Antes de %s: mais drive do que volume",
+  "fw.levels.preset_vol": "Vol. do preset"
 }

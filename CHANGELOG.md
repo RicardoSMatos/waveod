@@ -16,6 +16,12 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 - The menu has two new cards: `Volumes`, the level of every jack, and `Utilities`, where the looper, the drum machine
   and the latency test now are, with the capture. The footswitches and buttons that open them are the same.
 
+- `Levels`, a new screen that shows what every block does to the volume, all of them at once: one bar per block,
+  up when it adds level and down when it takes level away, with the amount in dB. Play for a moment and the block
+  that makes a preset too loud or too quiet stands out; knob 1 is then that block's level and knob 3 the preset's
+  volume, without leaving the screen. Opened by the `Levels` pill of the chain screen. The looper is 0.19 s
+  shorter to make room for it. See [Levels](docs/manual/04-chain.md#levels).
+
 - `Toggle`, a new switch under a block's `Turn it on and off`. On a footswitch, a pair, a long press or an external
   footswitch, each press then flips that block, whatever the key's other actions do: two blocks on `Toggle`, one on
   and one off, swap at each press. On a MIDI control change, each value from 64 up flips the block and

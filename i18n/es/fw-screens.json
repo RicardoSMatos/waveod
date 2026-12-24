@@ -297,5 +297,13 @@
   "fw.capture.err_memory": "No hay memoria para una captura.",
   "fw.capture.cancelled": "No se guardó nada: la ranura sigue como estaba.",
   "fw.capture.auto_name": "CAPTURA %02d",
-  "fw.name.bar_clone": "Nombre de Clone %d"
+  "fw.name.bar_clone": "Nombre de Clone %d",
+  "fw.levels.title": "Niveles",
+  "fw.levels.adds": "Suma",
+  "fw.levels.takes": "Quita",
+  "fw.levels.total": "Entrada %s · Preset %s dB",
+  "fw.levels.total_held": "Retenido · Entrada %s · Preset %s dB",
+  "fw.levels.play": "Toca: los niveles aparecen mientras suena la guitarra",
+  "fw.levels.before": "Antes de %s: más drive que volumen",
+  "fw.levels.preset_vol": "Vol. del preset"
 }

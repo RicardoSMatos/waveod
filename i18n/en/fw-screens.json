@@ -297,5 +297,13 @@
   "fw.capture.err_memory": "Not enough memory for a capture.",
   "fw.capture.cancelled": "Nothing was saved: the slot is as it was.",
   "fw.capture.auto_name": "CAPTURE %02d",
-  "fw.name.bar_clone": "Clone %d name"
+  "fw.name.bar_clone": "Clone %d name",
+  "fw.levels.title": "Levels",
+  "fw.levels.adds": "Adds",
+  "fw.levels.takes": "Takes away",
+  "fw.levels.total": "In %s · Preset %s dB",
+  "fw.levels.total_held": "Held · In %s · Preset %s dB",
+  "fw.levels.play": "Play: the levels show while the guitar sounds",
+  "fw.levels.before": "Before %s: more drive than volume",
+  "fw.levels.preset_vol": "Preset vol"
 }

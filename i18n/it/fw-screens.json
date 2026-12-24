@@ -297,5 +297,13 @@
   "fw.capture.err_memory": "Memoria insufficiente per una cattura.",
   "fw.capture.cancelled": "Non è stato salvato nulla: lo slot è com'era.",
   "fw.capture.auto_name": "CATTURA %02d",
-  "fw.name.bar_clone": "Nome del Clone %d"
+  "fw.name.bar_clone": "Nome del Clone %d",
+  "fw.levels.title": "Livelli",
+  "fw.levels.adds": "Aggiunge",
+  "fw.levels.takes": "Toglie",
+  "fw.levels.total": "Ingresso %s · Preset %s dB",
+  "fw.levels.total_held": "Tenuto · Ingresso %s · Preset %s dB",
+  "fw.levels.play": "Suona: i livelli appaiono mentre la chitarra suona",
+  "fw.levels.before": "Prima di %s: più drive che volume",
+  "fw.levels.preset_vol": "Vol. preset"
 }

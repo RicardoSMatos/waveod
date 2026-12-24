@@ -6,6 +6,7 @@
 #include "engine/drums.h"
 #include "engine/capture_monitor.h"
 #include "engine/latency.h"
+#include "engine/level_taps.h"
 #include "engine/looper.h"
 #include "engine/overload.h"
 #include "engine/scope.h"
@@ -818,6 +819,7 @@ static void post_chain(int frames, int spill)
     }
     eng.level_l = pl;
     eng.level_r = pr;
+    level_taps_preset(io, frames);                  /* the Levels screen: the preset at its own level */
     if (spill)                                      /* the tails, at their own preset's level */
         for (int i = 0; i < 2 * frames; i++)
             io[i] += eng.spill_mix[i];

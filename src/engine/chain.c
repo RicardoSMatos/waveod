@@ -1,6 +1,7 @@
 #include "engine/chain.h"
 #include "engine/module_call.h"
 #include "engine/pools.h"
+#include "engine/level_taps.h"
 #include "engine/scope.h"
 #include "platform/audio.h"
 #include "platform/flash.h"
@@ -242,6 +243,9 @@ static void run(struct chain *c, struct chain_slot *s, float *io, float *aux, fl
     int tap = scope_taps(c, (int)(s - c->slot)) && frames <= AUDIO_FRAMES;  /* the spectrum analyser's */
     if (tap)
         memcpy(before, io, sizeof(float) * 2 * (unsigned)frames);
+    int lv = level_taps_on();               /* the Levels screen: this block's input and output */
+    if (lv)
+        level_taps_slot((int)(s - c->slot), 0, io, frames);
     if (s->block) {
         struct wvfx_io b = { io, aux, extra[0], extra[1], s->knobs, c->beat_ms, (uint16_t)frames, s->enabled, 0 };
         uint32_t t0 = time_cycles();
@@ -254,6 +258,8 @@ static void run(struct chain *c, struct chain_slot *s, float *io, float *aux, fl
     }
     if (tap)
         scope_push(before, 2, io, 2, frames);
+    if (lv)
+        level_taps_slot((int)(s - c->slot), 1, io, frames);
     if (c->watch >> (s - c->slot) & 1u) {
         float peak = c->watch_peak;
         for (int k = 0; k < 2 * frames; k++) {
@@ -375,7 +381,16 @@ static void ramps(struct chain *c)
     }
 }
 
+static void process(struct chain *c, float *io, float *aux, float **extra, int frames, int no_cab);
+
 void chain_process(struct chain *c, float *io, float *aux, float **extra, int frames, int no_cab)
+{
+    level_taps_begin(c, io, frames);        /* the Levels screen measures this chain, or not */
+    process(c, io, aux, extra, frames, no_cab);
+    level_taps_end(io, frames);
+}
+
+static void process(struct chain *c, float *io, float *aux, float **extra, int frames, int no_cab)
 {
     if (c->profile_reset) {
         for (int i = 0; i < PRESET_SLOTS; i++) {

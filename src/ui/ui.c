@@ -70,6 +70,7 @@ static const struct screen *const screens[SCR_COUNT] = {
     [SCR_VOLUMES] = &screen_volumes,
     [SCR_UTILS] = &screen_utils,
     [SCR_CAPTURE] = &screen_capture,
+    [SCR_LEVELS] = &screen_levels,
 };
 
 /* ---------------------------------------------------------------- display driver */

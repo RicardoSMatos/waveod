@@ -297,5 +297,13 @@
   "fw.capture.err_memory": "Nicht genug Speicher für eine Aufnahme.",
   "fw.capture.cancelled": "Nichts gespeichert: der Platz ist unverändert.",
   "fw.capture.auto_name": "AUFNAHME %02d",
-  "fw.name.bar_clone": "Name von Clone %d"
+  "fw.name.bar_clone": "Name von Clone %d",
+  "fw.levels.title": "Pegel",
+  "fw.levels.adds": "Hebt an",
+  "fw.levels.takes": "Senkt ab",
+  "fw.levels.total": "Ein %s · Preset %s dB",
+  "fw.levels.total_held": "Gehalten · Ein %s · Preset %s dB",
+  "fw.levels.play": "Spielen: die Pegel erscheinen, solange die Gitarre klingt",
+  "fw.levels.before": "Vor %s: mehr Drive als Lautstärke",
+  "fw.levels.preset_vol": "Preset-Vol."
 }

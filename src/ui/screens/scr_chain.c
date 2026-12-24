@@ -15,7 +15,8 @@
  * its level and its pan. Third row in the bar adds a third row beside the two (the rows are then lower and show
  * the tags alone), with a split and a merge of its own that can sit on either of the other rows.
  *
- * Below the grid a bar: for a block On / Off, its effect ›, its place and Edit; for an empty slot what it is; for
+ * Below the grid a bar: for a block On / Off, its effect ›, its place, Levels (what each block does to the
+ * volume: scr_levels.c) and Edit; for an empty slot what it is; for
  * a diamond or row 1's input the signal path (one path, two paths, left and right, third row); for another end of
  * a row where it starts from or ends in; for tempo and volume (BPM / Vol in the top bar) Tap tempo; while
  * something is carried what letting go does, and the bin. A selection with more than three parameters has a page
@@ -136,14 +137,14 @@ static struct {
     lv_obj_t *gap_bar;              /* a lane with no room: a red bar in the gap */
     /* the bar */
     struct block_pills pills;       /* On / Off, the effect, the page */
-    lv_obj_t *place, *edit;
+    lv_obj_t *place, *edit, *levels;
     lv_obj_t *title, *note;
     struct segs seg;
     int seg_form;
     lv_obj_t *tap;
     lv_obj_t *drag_box, *drag_name, *drag_text, *bin, *bin_icon, *bin_text;
     int bin_lit;
-    int16_t edit_x, tap_x, bin_x;   /* the fixed pills' left edges, set in create */
+    int16_t edit_x, levels_x, tap_x, bin_x;     /* the fixed pills' left edges, set in create */
     /* the texts last given to the labels that may end in "..." (LVGL puts the dots into the label's own text) */
     uint32_t title_set, note_set, drag_name_set, drag_text_set;
     struct dock dock;
@@ -588,6 +589,14 @@ static void on_model(struct ui_ctx *ui, const struct gesture *g)
 {
     if (g->kind == GESTURE_TAP)
         browse(ui);
+}
+
+/* Levels: what each block does to the volume (scr_levels.c), open on this block */
+static void on_levels(struct ui_ctx *ui, const struct gesture *g)
+{
+    (void)ui;
+    if (g->kind == GESTURE_TAP)
+        ui_go(SCR_LEVELS);
 }
 
 static void on_edit(struct ui_ctx *ui, const struct gesture *g)
@@ -1052,6 +1061,16 @@ static void create_bar(lv_obj_t *root)
     lv_obj_t *et = theme_label(s.edit, &font_body_16, C_BG, 0);
     lv_label_set_text(et, edit);
     lv_obj_center(et);
+    const char *levels = T(MSG_LEVELS_TITLE);
+    int lw = 2 * PILL_PAD + text_w(levels, &font_body_16);
+    s.levels = pill(root, C_SURFACE);
+    s.levels_x = (int16_t)(s.edit_x - GAP - lw);
+    lv_obj_set_pos(s.levels, s.levels_x, PILL_Y);
+    lv_obj_set_width(s.levels, lw);
+    gesture_bind(s.levels, on_levels, 0);
+    lv_obj_t *lt = theme_label(s.levels, &font_body_16, C_PRIMARY, 0);
+    lv_label_set_text(lt, levels);
+    lv_obj_center(lt);
 
     /* the other forms: a title (and a note), the segments, Tap tempo */
     s.title = theme_label(root, &font_body_16, C_PRIMARY, 0);
@@ -1093,7 +1112,7 @@ static void create_bar(lv_obj_t *root)
     lv_obj_set_pos(s.bin_text, BIN_PAD + 15 + 6, (BAR_H - LH_12) / 2);
     s.bin_lit = 0;
 
-    lv_obj_t *all[] = { s.place, s.edit, s.title, s.note, s.seg.box, s.tap, s.drag_box, s.bin };
+    lv_obj_t *all[] = { s.place, s.edit, s.levels, s.title, s.note, s.seg.box, s.tap, s.drag_box, s.bin };
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++)
         lv_obj_add_flag(all[i], LV_OBJ_FLAG_HIDDEN);
     s.title_set = s.note_set = s.drag_name_set = s.drag_text_set = 0;
@@ -1418,7 +1437,7 @@ static void bar_block(struct ui_ctx *ui, int slot)
     int pw = block_pills_power(&s.pills, r, slot, c, BAR_X);
 
     /* from the right: Edit (placed in create), the page, the place */
-    int right = page_lay(ui, s.edit_x - GAP);
+    int right = page_lay(ui, s.levels_x - GAP);
     if (r->preset.route.mode == ROUTE_SERIAL && route_plain(&r->preset.route))
         lv_snprintf(place, sizeof place, T(MSG_CHAIN_PLACE_OF), pos_of(ui, slot) + 1, r->preset.count);
     else
@@ -1448,6 +1467,7 @@ static void refresh_bar(struct ui_ctx *ui)
     block_pills_show(&s.pills, form == F_BLOCK, form == F_BLOCK);
     show(s.place, form == F_BLOCK);
     show(s.edit, form == F_BLOCK);
+    show(s.levels, form == F_BLOCK);
     if (form == F_BLOCK || form == F_DRAG)
         show(s.title, 0);                   /* the others: title_lay */
     show(s.note, form == F_EMPTY);

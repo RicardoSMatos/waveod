@@ -16,6 +16,12 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
 - O menu tem dois cartões novos: `Volumes`, o nível de cada jack, e `Utilities`, onde agora ficam o looper, a bateria
   e o teste de latência, junto com a captura. Os footswitches e botões que os abrem são os mesmos.
 
+- `Levels`, uma tela nova que mostra o que cada bloco faz com o volume, todos de uma vez: uma barra por bloco, para
+  cima quando ele soma nível e para baixo quando ele tira, com a quantidade em dB. Toque a guitarra por um momento e
+  o bloco que deixa o preset alto ou baixo demais aparece; o knob 1 passa a ser o nível desse bloco e o knob 3 o
+  volume do preset, sem sair da tela. Abre pela pílula `Levels` da tela da cadeia. O looper ficou 0,19 s mais curto
+  para dar lugar a ela. Veja [Níveis](docs/manual/pt-br/04-chain.md#níveis).
+
 - `Toggle`, uma chave nova dentro do `Turn it on and off` de um bloco. Num footswitch, num par, numa pisada longa ou
   num footswitch externo, cada pisada passa a inverter aquele bloco, façam o que fizerem as outras ações
   da tecla: dois blocos em `Toggle`, um ligado e o outro desligado, trocam de lugar a cada pisada. Num control change
