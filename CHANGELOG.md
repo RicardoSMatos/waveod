@@ -68,6 +68,12 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   itself, and the scenes are easier to read: each tick around the dial carries its scene's name (`C1`, `C2`...; the
   scene that plays is where the pointer is), and pointing at `C`, now at the foot of the dial, shows the four values.
   In place of `=`, pointing at the knob's card offers `Same in every scene`.
+- Fixed: a preset with the `Supero 2 OD` amp could go silent and leave the whole pedal silent, whatever preset came next,
+  until it was switched off and on (#35). It happened when a preset was loaded with the amp's `Tone 1` at 46: the original's
+  own arithmetic makes the amp unstable there, and its sound grew without end. At a few other Tones
+  (`Supero 2 CL` too) the amp lost its sound after some time of playing. `Calif Bass` had the same fault at
+  a few rare settings, after some seconds, and some Bog and Calif amps after half an hour. All now stay stable, and sound as before at every other setting. And should any
+  effect ever run away like that, the pedal now silences it and starts the preset again by itself.
 - Fixed: changing presets while a delay or reverb rang on (`Trails`) could show `Too much for the processor` and turn
   off every block of the new preset, even with both presets well within the processor (two at 60 % could do it).
   A tail that does not fit beside the new preset is now only cut, and the new preset plays on (issue #35).

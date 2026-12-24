@@ -233,6 +233,7 @@ set(WAVEOD_TESTED_SOURCES
     engine/looper.c engine/latency.c engine/cabir.c engine/cabir_block.c engine/blocks.c engine/nam_block.c nam/a2.c
     nam/rs48.c blocks/stereo_util.c blocks/gate_sc.c blocks/comp_sc.c blocks/auto_swell.c blocks/fx_loop.c blocks/clone/clone.c blocks/clone/clone_fast_fw.c blocks/dark_muff.c
     blocks/dark_muff_lite.c blocks/green_drive.c blocks/rodent_dist.c blocks/round_fuzz.c blocks/treble_boost.c
+    blocks/amps/supero_od.c blocks/amps/supero_cl.c blocks/amps/calif_bass.c
     blocks/chorus.c blocks/flanger.c blocks/phaser.c blocks/rotary.c blocks/vibe.c blocks/tremolo.c blocks/delay.c
     blocks/reverb.c blocks/plate.c blocks/spring.c blocks/synth.c blocks/pro_eq.c engine/cabmic.c engine/cabmic_tables.c dsp/rfft.c dsp/spectrum.c
     engine/scope.c engine/drums.c model/drum_names.c model/drum_user.c model/favorites.c fw/wv_favorite.c engine/pools.c engine/chain_tail.c engine/chain_prog.c
@@ -258,7 +259,7 @@ set(WAVEOD_TEST_SOURCES
     test_route.c test_looper.c test_drums.c test_editor.c test_midi.c test_wvstore.c test_scenes.c test_controls.c
     test_latency.c test_cabir.c test_spill.c test_blocks.c test_mods.c test_drives.c test_chorus.c test_pro_eq.c test_modfx.c
     test_delay.c test_reverb.c test_plate.c test_nam.c test_clone.c test_spectrum.c test_synth.c test_favorites.c test_lanes.c
-    test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c test_capture.c
+    test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c test_capture.c test_tone_stack.c
 )
 
 # the files that show the version (cmake/version.cmake)

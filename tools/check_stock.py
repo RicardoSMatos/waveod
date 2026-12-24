@@ -567,6 +567,11 @@ BLOCKS = {
 }
 failures = 0
 
+# where the original's tone stack grows by itself and the port's does not (amp.h, tone3_settle): these may differ, by less than
+# this many dB under the signal
+SETTLED = {('calif_bass', 'tone 0 but middle 30, gain 20'): -70.0, ('bog_xtblue', 'tone 0 but middle 10, gain 20'): -80.0,
+           ('bog_xtred', 'tone 0 but middle 10, gain 20'): -75.0}
+
 
 def check(cond, what):
     global failures
@@ -790,14 +795,17 @@ def firmware(fw, elf_fw, ports):
         check(False, 'faults: ' + '; '.join(w.b.faults))
 
 
-def compare(ref, y):
+def compare(ref, y, settled=None):
     if np.array_equal(ref.view(np.uint32), y.view(np.uint32)):
         return True, 'bit for bit'
     bad = np.nonzero(np.any(ref.view(np.uint32) != y.view(np.uint32), axis=1))[0]
     err = np.sqrt(np.mean((ref.astype(np.float64) - y) ** 2))
     lvl = np.sqrt(np.mean(ref.astype(np.float64) ** 2)) or 1.0
+    db = 20 * math.log10(max(err / lvl, 1e-30))
+    if settled is not None and db < settled:
+        return True, 'settled, %.1f dB from the original' % db
     return False, 'DIFFERS from frame %d (block %d), %d frames, error %.1f dB' % (
-        bad[0], bad[0] // FRAMES, len(bad), 20 * math.log10(max(err / lvl, 1e-30)))
+        bad[0], bad[0] // FRAMES, len(bad), db)
 
 
 # the Wahs and the Volume glide faster than the original's in the firmware (wah/wah.h, vol_volume.c); built here
@@ -858,8 +866,8 @@ def main():
                 ref = run_stock(entry.elf, xs, plan, bypass, data)
                 arm = run_arm(elf, xs, plan, bypass)
                 pc = run_pc(exe, xs, knobs, moves, bypass, len(entry.params), name)
-                ok1, m1 = compare(ref, arm)
-                ok2, m2 = compare(ref, pc)
+                ok1, m1 = compare(ref, arm, SETTLED.get((name, tag)))
+                ok2, m2 = compare(ref, pc, SETTLED.get((name, tag)))
                 lvl = 20 * math.log10(max(float(np.sqrt(np.mean(ref.astype(np.float64) ** 2))), 1e-30))
                 check(ok1 and ok2 and lvl > -90.0, '%-8s %-30s out %6.1f dBFS; module: %s; PC: %s' % (
                     name, prefix + tag, lvl, m1, m2))

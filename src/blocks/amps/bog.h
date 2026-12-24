@@ -56,6 +56,7 @@ static inline void bog_tone_set(struct tone3 *o, const struct bog_ts *c, float b
     float p = st_fma(t, c->pt, st_fma(m, c->pm, c->p0));
     float n = st_fma(st_fma(t, c->ot, c->o0), m, st_fma(t, c->nt, st_fma(t2s, c->n2, c->n0c)));
     o->a[3] = st_fma(n, b, ((p + f6) - f4) + f8);
+    tone3_settle(o);
 }
 
 /* the XT Blue's and Red's */

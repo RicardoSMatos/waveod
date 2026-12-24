@@ -4,7 +4,8 @@
  * outputs. Single precision throughout. The shared pieces are in supero.h; this model: two channels (supero.h) from
  * the same input, Gain 1 / Tone 1 (A25) and Gain 2 / Tone 2 (A25 / B25), summed, x Volume x 2.976 while both Gains
  * stay at or below 0.0591, x 2.083 otherwise.
- * Init sets each tone stack's d0 as 1.043 - the taper (Process: Tone + 0.043), a rounding apart until Tone moves.
+ * Init sets each tone stack's d0 as 1.043 - the taper (Process: Tone + 0.043), a rounding apart until Tone moves; at
+ * some Tones that rounding makes the original unstable, and this one is not (supero_settle).
  */
 #include "supero.h"
 
@@ -38,10 +39,12 @@ static int init(void *state, void *buffer, const struct wvfx_env *env, const flo
     s->ch[1].gain = st_taper(st_a25, k[K_GAIN2]);
     s->ch[1].tone = 1.0f - a2;
     s->volume = k[K_VOLUME] * 0.01f;
-    supero_tone_set(&s->ch[0].eq, s->ch[0].tone);
-    supero_tone_set(&s->ch[1].eq, s->ch[1].tone);
-    s->ch[0].eq.a[0] = 1.0430083274841309f - a1;
-    s->ch[1].eq.a[0] = 1.0430083274841309f - a2;
+    const float d0[2] = { 1.0430083274841309f - a1, 1.0430083274841309f - a2 };
+    for (int c = 0; c < 2; c++) {
+        supero_tone_set(&s->ch[c].eq, s->ch[c].tone);
+        s->ch[c].eq.a[0] = d0[c];
+        supero_settle(&s->ch[c].eq);
+    }
     return 0;
 }
 
@@ -84,6 +87,8 @@ static void process(void *state, const struct wvfx_io *io)
     for (int c = 0; c < 2; c++) {
         struct channel *ch = &s->ch[c];
         supero_nl_block(&ch->nl, x[c], n);
+        if (ch->tone == tone[c])                    /* arrived, maybe while bypassed */
+            supero_settle(&ch->eq);
         for (int i = 0; i < n; i++) {
             ch->tone = st_glide(ch->tone, tone[c]);
             if (ch->tone != tone[c])

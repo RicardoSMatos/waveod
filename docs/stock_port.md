@@ -179,6 +179,22 @@ Quirks kept: the OD's Init sets each tone stack's d0 as 1.043 - the taper where 
 rounding apart until Tone moves. Dropped: the CL's second channel, fed with 0 and always +0 out; adding it only
 turns a -0 result into +0, which the port keeps as + 0.
 
+### Where the ports leave the original: unstable tone stacks
+
+The tone stacks' coefficients are rounded to single precision and have up to three poles next to 1, which one rounding moves
+a lot. At some knob values a pole of the original's lands outside the unit circle and the amp grows by itself, with nothing
+coming in: Supero 2 OD loaded with Tone 1 at 46 (or some values between two steps near it) by 310 dB a second (turned to 46 it is stable: Process rounds d0 another
+way), Calif Bass at 57 / any / 89 / 95 / 83 by 50 dB a second. The original's module does the same in Unicorn. `tone3_settle`
+(`amp.h`) checks the coefficients each time they are set (Jury's test, in double) and, only where a pole is outside, draws
+the poles in by the least that brings them back. It is in the setters of the B-Man, Brit 45 / 50 JP / SLP, Calif Dual,
+Calif IIC+ 1 / 2, IV LD 1, Bass, Bog SV OD / XT, Dragon, Sol and Supero amps (most of them grew by less than 0.1 dB a second,
+heard only after half an hour on one setting); the scenarios of `check_stock.py` stay bit for bit but
+three with the tone knobs at 0 (Calif Bass, Bog XT Blue and Red: 72 to 85 dB under the signal, `SETTLED` there). A pole on the circle itself
+(a Bass at 0 in some amps) has a zero over it and stays as in the original, but in the Supero it sums up the offset the
+clipper leaves, to hundreds of times the signal within a minute of playing, which a cabinet turns into silence: OD loaded with
+Tone 1 at 21, 48 or 88 or Tone 2 at 24 or 31, CL with Tone at 3 or 58. There the pole must be strictly inside once
+Tone rests (`supero_settle`). `tests/test_tone_stack.c`; the engine's own net: docs/architecture.md, Runaway blocks.
+
 ## The Voks family
 
 `voks.h` has the family's pieces: the 30's pre-filters, the gain sections (the 30N's Bright pair, the 2nd-order one

@@ -237,6 +237,7 @@ static inline void tone_iic(struct tone3 *o, float b, float m, float t)
     e3 = st_fma(st_fma(t, -0.01047619f, -0.1299907f), m, e3);
     float d3 = ((st_fma(m, 0.0001844088f, st_fma(t, 0.0002900577f, 0.001160231f)) + q4) - q6) + q11;
     o->a[3] = st_fma(e3, b, d3);
+    tone3_settle(o);
 }
 
 /* the IIC+ 3's tone stack: the same shape with its own constants, in double from the single-precision knobs (t^2

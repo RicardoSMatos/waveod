@@ -68,6 +68,12 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   tem a linha só para ele, e as cenas ficaram mais fáceis de ler: cada marca em volta do knob traz o nome da sua cena
   (`C1`, `C2`...; a que está tocando é onde o ponteiro está), e parar o mouse no `C`, agora no pé do knob, mostra os
   quatro valores. No lugar do `=`, o cartão do knob oferece `Same in every scene` quando o mouse está sobre ele.
+- Corrigido: um preset com o amp `Supero 2 OD` podia ficar mudo e deixar o pedal inteiro mudo, qualquer que fosse o
+  preset seguinte, até desligar e ligar (#35). Acontecia ao carregar um preset com o `Tone 1` do amp em 46: ali
+  a própria conta do original deixa o amp instável, e o som dele crescia sem parar. Em alguns outros
+  valores de Tone (também no `Supero 2 CL`), o amp perdia o som depois de um tempo tocando. O `Calif Bass` tinha o mesmo defeito em
+  alguns ajustes raros, depois de alguns segundos, e alguns amps Bog e Calif, depois de meia hora. Todos agora ficam estáveis e soam como antes em todos os outros
+  ajustes. E, se algum efeito disparar assim, o pedal agora o silencia e reinicia o preset sozinho.
 - Corrigido: trocar de preset com um delay ou reverb ainda soando (`Trails`) podia mostrar `Too much for the
   processor` e desligar todos os blocos do preset novo, mesmo com os dois presets folgados no processador (dois de
   60 % já bastavam). O rastro que não cabe junto do preset novo agora só é cortado, e o preset novo continua

@@ -36,6 +36,7 @@ static struct chain chain;
    its delay, slot 1 */
 static uint32_t cycles;
 static float amp_ms[2], tail_ms;            /* slot 0 of the running chain and of the tail; slot 1 of either */
+static float gone[2];                       /* not 0: what the running chain and the tail give out instead of sound */
 static int streaming, in_block;
 #define CORE_HZ 600000000u
 
@@ -59,6 +60,8 @@ void chain_process(struct chain *c, float *io, float *aux, float **extra, int fr
     for (int f = 0; f < frames; f++) {     /* an FX loop: the guitar to the send, the return to the outputs */
         extra[0][2 * f] = extra[0][2 * f + 1] = io[2 * f];
         io[2 * f] = io[2 * f + 1] = extra[1][2 * f];
+        if (gone[c != &chain] != 0.0f)
+            io[2 * f] = io[2 * f + 1] = extra[0][2 * f] = gone[c != &chain];
     }
 }
 
@@ -593,6 +596,68 @@ static void test_spill_overload(void)
     c = change_preset(0.29f, 1.015f, 0.29f, 0.0f);      /* 90 % by itself: three blocks after the tail's */
     CHECK(c.overload == 5, "a preset over the limit by itself: overload at %d", c.overload);
 }
+
+/* Issue #35: a block whose sound runs away (huge, infinite or no number at all) is silenced before it reaches what no preset
+   change resets (the output filters, the meters, the global EQ), so the next preset sounds. */
+static void test_runaway(void)
+{
+    static const float what[] = { NAN, INFINITY, -INFINITY, 1e30f, -1e12f };
+    boot();
+    play_rms(0, 40);
+    double l = play_rms(0, 40), s = play_rms(1, 40);
+    for (unsigned i = 0; i < sizeof what / sizeof what[0]; i++) {
+        struct engine_stats st;
+        boot();
+        play_rms(0, 40);
+        CHECK(!engine_runaway(), "%g: told before it happened", what[i]);
+        gone[0] = what[i];
+        double r = play_rms(0, 20);
+        CHECK(r < l * 0.5, "%g: RMS %g on the outputs while it lasts (%g before)", what[i], r, l);
+        play_rms(0, 200);
+        r = play_rms(0, 40);
+        CHECK(r < l * 1e-3, "%g: RMS %g on the outputs, not silence", what[i], r);
+        CHECK(engine_runaway(), "%g: not told", what[i]);
+        gone[0] = 0;                            /* another preset, or this one started again */
+        engine_suspend();
+        engine_resume();
+        CHECK(!engine_runaway(), "%g: still told after a restart", what[i]);
+        engine_stats(&st);
+        blk = 0;
+        play_rms(0, 40);
+        double l2 = play_rms(0, 40), s2 = play_rms(1, 40);
+        CHECK(near(l2 / l, 1), "%g: L at %g of its level afterwards", what[i], l2 / l);
+        CHECK(near(s2 / s, 1), "%g: the FX send at %g of its level afterwards", what[i], s2 / s);
+        engine_stats(&st);
+        CHECK(isfinite(st.preset_rms) && st.preset_rms < 1, "%g: the PRESET meter at %g afterwards", what[i], st.preset_rms);
+        CHECK(st.runaways == 1, "%g: counted %u times", what[i], st.runaways);
+
+        static struct chain tail;               /* the preset left behind runs away while it rings over the next one */
+        preset();
+        boot();
+        engine_set_spill(10000);
+        streaming = 1;                          /* engine_spill hands over only then */
+        play_rms(0, 40);
+        CHECK(chain_tail(&chain, &tail) && engine_spill(&tail), "no spillover");
+        play_rms(0, 5);
+        preset();
+        engine_resume();
+        play_rms(0, 5);
+        CHECK(engine_spilling(), "%g: the tail does not ring", what[i]);
+        gone[1] = what[i];
+        play_rms(0, 1);
+        CHECK(!engine_spilling(), "%g: the tail still rings", what[i]);
+        CHECK(!engine_runaway(), "%g: the tail silenced the new preset", what[i]);
+        play_rms(0, 40);
+        blk = 0;
+        play_rms(0, 40);
+        l2 = play_rms(0, 40);
+        CHECK(near(l2 / l, 1), "%g in the tail: L at %g of its level afterwards", what[i], l2 / l);
+        gone[1] = 0;
+        streaming = 0;
+        engine_set_spill(0);
+    }
+}
+
 int main(void)
 {
     test_defaults();
@@ -602,6 +667,7 @@ int main(void)
     test_preset_meter();
     test_spill_fit();
     test_spill_overload();
+    test_runaway();
     printf("%d checks, %d failed\n", test_checks, test_failures);
     return test_failures ? 1 : 0;
 }

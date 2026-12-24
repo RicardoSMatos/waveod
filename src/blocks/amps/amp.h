@@ -837,6 +837,47 @@ static inline float tone3_run_b1b0(struct tone3 *t, float x)
     return tone3_out(t, x, n);
 }
 
+/*
+ * The coefficients are rounded to single precision, and three poles close to 1 move a lot for one rounding: at some knob
+ * values the original's own leave a pole outside the unit circle, and the amp grows by itself, whatever comes in (Supero
+ * 2 OD loaded with Tone 1 at 46: 310 dB a second, no numbers left after 2.6 s, issue #35). There, and only there, the
+ * poles are drawn in by the least that makes them stable: a_i x r^i, r a little under 1 (at most a few Hz at the very
+ * bottom of the spectrum). Everywhere else the coefficients stay the original's to the bit.
+ */
+
+/* every pole inside the circle of radius 1 + slack, by Jury's test in double */
+static inline int tone3_within(const float a[4], double slack)
+{
+    double a0 = a[0], a1 = a[1] * (1.0 - slack), a2 = a[2] * (1.0 - 2.0 * slack), a3 = a[3] * (1.0 - 3.0 * slack);
+    if (a0 < 0.0)
+        a0 = -a0, a1 = -a1, a2 = -a2, a3 = -a3;
+    double u = a0 * a0 - a3 * a3, v = a0 * a2 - a1 * a3;
+    return a0 + a1 + a2 + a3 > 0.0 && a0 - a1 + a2 - a3 > 0.0 && u > 0.0 && u > v && u > -v;
+}
+
+/* after setting `a` */
+static inline void tone3_settle_to(struct tone3 *t, double slack)
+{
+    if (tone3_within(t->a, slack))
+        return;
+    const float a1 = t->a[1], a2 = t->a[2], a3 = t->a[3];
+    for (double e = 1e-6; e < 0.1; e *= 2.0) {
+        double r = 1.0 - e;
+        t->a[1] = (float)(a1 * r);
+        t->a[2] = (float)(a2 * r * r);
+        t->a[3] = (float)(a3 * r * r * r);
+        if (tone3_within(t->a, slack))
+            return;
+    }
+}
+
+/* what grows by more than 1.4 dB an hour. Some amps have a pole on the circle itself by design (a Bass at 0), with a zero
+   over it: it does no harm, and they stay the original's */
+static inline void tone3_settle(struct tone3 *t)
+{
+    tone3_settle_to(t, 1e-9);
+}
+
 /* ---------------------------------------------------------------- the classic tone stack */
 
 /*
@@ -885,6 +926,7 @@ static inline void tone_brit_f(struct tone3 *o, const struct brit_ts *c, float b
 
     o->b[0] = n0; o->b[1] = n1; o->b[2] = n2; o->b[3] = n3;
     o->a[0] = d0; o->a[1] = d1; o->a[2] = d2; o->a[3] = d3;
+    tone3_settle(o);
 }
 
 /* the same in double from single-precision knobs; m^2 and the t b of n0 are taken in single precision, n3's t
@@ -1006,6 +1048,7 @@ static inline void tmb_tone_set(struct tone3 *o, const struct tmb_ts *c, float b
     o->a[2] = tmb_d02_f(&c->d2, b, m, t, m2, t2, n);
     n = st_fma(b, (float)c->d3.b, (float)c->d3.k) - e1 + f1;
     o->a[3] = tmb_d13_f(&c->d3, b, m, t, m2, t2, n);
+    tone3_settle(o);
 }
 
 static inline double tmb_d02_d(const struct tmb_d02 *d, double b, double m, double t, double m2, double t2, double n)

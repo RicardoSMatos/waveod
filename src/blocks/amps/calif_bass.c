@@ -93,6 +93,7 @@ static void tone_set(struct tone3 *o, float b, float m, float mr, float t)
     o->a[1] = (st_fma(b, -3.0924429893493652f, -0.001288390951231122f) - m2) + mb1;
     o->a[2] = (st_fma(b, 2.907351016998291f, -0.0015478930436074734f) - m1) + mb2;
     o->a[3] = st_fma(b, -0.9075574278831482f, u3 + 0.0012887880438938737f);
+    tone3_settle(o);
 }
 
 /* the same as Init computes it: Treble's terms from the knob (tr) and Middle's -0.1108815 term grouped otherwise */
@@ -111,6 +112,7 @@ static void tone_init(struct tone3 *o, float b, float m, float mr, float t, floa
     o->a[1] = (st_fma(b, -3.0924429893493652f, -0.001288390951231122f) - m2) + mb1;
     o->a[2] = (st_fma(b, 2.907351016998291f, -0.0015478930436074734f) - m1) + mb2;
     o->a[3] = st_fma(b, -0.9075574278831482f, (mb3 + m2) + 0.0012887880438938737f);
+    tone3_settle(o);
 }
 
 static int init(void *state, void *buffer, const struct wvfx_env *env, const float *k)

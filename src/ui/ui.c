@@ -1039,6 +1039,12 @@ SDRAM_FUNC void ui_tick(void)                               /* main loop: SDRAM 
         ui_wake();                              /* a dark screen (SCREEN TIMEOUT) would hide why the sound went dry */
         alert_show(ALERT_NOTE, T(MSG_UI_OVERLOAD_HEAD), T(MSG_UI_OVERLOAD_BODY));
     }
+    static uint32_t runaway_at;
+    if (engine_runaway() && (!runaway_at || time_ms() - runaway_at > 2000)) {   /* a block of the preset ran away: from its
+                                                   start again, as it is being played (unsaved edits too) */
+        runaway_at = time_ms();
+        rig_rebuild(ctx.rig);
+    }
     if (ctx.rig->loads != loads_seen) {        /* a preset loaded elsewhere (the editor): as ui_load_preset */
         loads_seen = ctx.rig->loads;
         ui_wake();

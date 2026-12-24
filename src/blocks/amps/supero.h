@@ -65,3 +65,11 @@ static inline void supero_tone_set_d(struct tone3 *o, float t)
 {
     SUPERO_TONE(double, st_fmad, ST_D);
 }
+
+/* The coefficients Tone rests on (while it glides each set lasts one sample, and stays the original's): every pole strictly
+   inside the unit circle. On the circle itself (OD Tone 1 loaded at 21, 48, 88, Tone 2 at 24, 31; CL Tone at 3, 58) the
+   stack sums up what little offset the clipper leaves: hundreds of times the signal within a minute of playing. */
+static inline void supero_settle(struct tone3 *o)
+{
+    tone3_settle_to(o, -1e-9);
+}

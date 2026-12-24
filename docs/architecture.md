@@ -501,6 +501,17 @@ The scenes keep their blocks: recalling one, the active one too, switches its bl
 loaded. Block times,
 slow blocks and overloads are in the diagnostics panel of the settings.
 
+## Runaway blocks
+
+A block whose filter goes unstable grows until it gives out infinities and NaNs. Its preset would only lose its sound, but the
+output filters, the global EQ and the PRESET meter keep their state from one preset to the next, and a NaN never leaves such
+a state: the pedal stayed silent until the power went (issue #35). So `engine_audio` looks at what the chain gives out (the
+outputs and the FX send) and `spill_run` at each tail: a sample over 1e6 (120 dB over full scale), infinite or not a number
+silences the chain before anything after it (`wild`), and a tail like that is dropped. The main loop sees `engine_runaway`
+and builds the chain again (`rig_rebuild`, at most every 2 s), which keeps the preset as it is being edited. A cabinet
+limits its input, so an amp that runs away before one goes quiet first and is caught once it reaches NaN.
+`tests/test_engine_io.c`, test_runaway.
+
 ## Preset assignments
 
 The stored preset carries the performance controls (layout in `fw/preset_format.h`, from the original's preset

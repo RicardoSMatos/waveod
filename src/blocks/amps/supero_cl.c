@@ -30,6 +30,7 @@ static int init(void *state, void *buffer, const struct wvfx_env *env, const flo
     s->tone = 1.0f - st_taper(st_a25, k[K_TONE]);
     s->volume = k[K_VOLUME] * 0.01f;
     supero_tone_set_d(&s->eq, s->tone);
+    supero_settle(&s->eq);
     return 0;
 }
 
@@ -60,6 +61,8 @@ static void process(void *state, const struct wvfx_io *io)
         x[i] = fos_run(&SUPERO_PF[1], &s->pf[1], v);
     }
     supero_nl_block(&s->nl, x, n);
+    if (s->tone == tone)                            /* arrived, maybe while bypassed */
+        supero_settle(&s->eq);
     for (int i = 0; i < n; i++) {
         s->tone = st_glide(s->tone, tone);
         if (s->tone != tone)

@@ -38,6 +38,7 @@ struct engine_stats {
     uint32_t overloads;             /* times the overload guard switched the chain off */
     uint32_t spills;                /* tails handed over (engine_spill) */
     uint32_t spill_cuts;            /* tails cut for a slow block */
+    uint32_t runaways;              /* times a chain or a tail gave out no sound but runaway numbers (engine_runaway) */
 };
 
 void engine_init(struct chain *chain, uint32_t core_hz);
@@ -158,3 +159,8 @@ void engine_sections_reset(void);                              /* counted afresh
 /* 1 once after the overload guard (engine/overload.h) has switched every slot of the chain off in the audio
    interrupt; the caller brings the preset in line and tells the user. */
 int engine_overload_take(void);
+
+/* 1 while the chain is silenced because a block of it ran away (samples 120 dB over full scale, infinite or not a number:
+   its state is lost, and nothing but its init brings it back). The caller rebuilds the chain (rig_rebuild); engine_resume
+   ends it. */
+int engine_runaway(void);
