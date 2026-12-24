@@ -137,6 +137,13 @@ on the same block each flipped it as it was. The stored preset came out unchange
 
 Not run: a controller on the MIDI jack, a foot on the footswitch, EXP 1's toe switch and the external footswitches.
 
+### More than 32 scene parameters
+
+On the pedal (2026-12-23, over USB, unsaved edits on 01A dropped at the end): 32 knobs turned in scene 1, the first one
+turned back to its value; the 33rd took its place and changed in scene 1 only, the first one kept its value; the next,
+with none alike left, was answered 1 (every scene's). In emulation, a user's preset with 26 scene parameters: a reverb's
+Decay past the limit changed in all four scenes on v0.5.0 and has its own value in each now.
+
 ## Protection, clock and LEDs on the pedal
 
 Not run on the pedal yet. Each step is reversible; unsaved preset edits are lost at each restart.

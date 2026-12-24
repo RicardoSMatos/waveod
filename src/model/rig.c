@@ -332,13 +332,35 @@ int rig_scene_editing(const struct rig *r)
 
 _Static_assert(SCENE_PARAMS == 32, "the limit's notice names it");
 
+/* a scene parameter that no scene needs: the same value in all four and in the block now (a pedal may have it
+   elsewhere, and a scene brings it back); its index or -1 */
+static SDRAM_FUNC int scene_spare(const struct rig *r)
+{
+    const struct preset_scenes *sc = &r->preset.scenes;
+    for (int i = 0; i < sc->nparams; i++) {
+        const struct scene_param *sp = &sc->param[i];
+        int n = 0;
+        while (n < SCENE_COUNT && sp->value[n] == r->preset.slot[sp->slot].knobs[sp->knob])
+            n++;
+        if (n == SCENE_COUNT)
+            return i;
+    }
+    return -1;
+}
+
 /* parameter (slot, knob position) becomes a scene parameter, every scene at its value now; its index or -1 */
-static int scene_capture(struct rig *r, int slot, int idx)
+static SDRAM_FUNC int scene_capture(struct rig *r, int slot, int idx)
 {
     struct preset_scenes *sc = &r->preset.scenes;
     if (sc->nparams >= SCENE_PARAMS) {
-        notice(r, T(MSG_RIG_SCENE_LIMIT));
-        return -1;
+        /* full: one that is alike in every scene is the preset's again (nothing sounds different; turned, it comes
+           back by itself). Not in MANUAL: there the marks are the user's */
+        int spare = r->scene_auto ? scene_spare(r) : -1;
+        if (spare < 0) {
+            notice(r, T(MSG_RIG_SCENE_LIMIT));
+            return -1;
+        }
+        sc->param[spare] = sc->param[--sc->nparams];
     }
     struct scene_param *sp = &sc->param[sc->nparams];
     sp->slot = (int8_t)slot;
@@ -348,15 +370,17 @@ static int scene_capture(struct rig *r, int slot, int idx)
     return sc->nparams++;
 }
 
-static void set_knob(struct rig *r, int slot, int idx, float v)
+/* 1 = it was to be the active scene's value only, but the scene parameters are full: it is every scene's */
+static int set_knob(struct rig *r, int slot, int idx, float v)
 {
     if (idx >= PRESET_KNOBS)
-        return;
+        return 0;
     int i = r->performing ? -1 : preset_scene_param(&r->preset, slot, idx);
-    int captured = 0;
+    int captured = 0, full = 0;
     if (i < 0 && !r->performing && !r->preset_wide && r->scene_auto && rig_scene_editing(r)) {
         i = scene_capture(r, slot, idx);    /* turned while a scene plays: it belongs to the scenes from now on */
         captured = i >= 0;
+        full = i < 0;
     }
     chain_ramp(&r->chain, slot, idx, v, 0); /* at once, a glide on its way (a scene's, a pedal's) dropped */
     r->preset.slot[slot].knobs[idx] = v;
@@ -366,13 +390,14 @@ static void set_knob(struct rig *r, int slot, int idx, float v)
         rig_set_dirty(r, 1);
     if (captured)
         emit(r, RIG_EV_SCENE, r->preset.scenes.active, 0);
+    return full;
 }
 
-void rig_param_set(struct rig *r, int slot, int k, float v)
+int rig_param_set(struct rig *r, int slot, int k, float v)
 {
     struct rig_param p;
     if (rig_param(r, slot, k, &p) != 0)
-        return;
+        return 0;
     float step = p.def.step > 0 ? p.def.step : 1.0f;
     if (v < p.def.min)
         v = p.def.min;
@@ -383,9 +408,9 @@ void rig_param_set(struct rig *r, int slot, int k, float v)
     if (v > p.def.max)
         v = p.def.max;
     if (v == p.value)
-        return;
+        return 0;
     float old = p.value;
-    set_knob(r, slot, p.def.idx, v);
+    int full = set_knob(r, slot, p.def.idx, v);
 
     /* a sync switch (f2 = 0x2N) moves its value parameter N to 1/4 when turned on, to the default when off */
     if ((p.def.f2 & 0xf0) == 0x20 && (old >= 1.0f) != (v >= 1.0f)) {
@@ -395,6 +420,7 @@ void rig_param_set(struct rig *r, int slot, int k, float v)
             set_knob(r, slot, vp.idx, v >= 1.0f ? 4.0f : vp.def);
     }
     emit(r, RIG_EV_PARAM, slot, k);
+    return full;
 }
 
 void rig_param_nudge(struct rig *r, int slot, int k, int steps)

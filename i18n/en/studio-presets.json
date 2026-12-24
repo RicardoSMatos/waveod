@@ -11,6 +11,7 @@
   "studio.store.scene_reverted": "Scene {n} back to how it is saved",
   "studio.store.scene_not_saved": "The preset has not been saved yet: there is no stored scene",
   "studio.store.scene_param_full": "Could not: there are already 32 scene parameters, or this one cannot have a value per scene",
+  "studio.store.scene_full": "32 knobs already have a value per scene, so this one changes in all four",
   "studio.store.scene_fill_block": "The block as in scene {n}, in every scene",
   "studio.store.scene_fill_param": "Scene {n}'s value in every scene",
   "studio.store.saved": "Preset saved to {label}",

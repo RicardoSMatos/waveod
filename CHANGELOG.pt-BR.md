@@ -56,6 +56,10 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   continuava com a cor da função. `Tap tempo` continua piscando no tempo. As luzes que mostram um estado mantêm
   as cores: o footswitch de um preset fica branco no preset que está tocando, e `Pedal side A/B` fica verde ou
   vermelho.
+- Corrigido: num preset com muitos knobs de cena, um knob podia mudar nas quatro cenas. Cabem 32 num preset, e um
+  bloco Cab sozinho pode ocupar 12, a maioria com o mesmo valor em todas as cenas. Com tudo ocupado, um knob girado
+  numa cena agora toma o lugar de um que é igual nas quatro, sem mudar o som. Se não houver nenhum assim, o waveod
+  Studio também avisa que o knob muda em todas as cenas; antes, só a tela do pedal avisava.
 - Corrigido: trocar de preset com um delay ou reverb ainda soando (`Trails`) podia mostrar `Too much for the
   processor` e desligar todos os blocos do preset novo, mesmo com os dois presets folgados no processador (dois de
   60 % já bastavam). O rastro que não cabe junto do preset novo agora só é cortado, e o preset novo continua

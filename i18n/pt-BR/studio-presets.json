@@ -11,6 +11,7 @@
   "studio.store.scene_reverted": "Cena {n} como está salva",
   "studio.store.scene_not_saved": "O preset ainda não foi salvo: não há cena guardada",
   "studio.store.scene_param_full": "Não deu: já são 32 parâmetros de cena, ou este não pode ter um valor por cena",
+  "studio.store.scene_full": "Já são 32 knobs com valor por cena, então este muda nas quatro",
   "studio.store.scene_fill_block": "Bloco como na cena {n}, em todas as cenas",
   "studio.store.scene_fill_param": "Valor da cena {n} em todas as cenas",
   "studio.store.saved": "Preset salvo em {label}",

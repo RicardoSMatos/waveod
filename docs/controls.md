@@ -538,8 +538,9 @@ four equal to its blocks.
   becomes a scene parameter: the other scenes keep the value it had, the active one gets the new one (marked SCENE on
   the chain and edit screens). Pedals, footswitch parameter links, MIDI links and a pasted block never make one.
   To make a parameter the same in every scene again: hold it on the edit screen, VALUE PER SCENE (at the value it
-  has now). With KNOBS IN SCENE: MANUAL, only the parameters marked there have values per scene. Up to 32 per preset
-  (a notice when full: further parameters stay the preset's).
+  has now). With KNOBS IN SCENE: MANUAL, only the parameters marked there have values per scene. Up to 32 per preset.
+  When full (AUTO), a further one takes the place of one with the same value in every scene, which is the preset's
+  again; with none, a notice, and the parameter stays the preset's: it changes in every scene.
 - **Saved with the preset:** SAVE stores the scenes and which one is active; loading the preset plays that one.
   The expression pedals move parameters without changing the scenes.
 - **Tab SCENES (for playing):** the four scenes on A-D like the stomp tab's cards, with a mark per block of the chain

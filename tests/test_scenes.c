@@ -306,6 +306,17 @@ static float value(struct rig *r, int slot, int k)
     return p.value;
 }
 
+/* the scene parameters of `slot` that are 0 in every scene */
+static int alike_count(const struct rig *r, int slot)
+{
+    int n = 0;
+    for (int i = 0; i < r->preset.scenes.nparams; i++) {
+        const struct scene_param *p = &r->preset.scenes.param[i];
+        n += p->slot == slot && !p->value[0] && !p->value[1] && !p->value[2] && !p->value[3];
+    }
+    return n;
+}
+
 /* turning a parameter while the scenes are in play makes it a scene parameter (KNOBS NA CENA: AUTO) */
 static void test_auto(void)
 {
@@ -369,12 +380,44 @@ static void test_auto(void)
         if (!rig_slot_used(&r, s))
             unused = s;
     struct preset_scenes keep = r.preset.scenes;
-    for (int i = r.preset.scenes.nparams; i < SCENE_PARAMS; i++)
-        r.preset.scenes.param[i] = (struct scene_param){ (int8_t)unused, (int8_t)(i % PRESET_KNOBS), { 0 } };
+    for (int i = 0; i < SCENE_PARAMS; i++)
+        r.preset.scenes.param[i] = (struct scene_param){ (int8_t)unused, (int8_t)(i % PRESET_KNOBS), { 0, 0, 0, 1 } };
     r.preset.scenes.nparams = SCENE_PARAMS;
     r.notice[0] = 0;
     move(&r, b, 1);
     CHECK(!rig_scene_param(&r, b, 1) && r.notice[0], "full: the preset's, and a notice (%s)", r.notice);
+    struct rig_param q;
+    rig_param(&r, b, 1, &q);
+    CHECK(rig_param_set(&r, b, 1, q.value > q.def.min ? q.def.min : q.def.max) == 1, "... which the caller is told");
+    r.scene_auto = 0;
+    CHECK(rig_param_set(&r, b, 1, q.value) == 0, "not in MANUAL: a knob without the mark is the preset's");
+    r.scene_auto = 1;
+
+    /* full, but one is the same in every scene: it gives its place */
+    struct scene_param *alike = &r.preset.scenes.param[SCENE_PARAMS - 2];
+    float *knob = &r.preset.slot[unused].knobs[alike->knob], was = *knob;
+    alike->value[3] = 0;
+    *knob = 5;                                  /* a pedal has it elsewhere: the scenes bring it back, so it stays */
+    r.notice[0] = 0;
+    move(&r, b, 1);
+    CHECK(!rig_scene_param(&r, b, 1) && r.notice[0] && alike_count(&r, unused) == 1,
+          "full: one alike but moved by a pedal keeps its place");
+    *knob = 0;
+    r.scene_auto = 0;
+    CHECK(rig_scene_param_toggle(&r, b, 1) == -1 && alike_count(&r, unused) == 1,
+          "MANUAL: what was marked by hand stays marked");
+    r.scene_auto = 1;
+    r.notice[0] = 0;
+    rig_scene(&r, 1);
+    float all = value(&r, b, 1);
+    move(&r, b, 1);
+    float own = value(&r, b, 1);
+    CHECK(rig_scene_param(&r, b, 1) && !r.notice[0] && r.preset.scenes.nparams == SCENE_PARAMS,
+          "full: the one alike gives its place, no notice (%s)", r.notice);
+    CHECK(alike_count(&r, unused) == 0 && *knob == 0, "... and keeps its value, the preset's now");
+    rig_scene(&r, 0);
+    CHECK(own != all && value(&r, b, 1) == all, "the other scenes keep the value it had");
+    *knob = was;
     r.preset.scenes = keep;
 }
 

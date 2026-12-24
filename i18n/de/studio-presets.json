@@ -11,6 +11,7 @@
   "studio.store.scene_reverted": "Szene {n} wieder wie gespeichert",
   "studio.store.scene_not_saved": "Das Preset wurde noch nicht gespeichert: es gibt keine gespeicherte Szene",
   "studio.store.scene_param_full": "Nicht möglich: es gibt schon 32 Szenenparameter, oder dieser kann keinen Wert pro Szene haben",
+  "studio.store.scene_full": "32 Regler haben schon einen Wert pro Szene, dieser ändert sich daher in allen vier",
   "studio.store.scene_fill_block": "Block wie in Szene {n}, in allen Szenen",
   "studio.store.scene_fill_param": "Wert aus Szene {n} in allen Szenen",
   "studio.store.saved": "Preset in {label} gespeichert",

@@ -103,6 +103,8 @@ Protocol 24 is for editing the sound from the Studio:
   the Chain screen marks what changes from scene to scene.
 - `EDIT_SCENE_FILL` (`rig_scene_fill`) copies the active scene's value of a scene parameter, or a block's switch, to
   every scene.
+- `EDIT_PARAM` answers 1 instead of 0 (from protocol 28) when the value went to every scene because the 32 scene
+  parameters are taken and none is alike in the four (`scene_spare`): the Studio says so.
 - The meters (`0x1F000028`) add, per modulator route (`modulation_routes`), the parameter's slot and knob position,
   its value as the chain plays it (`chain_knob`) and the values at the modulator's 0 and 1. The knobs draw the
   sweep and point at the value from them, ten times a second.

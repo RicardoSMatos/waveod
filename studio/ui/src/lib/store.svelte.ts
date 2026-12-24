@@ -397,6 +397,7 @@ class Studio {
     while (this.sending.has(key)) {
       const v = this.sending.get(key)!;
       const r = await this.edit(EDIT.PARAM, slot, k, 0, v);
+      if (r?.result === 1) this.say(t('store.scene_full'));      // no room for a value per scene: it is every scene's
       if (this.sending.get(key) === v) this.sending.delete(key);
       const p = this.params.find((x) => x.k === k);
       if (r?.param && p && this.paramsFor === slot && !this.sending.has(key)) Object.assign(p, r.param);

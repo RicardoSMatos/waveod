@@ -126,8 +126,9 @@ int rig_param(const struct rig *r, int slot, int k, struct rig_param *out);
 void rig_param_nudge(struct rig *r, int slot, int k, int steps);
 
 /* Set parameter k to `value`, quantized to its step and limited to its range like the original's setter
-   (FUN_000213CC); a tempo-sync switch moves its value parameter like a nudge does. */
-void rig_param_set(struct rig *r, int slot, int k, float value);
+   (FUN_000213CC); a tempo-sync switch moves its value parameter like a nudge does. 1 = it should have been the
+   active scene's value only, but the scene parameters are full: it changed in every scene (the notice says so). */
+int rig_param_set(struct rig *r, int slot, int k, float value);
 
 /* Tempo the effects follow: the global tempo when it is on, otherwise the preset's BPM. */
 void rig_set_global_tempo(struct rig *r, uint16_t bpm);    /* 40..300, 0 = off */
@@ -167,7 +168,8 @@ int rig_scene(struct rig *r, int n);                    /* 0..SCENE_COUNT-1; 0 =
 int rig_scene_active(const struct rig *r);
 /* The scenes are in play (scene mode, the preset's scenes differ, or r->scene_chosen): edits go to the active
    scene, block switches included (otherwise those keep the four scenes alike). With
-   r->scene_auto, turning a parameter then makes it a scene parameter (up to SCENE_PARAMS). */
+   r->scene_auto, turning a parameter then makes it a scene parameter (up to SCENE_PARAMS; past that it takes the
+   place of one with the same value in every scene, else it stays the preset's). */
 int rig_scene_editing(const struct rig *r);
 /* Scene n back to how the stored preset has it (blocks, scene parameter values, name); blocks and scene
    parameters that are not in the stored preset keep theirs. 0 = done, -1 = nothing stored. */

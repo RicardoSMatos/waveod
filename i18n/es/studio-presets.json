@@ -11,6 +11,7 @@
   "studio.store.scene_reverted": "Escena {n} de vuelta a como está guardada",
   "studio.store.scene_not_saved": "El preset todavía no se guardó: no hay una escena guardada",
   "studio.store.scene_param_full": "No se pudo: ya hay 32 parámetros de escena, o este no puede tener un valor por escena",
+  "studio.store.scene_full": "Ya hay 32 controles con un valor por escena, así que este cambia en las cuatro",
   "studio.store.scene_fill_block": "El bloque como en la escena {n}, en todas las escenas",
   "studio.store.scene_fill_param": "El valor de la escena {n} en todas las escenas",
   "studio.store.saved": "Preset guardado en {label}",

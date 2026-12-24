@@ -200,8 +200,11 @@ Como os knobs viram knobs de cena depende de Settings › `Presets` › `Knobs i
 Nos dois casos, girar um knob que já é um knob de cena muda o valor dele só na cena que está tocando.
 
 Um knob movido por um pedal de expressão, um footswitch, um modulador ou um CC MIDI configurado como ação nunca vira
-um knob de cena, e o mesmo vale para os knobs ajustados ao escolher um favorito. Quando um preset já tem 32 knobs de
-cena, aparece a mensagem `Limit of 32 scene parameters` e os novos knobs continuam sendo knobs normais.
+um knob de cena, e o mesmo vale para os knobs ajustados ao escolher um favorito. Cabem 32 knobs
+de cena num preset. Quando todos os lugares estão ocupados (em `Auto`), um novo toma o lugar de um knob de cena que
+tem o mesmo valor nas quatro cenas; esse volta a ser um knob normal, e o som não muda. Se não houver nenhum assim,
+aparece a mensagem `Limit of 32 scene parameters` e o knob que você girou continua sendo um knob normal: ele muda em
+todas as cenas.
 
 ### Como fazer de um knob um knob de cena, ou um knob normal de novo
 

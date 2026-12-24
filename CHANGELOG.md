@@ -57,6 +57,10 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   is now remembered once it has played for 3 seconds, however it was chosen (on the pedal, over MIDI or from
   waveod Studio). Changing a global setting after a save could also send the next power-up back to the preset the
   pedal had started on.
+- Fixed: in a preset with many scene knobs, a knob could change in all four scenes. A preset has room for 32, and a
+  Cab block alone can take 12 of them, most with the same value in every scene. When they are full, a knob turned in a
+  scene now takes the place of one that is the same in the four, without changing the sound. If there is none, waveod
+  Studio also says that the knob changes in every scene; before, only the pedal's screen did.
 - Fixed: changing presets while a delay or reverb rang on (`Trails`) could show `Too much for the processor` and turn
   off every block of the new preset, even with both presets well within the processor (two at 60 % could do it).
   A tail that does not fit beside the new preset is now only cut, and the new preset plays on (issue #35).

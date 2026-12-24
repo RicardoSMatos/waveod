@@ -713,7 +713,8 @@ class Pedal:
             first = items[-1]['index'] + 1
 
     def edit(self, op, a=0, b=0, c=0, value=0.0, text=None):
-        """a live edit (EDIT_*, wv_rig_msgs.c): {result, gen}, plus `param` for EDIT_PARAM; `text` goes after the
+        """a live edit (EDIT_*, wv_rig_msgs.c): {result, gen}, plus `param` for EDIT_PARAM (result 1: changed in every
+        scene, the 32 scene parameters being taken); `text` goes after the
         value ({u8 n, bytes}: EDIT_SCENE_NAME's or EDIT_NAME's name)"""
         payload = struct.pack('<IiiIf', op, a, b, c, value)
         if text is not None:
@@ -722,7 +723,7 @@ class Pedal:
         r = _Reader(self.request(EDIT, payload))
         r.u32()
         out = dict(result=r.i32(), gen=r.u32())
-        if op == EDIT_PARAM and out['result'] == 0 and r.left():
+        if op == EDIT_PARAM and out['result'] >= 0 and r.left():
             out['param'] = _param(r, b)
         return out
 

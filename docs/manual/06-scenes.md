@@ -195,8 +195,10 @@ How knobs become scene knobs depends on Settings › `Presets` › `Knobs in sce
 Either way, turning a knob that is already a scene knob changes it in the scene that is playing only.
 
 A knob moved by an expression pedal, a footswitch, a modulator or a MIDI CC set up as an action never becomes a scene
-knob, and neither do the knobs set by choosing a favorite. When a preset already has 32 scene knobs, the message
-`Limit of 32 scene parameters` appears and new knobs stay normal knobs.
+knob, and neither do the knobs set by choosing a favorite. A preset has
+room for 32 scene knobs. When they are all taken (in `Auto`), a new one takes the place of a scene knob that has the
+same value in the four scenes; that one becomes a normal knob again, and the sound does not change. If there is none, the
+message `Limit of 32 scene parameters` appears and the knob you turn stays a normal knob: it changes in every scene.
 
 ### How to make a knob a scene knob, or a normal knob again
 
