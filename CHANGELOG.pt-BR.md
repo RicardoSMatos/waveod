@@ -60,6 +60,10 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   bloco Cab sozinho pode ocupar 12, a maioria com o mesmo valor em todas as cenas. Com tudo ocupado, um knob girado
   numa cena agora toma o lugar de um que é igual nas quatro, sem mudar o som. Se não houver nenhum assim, o waveod
   Studio também avisa que o knob muda em todas as cenas; antes, só a tela do pedal avisava.
+- Corrigido: no waveod Studio, a roda do mouse mudava o `Time` de um reverb em um segundo inteiro por clique (#38).
+  Os knobs que vão de valores muito pequenos a muito grandes (os tempos e filtros dos efeitos próprios do waveod)
+  agora andam em proporção ao valor em que estão, com a roda e arrastando: cerca de 0,1 s por clique em 3 s. Shift
+  continua andando um passo por vez.
 - Corrigido: trocar de preset com um delay ou reverb ainda soando (`Trails`) podia mostrar `Too much for the
   processor` e desligar todos os blocos do preset novo, mesmo com os dois presets folgados no processador (dois de
   60 % já bastavam). O rastro que não cabe junto do preset novo agora só é cortado, e o preset novo continua

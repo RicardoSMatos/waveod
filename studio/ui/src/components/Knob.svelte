@@ -2,6 +2,7 @@
   import type { ModNow, Param } from '../lib/types';
   import { fraction, readTyped } from '../lib/format';
   import { floating, moveFocus } from '../lib/floating';
+  import { dragged, notched } from '../lib/knobmove';
   import { t } from '../lib/i18n.svelte';
 
   let { param, color, onchange, onreset, onhold, onscene, mod = null, scenes = null, active = 0, onfill, typed }: {
@@ -71,10 +72,7 @@
   }
   function move(e: PointerEvent) {
     if (!held) return;
-    const dy = startY - e.clientY;
-    const span = param.max - param.min;
-    const v = listed ? startV + Math.round(dy / 14) : startV + (dy / (e.shiftKey ? 900 : 180)) * span;
-    onchange(v);
+    onchange(dragged(param, startV, startY - e.clientY, e.shiftKey));
   }
   function up(e: PointerEvent) {
     if (!held) return;
@@ -82,12 +80,9 @@
     held = false;
     onhold(false);
   }
-  /** one notch: a step, or a hundredth of the range when the steps are tiny (Shift: always a step) */
   function wheel(e: WheelEvent) {
     e.preventDefault();
-    const span = param.max - param.min;
-    const coarse = !listed && span / unit > 200 ? span / 100 : unit;
-    onchange(param.value + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? unit : coarse));
+    onchange(notched(param, param.value, e.deltaY < 0 ? 1 : -1, e.shiftKey));
   }
   function key(e: KeyboardEvent) {
     const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0;
