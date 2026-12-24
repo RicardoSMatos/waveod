@@ -64,6 +64,10 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 - Fixed: in waveod Studio, the mouse wheel moved a reverb's `Time` a whole second per notch (#38). Knobs that go from
   very small to very large values (the times and filters of waveod's own effects) now move in proportion to where they
   are, with the wheel and dragged: about 0.1 s per notch at 3 s. Shift still moves one step at a time.
+- Fixed: in waveod Studio, a scene knob's `=` and `C` buttons hid most of its name. The name now has its line to
+  itself, and the scenes are easier to read: each tick around the dial carries its scene's name (`C1`, `C2`...; the
+  scene that plays is where the pointer is), and pointing at `C`, now at the foot of the dial, shows the four values.
+  In place of `=`, pointing at the knob's card offers `Same in every scene`.
 - Fixed: changing presets while a delay or reverb rang on (`Trails`) could show `Too much for the processor` and turn
   off every block of the new preset, even with both presets well within the processor (two at 60 % could do it).
   A tail that does not fit beside the new preset is now only cut, and the new preset plays on (issue #35).

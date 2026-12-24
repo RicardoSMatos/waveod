@@ -238,7 +238,7 @@ set it up for screenshots; files are not offered there);
 | `lib/menus.ts` | the 16 effect menus: names, colours (`src/ui/theme.c`), line icons (`tools/mkicons.py`) |
 | `components/Grid.svelte` | the chain grid: rows, their ends (source / destination), wires, joints, drag and drop |
 | `components/Browser.svelte` | categories, search, models |
-| `components/ParamPanel.svelte`, `Knob.svelte` | the selected block's (or joint's) parameters; `lib/knobmove.ts`: how far a drag or a wheel notch goes (`../tests/knobmove_ts.mjs`) |
+| `components/ParamPanel.svelte`, `Knob.svelte` | the selected block's (or joint's) parameters; `lib/knobmove.ts`: how far a drag or a wheel notch goes (`../tests/knobmove_ts.mjs`); `lib/scenes.ts` `spread`: the scenes' names round the dial (`../tests/scenelabels_ts.mjs`) |
 | `components/PresetBar.svelte` | preset, list of the 240, save, scenes, routing |
 | `components/PresetsScreen.svelte`, `PresetDetail.svelte`, `MiniGrid.svelte` | the presets screen |
 | `components/DrumsScreen.svelte`, `DrumRoll.svelte`, `DrumImport.svelte`, `lib/drums.svelte.ts` | the drums screen |

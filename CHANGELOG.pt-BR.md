@@ -64,6 +64,10 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
   Os knobs que vão de valores muito pequenos a muito grandes (os tempos e filtros dos efeitos próprios do waveod)
   agora andam em proporção ao valor em que estão, com a roda e arrastando: cerca de 0,1 s por clique em 3 s. Shift
   continua andando um passo por vez.
+- Corrigido: no waveod Studio, os botões `=` e `C` de um knob de cena escondiam quase todo o nome dele. O nome agora
+  tem a linha só para ele, e as cenas ficaram mais fáceis de ler: cada marca em volta do knob traz o nome da sua cena
+  (`C1`, `C2`...; a que está tocando é onde o ponteiro está), e parar o mouse no `C`, agora no pé do knob, mostra os
+  quatro valores. No lugar do `=`, o cartão do knob oferece `Same in every scene` quando o mouse está sobre ele.
 - Corrigido: trocar de preset com um delay ou reverb ainda soando (`Trails`) podia mostrar `Too much for the
   processor` e desligar todos os blocos do preset novo, mesmo com os dois presets folgados no processador (dois de
   60 % já bastavam). O rastro que não cabe junto do preset novo agora só é cortado, e o preset novo continua

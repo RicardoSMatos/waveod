@@ -3,6 +3,7 @@
   import { fraction, readTyped } from '../lib/format';
   import { floating, moveFocus } from '../lib/floating';
   import { dragged, notched } from '../lib/knobmove';
+  import { spread } from '../lib/scenes';
   import { t } from '../lib/i18n.svelte';
 
   let { param, color, onchange, onreset, onhold, onscene, mod = null, scenes = null, active = 0, onfill, typed }: {
@@ -38,10 +39,22 @@
     const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
     return v.toFixed(digits);
   }
-  /** under the value: the range a modulator sweeps, or the other scenes' values */
+  /** under the value: the range a modulator sweeps */
   const note = $derived(
-    swept && mod ? `${valueText(Math.min(mod.off, mod.on))}–${valueText(Math.max(mod.off, mod.on))}` :
-    scenes ? scenes.map((v, n) => (n === active ? '' : `C${n + 1} ${valueText(v)}`)).filter(Boolean).join(' · ') : '');
+    swept && mod ? `${valueText(Math.min(mod.off, mod.on))}–${valueText(Math.max(mod.off, mod.on))}` : '');
+  /** the other scenes' names beside their ticks (the pointer is the active one's), apart when the values are close */
+  const labels = $derived.by(() => {
+    if (!scenes) return [];
+    const vals = scenes, who = vals.map((_, n) => n).filter((n) => n !== active);
+    return spread(who.map((n) => deg(vals[n])), 15, -135, 135).map((a, i) => {
+      const rad = (a * Math.PI) / 180;
+      const [x, y] = pt(a, R + 8.5 + 6 * Math.abs(Math.sin(rad)) + 6 * Math.abs(Math.cos(rad)));
+      return { n: who[i], x, y };
+    });
+  });
+  /* pointing at the scene switch: every scene's value */
+  let tip = $state(false);
+  let chip = $state<HTMLButtonElement>();
   /** an arc a little outside the dial's */
   function outer(a0: number, a1: number, r = R + 7) {
     const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
@@ -148,45 +161,57 @@
   }
 </script>
 
-<!-- a knob in its card: the name and its marks (a modulator moves it, the scenes differ), the dial, the value, a note -->
-<div class="knob" class:held>
-  <div class="top" class:roomc={!!onscene && param.scene}>
-    <span class="name" title={param.name}>{param.name}</span>
-    {#if onfill}
-      <button class="chip fill" onclick={onfill}
-              title={t('params.scene_fill_title', { n: active + 1 })} aria-label={t('params.scene_fill_title', { n: active + 1 })}>=</button>
-    {/if}
+<!-- a knob in its card: the name, alone on its line; the dial, the scenes' ticks around it and the scene switch in the
+     gap at its foot; the value; a note (what a modulator sweeps), where pointing at the card offers "same in every
+     scene" -->
+<div class="knob" class:held class:scened={!!onscene}>
+  <span class="name" title={param.name}>{param.name}</span>
+  <div class="face">
+    <div class="dial" role="slider" tabindex="0" aria-label={param.name} aria-valuetext={param.text}
+         aria-valuemin={param.min} aria-valuemax={param.max} aria-valuenow={param.value}
+         onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
+         ondblclick={onreset} onwheel={wheel} onkeydown={key}>
+      <svg width={SIZE} height={SIZE} viewBox="0 0 {SIZE} {SIZE}">
+        <path d={arc(-135, 135)} class="track" />
+        {#if frac > 0.002}<path d={arc(-135, angle)} stroke={color} class="value" />{/if}
+        <circle cx={C} cy={C} r={R - 7} class="cap" />
+        <g class="turn" class:eased={!!swept} style:transform="rotate({angle}deg)" style:transform-origin="{C}px {C}px">
+          <line x1={C} y1={C - R + 20} x2={C} y2={C - R + 9} class="pointer" />
+        </g>
+        {#if param.scene && !onscene}<circle cx={C} cy={SIZE - 6} r="2.5" fill="var(--accent)"><title>{t('params.scene_param')}</title></circle>{/if}
+        {#if scenes}
+          <!-- each scene's value: a tick outside the dial, the scene that plays brighter -->
+          {#each scenes as v, n (n)}
+            <line x1={pt(deg(v), R + 4.5)[0]} y1={pt(deg(v), R + 4.5)[1]} x2={pt(deg(v), R + 7.5)[0]} y2={pt(deg(v), R + 7.5)[1]}
+                  class="tick" class:cur={n === active}><title>C{n + 1}: {valueText(v)}</title></line>
+          {/each}
+          {#each labels as l (l.n)}<text x={l.x} y={l.y} class="who">C{l.n + 1}</text>{/each}
+        {/if}
+        {#if swept && mod}
+          <!-- the range the modulator sweeps; the pointer shows where it is now (sampled ten times a second, eased) -->
+          <path d={outer(swept[0], Math.max(swept[1], swept[0] + 0.5))} class="sweep" stroke={color}>
+            <title>{t('params.mod_title', { n: mod.mod + 1, from: valueText(mod.off), to: valueText(mod.on) })}</title>
+          </path>
+        {/if}
+      </svg>
+    </div>
     {#if onscene}
-      <button class="chip scene" class:on={param.scene} aria-pressed={param.scene} onclick={onscene}
-              title={param.scene ? t('params.scene_on_title') : t('params.scene_off_title')}>C</button>
+      <button class="chip" class:on={param.scene} aria-pressed={param.scene} onclick={onscene} bind:this={chip}
+              onpointerenter={() => (tip = true)} onpointerleave={() => (tip = false)}
+              onfocus={() => (tip = true)} onblur={() => (tip = false)}
+              aria-label={param.scene ? t('params.scene_on_title') : t('params.scene_off_title')}
+              title={scenes ? undefined : param.scene ? t('params.scene_on_title') : t('params.scene_off_title')}>C</button>
+      {#if tip && scenes && chip}
+        <div class="tip" role="tooltip" use:floating={{ anchor: chip, onclose: () => (tip = false) }}>
+          <div class="vals">
+            {#each scenes as v, n (n)}
+              <span class:cur={n === active}><i>C{n + 1}</i>{valueText(v)}</span>
+            {/each}
+          </div>
+          <p>{t('params.scene_on_title')}</p>
+        </div>
+      {/if}
     {/if}
-  </div>
-  <div class="dial" role="slider" tabindex="0" aria-label={param.name} aria-valuetext={param.text}
-       aria-valuemin={param.min} aria-valuemax={param.max} aria-valuenow={param.value}
-       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}
-       ondblclick={onreset} onwheel={wheel} onkeydown={key}>
-    <svg width={SIZE} height={SIZE} viewBox="0 0 {SIZE} {SIZE}">
-      <path d={arc(-135, 135)} class="track" />
-      {#if frac > 0.002}<path d={arc(-135, angle)} stroke={color} class="value" />{/if}
-      <circle cx={C} cy={C} r={R - 7} class="cap" />
-      <g class="turn" class:eased={!!swept} style:transform="rotate({angle}deg)" style:transform-origin="{C}px {C}px">
-        <line x1={C} y1={C - R + 20} x2={C} y2={C - R + 9} class="pointer" />
-      </g>
-      {#if param.scene && !onscene}<circle cx={C} cy={SIZE - 6} r="2.5" fill="var(--accent)"><title>{t('params.scene_param')}</title></circle>{/if}
-      {#if scenes}
-        <!-- each scene's value: a tick outside the dial, the scene that plays brighter -->
-        {#each scenes as v, n (n)}
-          <line x1={pt(deg(v), R + 5)[0]} y1={pt(deg(v), R + 5)[1]} x2={pt(deg(v), R + 10)[0]} y2={pt(deg(v), R + 10)[1]}
-                class="tick" class:cur={n === active}><title>C{n + 1}: {valueText(v)}</title></line>
-        {/each}
-      {/if}
-      {#if swept && mod}
-        <!-- the range the modulator sweeps; the pointer shows where it is now (sampled ten times a second, eased) -->
-        <path d={outer(swept[0], Math.max(swept[1], swept[0] + 0.5))} class="sweep" stroke={color}>
-          <title>{t('params.mod_title', { n: mod.mod + 1, from: valueText(mod.off), to: valueText(mod.on) })}</title>
-        </path>
-      {/if}
-    </svg>
   </div>
   {#if listed}
     <button class="text listed" bind:this={anchor} onclick={() => (open = !open)} aria-haspopup="listbox"
@@ -214,9 +239,14 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span class="text value" ondblclick={startTyping} title={t('params.type_title')}>{param.text}</span>
   {/if}
-  <span class="note" title={note}>
-    {#if swept && mod}<i class="mchip">{t('params.mod_chip', { n: mod.mod + 1 })}</i>{/if}{note}
-  </span>
+  <div class="foot">
+    <span class="note" title={note}>
+      {#if swept && mod}<i class="mchip">{t('params.mod_chip', { n: mod.mod + 1 })}</i>{note}{/if}
+    </span>
+    {#if onfill}
+      <button class="fill" onclick={onfill} title={t('params.scene_fill_title', { n: active + 1 })}>{t('params.block_fill')}</button>
+    {/if}
+  </div>
 </div>
 
 <style>
@@ -233,37 +263,66 @@
     border-radius: 12px;
     background: var(--surface);
   }
-  .top { align-self: stretch; display: flex; align-items: center; gap: 4px; height: 22px; }
-  .top.roomc { padding-right: 26px; }               /* the scene switch, lit, sits over the row's end */
   .name {
-    flex: 1;
-    min-width: 0;
-    font: 500 14px/1.2 var(--f-display);
+    max-width: 100%;
+    font: 500 14px/22px var(--f-display);
     color: var(--second);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .held .name { color: var(--primary); }
+  .face { position: relative; }
+  /* room for the scenes' names over the dial and beside it */
+  .scened { min-width: 110px; }
+  .scened .face { margin-top: 6px; }
+  /* the scene switch (KNOBS IN SCENE), in the gap at the foot of the dial's arc: shown on pointing at the card, or
+     while it is on */
   .chip {
-    flex: none;
-    height: 22px;
-    min-width: 22px;
-    padding: 0 7px;
-    border-radius: 11px;
+    position: absolute;
+    left: 50%;
+    bottom: -2px;
+    margin-left: -10px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 10px;
     display: grid;
     place-items: center;
-    background: var(--picked);
-    color: var(--primary);
-    font: 600 12px/1 var(--f-display);
-    white-space: nowrap;
+    opacity: 0;
+    background: var(--raised);
+    color: var(--second);
+    font: 700 13px/1 var(--f-display);
+    transition: background 0.15s, color 0.15s, opacity 0.15s;
   }
-  button.chip { font-size: 13px; font-weight: 700; transition: background 0.15s, color 0.15s, opacity 0.15s; }
-  button.chip:hover { background: var(--edge); }
-  /* the scene switch (KNOBS IN SCENE): shown on pointing at the card, or while it is on */
-  .scene { position: absolute; top: 12px; right: 10px; opacity: 0; background: var(--raised); color: var(--second); }
-  .knob:hover .scene, .scene:focus-visible, .scene.on { opacity: 1; }
-  .scene.on, .scene.on:hover { background: var(--accent); color: var(--on-fill); }
+  .chip:hover { background: var(--edge); }
+  .knob:hover .chip, .chip:focus-visible, .chip.on { opacity: 1; }
+  .chip.on, .chip.on:hover { background: var(--accent); color: var(--on-fill); }
+  svg { overflow: visible; }
+  .who {
+    fill: var(--mid);
+    font: 600 11px/1 var(--f-display);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+  /* every scene's value, over the switch pointed at; placed by floating(), in <body> */
+  .tip {
+    position: fixed;
+    z-index: 40;
+    max-width: 220px;
+    padding: 10px 12px;
+    pointer-events: none;
+    background: var(--raised);
+    border-radius: var(--r-md);
+    box-shadow: var(--float-shadow);
+    animation: pop 0.12s var(--ease-out);
+  }
+  .vals { display: flex; justify-content: center; gap: 14px; font: 600 15px/18px var(--f-display); color: var(--second); }
+  .vals span { display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+  .vals i { font: 500 12px/15px var(--f-display); color: var(--mid); }
+  .vals .cur, .vals .cur i { color: var(--accent); }
+  .tip p { margin: 8px 0 0; font: 500 12px/15px var(--f-display); color: var(--second); text-align: center; }
   .dial { position: relative; cursor: ns-resize; border-radius: 50%; touch-action: none; }
   .track { fill: none; stroke: var(--raised); stroke-width: 5; stroke-linecap: round; }
   .value { fill: none; stroke-width: 5; stroke-linecap: round; }
@@ -311,8 +370,8 @@
     font: 600 12px/14px var(--f-display);
     font-style: normal;
   }
+  .foot { position: relative; align-self: stretch; height: 18px; display: grid; place-items: center; }
   .note {
-    height: 16px;
     max-width: 100%;
     font: 500 13px/16px var(--f-display);
     color: var(--quiet);
@@ -320,6 +379,23 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* this scene's value in every scene: offered on pointing at the card, over the note */
+  .fill {
+    position: absolute;
+    inset: 0 -8px;
+    padding: 0 2px;
+    border-radius: 9px;
+    opacity: 0;
+    background: var(--raised);
+    color: var(--primary);
+    font: 500 12px/18px var(--f-display);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .fill:hover { background: var(--picked); }
+  .knob:hover .fill, .fill:focus-visible { opacity: 1; }
   /* placed by floating() (lib/floating.ts), in <body>: the knob row clips what sits inside it */
   .options {
     position: fixed;
@@ -349,5 +425,5 @@
   .options button.current { color: var(--c); background: var(--sunk); font-weight: 600; }
   .options button.current:focus-visible { box-shadow: inset 0 0 0 1.5px var(--c); }
   @keyframes pop { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .options { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .options, .tip { animation: none; } }
 </style>

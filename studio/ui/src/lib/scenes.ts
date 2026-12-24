@@ -36,3 +36,20 @@ export function sceneDiff(rig: Rig | null): SceneDiff {
   }
   return out;
 }
+
+/** where labels go so that neighbours do not overlap: each angle as near its own as `apart` degrees between them
+ *  allows, inside lo..hi, in the order given */
+export function spread(angles: number[], apart: number, lo: number, hi: number): number[] {
+  const order = angles.map((_, i) => i).sort((a, b) => angles[a] - angles[b] || a - b);
+  const at = order.map((i) => angles[i]);
+  for (let pass = 0; pass < 40; pass++)
+    for (let i = 1; i < at.length; i++) {
+      const short = apart - (at[i] - at[i - 1]);
+      if (short > 0) { at[i - 1] -= short / 2; at[i] += short / 2; }
+    }
+  const out: number[] = [];
+  order.forEach((i, n) => {
+    out[i] = Math.min(hi - (at.length - 1 - n) * apart, Math.max(lo + n * apart, at[n]));
+  });
+  return out;
+}
