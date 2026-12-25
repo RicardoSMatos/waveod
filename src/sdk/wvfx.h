@@ -78,7 +78,8 @@ struct wvfx_io {
 #define WVFX_INHERIT 0x02                       /* its parameters come after the library entry's */
 #define WVFX_REPLACE 0x04                       /* built-ins only: runs its menu's library entry in place of the
                                                    original's module (the entry's id, name and knobs) */
-#define WVFX_STATUS  0x08                       /* its descriptor goes on to `status`. A module built before there was
+/* (0x08 is taken: the blocks a host over USB runs, on the branches that have them) */
+#define WVFX_STATUS  0x10                       /* its descriptor goes on to `status`. A module built before there was
                                                    one ends at poll: without this bit what follows poll is not read
                                                    (and a firmware of before reads neither the bit nor the field) */
 
