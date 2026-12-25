@@ -18,10 +18,12 @@
  * parameter its card of the dock was given (dock_param), EXP = what controls the one turned last, and with the
  * pills EFX = on/off and CTRL = models, as on the edit screen. EXIT = back; the others as on every screen.
  * Touch on a parameter's card: drag sideways = turn its knob, hold = what controls it; on its options: tap = choose.
+ * A card the editor words itself (dock_param_as) is a parameter's card all the same.
  */
 #include "ui/block_ui.h"
 #include "engine/cabir.h"
 #include "model/control.h"
+#include "sdk/wvfx.h"
 #include "ui/editors/editors.h"
 #include "ui/i18n.h"
 #include "ui/theme.h"
@@ -52,8 +54,31 @@ struct block_editor {
     uint16_t pill, hint;                        /* enum i18n_msg: block_ui_info */
 };
 
+/* Poly Synth with its models: the block with all of the editor's parameters (a Poly Synth of before the models has
+   fewer, and no editor). SYNTH_TRY_ID: the entry of the user's library the block with its models is tried as while
+   the firmware's own has none; to go when it has. */
+#define SYNTH_ID     WVFX_ID(WVFX_FX, 12)
+#define SYNTH_TRY_ID 0x57017E02u
+
+static int synth_first(const struct rig *r, int slot)
+{
+    struct catalog_item item;
+    if (rig_slot_item(r, slot, &item) != 0 || item.nparams != POLY_SYNTH_EDITOR_PARAMS)
+        return -1;
+    return item.id == SYNTH_ID || item.id == SYNTH_TRY_ID ? 0 : -1;
+}
+
+/* (here and not rig_mic_first in the list: called through a pointer it would be a function of the ITCM's, where
+   the model's code is; called from here it is part of this one, in the SDRAM) */
+static int mic_first(const struct rig *r, int slot)
+{
+    return rig_mic_first(r, slot);
+}
+
+/* (hint 0: an editor of the whole block, opened from its pill only) */
 static const struct block_editor editors[] = {
-    { rig_mic_first, &mic_editor, CABIR_PARAMS, MSG_EDIT_MIC, MSG_EDIT_MIC_ROW },
+    { mic_first, &mic_editor, CABIR_PARAMS, MSG_EDIT_MIC, MSG_EDIT_MIC_ROW },
+    { synth_first, &poly_synth_editor, POLY_SYNTH_EDITOR_PARAMS, MSG_EDIT_SYNTH, 0 },
 };
 
 /* the editors from outside the tree: the whole of their block's parameters, opened from the pill only */
@@ -91,6 +116,8 @@ static struct {
     int8_t bound[DOCK_CELLS];                   /* the editor's parameter on each card (dock_param), -1 = none */
     struct segs opts[DOCK_CELLS];               /* ... and its options, made when first shown */
     uint8_t opt_made[DOCK_CELLS];
+    uint8_t step_n[DOCK_CELLS], step_at[DOCK_CELLS];    /* a card's bar in parts (dock_param_as), 0 = whole */
+    uint32_t step_tint[DOCK_CELLS];
     int knob;                                   /* the card whose parameter was turned last */
     const struct wvui_editor *ed;               /* the editor built (its state kept), 0 = none */
     void *state;
@@ -119,7 +146,8 @@ static int find(const struct ui_ctx *ui, int slot, struct found *out)
     for (unsigned i = 0; i < sizeof editors / sizeof editors[0]; i++) {
         int k = editors[i].first(ui->rig, slot);
         if (k >= 0) {
-            *out = (struct found){ editors[i].editor, T(editors[i].pill), T(editors[i].hint), k, editors[i].count };
+            *out = (struct found){ editors[i].editor, T(editors[i].pill), editors[i].hint ? T(editors[i].hint) : 0, k,
+                                   editors[i].count };
             return 1;
         }
     }
@@ -238,12 +266,55 @@ static void options_off(int cell)
         segs_show(&s.opts[cell], 0);
 }
 
+#define STEP_GAP 3
+
+/* a card's bar in parts: drawn over its track, which is then only the place */
+static void steps_draw(lv_event_t *e)
+{
+    const int cell = (int)(intptr_t)lv_event_get_user_data(e), n = s.step_n[cell];
+    lv_area_t a;
+    lv_draw_rect_dsc_t d;
+    if (n < 2)
+        return;
+    lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 1;
+    const int w = lv_area_get_width(&a) + STEP_GAP;
+    for (int i = 0; i < n; i++) {
+        lv_area_t part = { a.x1 + w * i / n, a.y1, a.x1 + w * (i + 1) / n - STEP_GAP - 1, a.y2 };
+        d.bg_color = rgb(i == s.step_at[cell] ? s.step_tint[cell] : C_RAISED);
+        lv_draw_rect(lv_event_get_layer(e), &d, &part);
+    }
+}
+
+/* card `cell`'s bar: n parts with part `at` in `tint`; n < 2 = whole again */
+static void bar_steps(int cell, int n, int at, uint32_t tint)
+{
+    struct dock_cell *c = &s.dock.cell[cell];
+    if (n < 2)
+        n = 0;
+    if (n == s.step_n[cell] && (!n || (at == s.step_at[cell] && tint == s.step_tint[cell])))
+        return;
+    if (!n != !s.step_n[cell]) {
+        lv_obj_set_style_bg_opa(c->track, n ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+        if (n)
+            lv_obj_add_flag(c->fill, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_clear_flag(c->fill, LV_OBJ_FLAG_HIDDEN);
+    }
+    s.step_n[cell] = (uint8_t)n;
+    s.step_at[cell] = (uint8_t)at;
+    s.step_tint[cell] = tint;
+    lv_obj_invalidate(c->track);
+}
+
 static void t_dock(int cell, const char *label, const char *value, float frac)
 {
     if (cell < 0 || cell >= DOCK_CELLS)
         return;
     s.bound[cell] = -1;
     options_off(cell);
+    bar_steps(cell, 0, 0, 0);
     dock_set(&s.dock, cell, label, "", value, frac, colour(WVUI_C_BLOCK), 0);
 }
 
@@ -301,6 +372,7 @@ static void t_dock_param(int cell, int i, int look, const char *note)
     if (cell < 0 || cell >= DOCK_CELLS)
         return;
     s.bound[cell] = -1;
+    bar_steps(cell, 0, 0, 0);
     if (i < 0 || i >= s.count || rig_param(s.ui->rig, s.slot, s.first + i, &p) != 0) {
         options_off(cell);
         dock_empty(&s.dock, cell);
@@ -324,6 +396,36 @@ static void t_dock_param(int cell, int i, int look, const char *note)
                     dead ? C_FAINT : colour(WVUI_C_BLOCK), 0);
     if (dead)
         theme_set_color(c->value, C_QUIET);
+}
+
+static void t_dock_param_as(int cell, int i, const char *label, const char *value, const char *note, int steps,
+                            int at, int dead)
+{
+    struct rig_param p;
+    char source[32];
+    if (cell < 0 || cell >= DOCK_CELLS)
+        return;
+    s.bound[cell] = -1;
+    options_off(cell);
+    if (i < 0 || i >= s.count || rig_param(s.ui->rig, s.slot, s.first + i, &p) != 0) {
+        bar_steps(cell, 0, 0, 0);
+        dock_empty(&s.dock, cell);
+        return;
+    }
+    s.bound[cell] = (int8_t)i;
+    source[0] = 0;
+    if (!dead)
+        edit_param_source(s.ui->rig, s.slot, s.first + i, &p, source, sizeof source);
+    const int moved = source[0] != 0;           /* a pedal, a scene: said before the editor's note */
+    if (!moved && note)
+        lv_snprintf(source, sizeof source, "%s", note);
+    if (dead || steps < 2)
+        steps = 0;
+    dock_set_source(&s.dock, cell, label ? label : p.def.name, source, moved ? C_ACCENT : C_SECOND,
+                    value ? value : p.text, steps ? 0.0f : ui_param_frac(&p), dead ? C_FAINT : colour(WVUI_C_BLOCK), 0);
+    if (dead)
+        theme_set_color(s.dock.cell[cell].value, C_QUIET);
+    bar_steps(cell, steps, at, colour(WVUI_C_BLOCK));
 }
 
 static wvui_obj *t_box(wvui_obj *parent, int x, int y, int w, int h, uint32_t c, int radius)
@@ -547,6 +649,16 @@ static void t_word(wvui_gfx *g, int x, int y, int w, const char *text, int font,
     lv_draw_label(g->layer, &d, &a);
 }
 
+static void t_fill(wvui_gfx *g, int x, int y, int w, int h, int radius, uint32_t c)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = radius;
+    d.bg_color = rgb(colour(c));
+    lv_area_t a = { g->x + x, g->y + y, g->x + x + w - 1, g->y + y + h - 1 };
+    lv_draw_rect(g->layer, &d, &a);
+}
+
 static const struct wvui table = {
     .size = sizeof(struct wvui),
     .param = t_param,
@@ -574,6 +686,8 @@ static const struct wvui table = {
     .curve = t_curve,
     .word = t_word,
     .dock_param = t_dock_param,
+    .fill = t_fill,
+    .dock_param_as = t_dock_param_as,
 };
 
 /* ---------------------------------------------------------------- the screen */
@@ -622,8 +736,10 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     dock_create(&s.dock, root);
     for (int i = 0; i < DOCK_CELLS; i++) {
         gesture_bind(s.dock.cell[i].box, on_dock, i);
+        lv_obj_add_event_cb(s.dock.cell[i].track, steps_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)i);
         s.bound[i] = -1;
         s.opt_made[i] = 0;                      /* (they went with the old root's too) */
+        s.step_n[i] = 0;
     }
     s.made = 0;                                 /* the things went with the old root's (ui.c's rebuild) */
     s.nthings = 0;
@@ -671,6 +787,7 @@ static void enter(struct ui_ctx *ui)
         for (int i = 0; i < DOCK_CELLS; i++) {
             s.bound[i] = -1;
             options_off(i);
+            bar_steps(i, 0, 0, 0);
         }
         s.knob = 0;
         s.nthings = 0;

@@ -79,6 +79,7 @@ int main(int argc, char **argv)
     test_capture();
     test_spectrum();
     test_synth();
+    test_poly_read();
     test_io_volume();
     test_eq_profile();
     if (fw) {

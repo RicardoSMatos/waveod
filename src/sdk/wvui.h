@@ -139,6 +139,19 @@ struct wvui {
        parameter does nothing as things are ("Needs Power"): shown in grey with the note. i < 0: the knob turns
        nothing, an empty card. */
     void (*dock_param)(int cell, int i, int look, const char *note);
+
+    /* ---- drawing, inside a draw function only: a filled box with round corners (radius 0: square). */
+    void (*fill)(wvui_gfx *g, int x, int y, int w, int h, int radius, uint32_t colour);
+
+    /* ---- dock_param in the editor's words, for a block whose parameter is not always what its name says (a knob
+       that is another thing in another mode of the block). The knob, the drag, the hold and EXP are the firmware's
+       as with dock_param. label: its name here (0 = the parameter's); value: what it comes to (0 = the value as
+       the pedal shows it); note: 0, or a word at the right of the name ("min 8 ms"), which what moves the
+       parameter (a pedal, a scene) takes the place of; steps: 0 = the bar at the value's place in its range, n =
+       a bar of n parts with part `at` lit (a parameter of a few named values); dead: it does nothing as things
+       are, shown in grey and the note says why. */
+    void (*dock_param_as)(int cell, int i, const char *label, const char *value, const char *note, int steps,
+                          int at, int dead);
 };
 
 enum wvui_look {

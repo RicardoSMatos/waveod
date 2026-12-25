@@ -289,9 +289,9 @@ editor: the edit screen then has a pill for it.
   is opened on another block.
 - **What it draws with:** a table of functions the firmware hands it (`struct wvui`), and nothing else of the
   firmware's UI: boxes and texts (placed, shown or not, ringed), a draw function and a touch function on a box
-  (discs, lines, a curve, a word), the dock's three cells, the top bar's title, and the block's parameters by their
-  place in the block's own list. Colours are roles of the theme, positions are pixels of the editor's area. The
-  table only grows, at its end.
+  (discs, lines, a curve, a word, a filled box), the dock's three cells, the top bar's title, and the block's
+  parameters by their place in the block's own list. Colours are roles of the theme, positions are pixels of the
+  editor's area. The table only grows, at its end.
 - **Two kinds of screen:**
   - *A screen of its own* (the microphones): the whole 480 x 168 between the top bar and the dock, its own title,
     and the dock in the editor's words (`dock`), which the editor turns itself.
@@ -302,12 +302,24 @@ editor: the edit screen then has a pill for it.
   value, what moves it) and the firmware does the rest: the knob turns it, a drag on the card too, a hold or EXP
   asks what controls it. A parameter with a few named values can show them all side by side (`WVUI_OPTIONS`; a tap
   chooses). One that does nothing as things are is shown in grey with a note saying why.
+- **A parameter in the editor's words (`dock_param_as`):** for a block whose parameter is not always what its name
+  says. The cell is the parameter's all the same (the knob, the drag, the hold, EXP), under the name and with the
+  value the editor gives it; a note of the editor's stands at the right of the name unless a pedal or a scene
+  moves the parameter, which is said first; the bar can be a few parts with one lit, for a parameter of a few
+  named values.
 - **Where they are:** `ui/block_ui.c` is the one screen that shows them, and has their two lists:
-  - the firmware's own (`ui/editors/`): an editor and the function that says whether a slot holds its block. MENU
-    on the rows of such an editor's parameters opens it too.
+  - the firmware's own (`ui/editors/`): an editor and the function that says whether a slot holds its block. An
+    editor of a part of its block's parameters (the microphones) is opened by MENU on their rows too.
   - those given to the build from outside the tree, each for a block by its id (`struct wvui_entry`). They are
     opened from the pill only.
 - **The first one:** the microphones of a Cab / User IR block (`ui/editors/mic_editor.c`, docs/cab.md).
+- **Poly Synth's** (`ui/editors/poly_synth_editor.c`), for the block with its models (fifteen parameters: a Poly
+  Synth with fewer has no editor). The block has one list of knobs for nine models and each model reads them its
+  own way, so the editor sorts them by what they do to the sound (Sound, Osc, Tone, Envelope, Play) and shows each
+  under the name and with the value it has in the model playing; a knob the model does not read is grey, "Not in
+  Bell". What each model makes of each knob is `ui/editors/poly_synth_read.h`, the block's own reading written
+  again for the screen (tests/test_poly_read.c): it has to follow the block when a model changes. Its drawings
+  are of the settings; nothing is measured from the block as it runs.
 
 ### An editor from outside the tree
 

@@ -66,6 +66,7 @@
   "fw.edit.note_place": "%s · Platz %d von %d",
   "fw.edit.spectrum": "Spektrum",
   "fw.edit.mic": "Mikro",
+  "fw.edit.synth": "Synth",
   "fw.edit.next_row": "Nächste Reihe · MENU drücken",
   "fw.edit.mic_row": "Mikrofon · MENU drücken",
   "fw.browse.captures": "Captures",

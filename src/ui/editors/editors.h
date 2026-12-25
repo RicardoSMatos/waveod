@@ -6,3 +6,8 @@
 #include "sdk/wvui.h"
 
 extern const struct wvui_editor mic_editor;     /* a Cab / User IR block's virtual mics (mic_editor.c) */
+
+/* Poly Synth with its models (poly_synth_editor.c): the block must have this many parameters, in the order of
+   poly_synth_read.h */
+#define POLY_SYNTH_EDITOR_PARAMS 15
+extern const struct wvui_editor poly_synth_editor;
