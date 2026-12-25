@@ -357,9 +357,10 @@ static void command(const char *cmd, const char *out_dir)
         printf("ui heap: %u of %u bytes used, %u at most so far, largest free %u\n", (unsigned)(mon.total_size - mon.free_size),
                (unsigned)mon.total_size, (unsigned)mon.max_used, (unsigned)mon.free_biggest_size);
     } else if (strcmp(a, "status") == 0) {      /* what a block's editor is given as its block's status */
-        uint8_t bytes[32];
+        uint8_t bytes[128];
         int n = 0;
-        for (const char *h = b; h[0] && h[1] && n < (int)sizeof bytes; h += 2) {
+        const char *hex = strchr(cmd, ':');     /* (not b: a status is longer than a command's other arguments) */
+        for (const char *h = hex ? hex + 1 : b; h[0] && h[1] && n < (int)sizeof bytes; h += 2) {
             unsigned v = 0;
             sscanf(h, "%2x", &v);
             bytes[n++] = (uint8_t)v;

@@ -211,6 +211,38 @@ Every note fades in from silence, like a volume pedal swept by itself (`blocks/a
 - **Place in the chain:** before the delays and reverbs, so their tails ring over the next swell instead of being
   cut by it.
 
+## Studio Comp (DYN › Comp)
+
+A studio compressor (`blocks/studio_comp.c`), a module of the library (`tools/wvfx.py build src/blocks/studio_comp.c`:
+the firmware's fast memory has no room for one more built-in), with an editor of its own that shows when it
+compresses and by how much (below).
+
+- **In decibels from end to end.** The detector's level goes through the static curve (threshold, ratio, a parabolic
+  knee up to 24 dB wide) and the attack and the release work on the reduction it asks for, not on the level: a
+  follower that rises at once and falls with the release, then a one-pole of the attack time. The release is the
+  same number of dB a second wherever the threshold is, and nothing in the gain's path has a corner.
+- **Detector:** Peak (the larger channel's sample) or RMS (its mean square over 10 ms, read 3 dB up so that a
+  steady tone measures the same on both). RMS adds ten times less distortion to a low note.
+- **Key:** the signal at the block (Chain) or the clean guitar at the chain's input (Input), through a 12 dB/octave
+  low cut (Key Low Cut, Off to 500 Hz) so that the low strings do not drive it more than the rest.
+- **Auto Release:** a second, slow follower beside the first. A short peak is let go at the release time, a long
+  loud passage ten times slower, so the level does not pump.
+- **Makeup, Auto Gain, Mix:** makeup on the compressed signal (Auto Gain adds half of what a full-scale level is
+  turned down by), mixed with the dry one (parallel compression); both gains ramp over a block.
+- **No look-ahead:** it adds no latency. Bypassed it fades to the dry signal over one block.
+- **Its times are its own sum:** `wvfx_coef` (`sdk/wvfx.h`) goes through `wvfx_exp2`, whose error of 1e-5 is a large
+  part of `1 - c` at long times (a release of 500 ms came out as 174), so the block computes e^-y by its series.
+- **Its status** (`blocks/studio_comp_status.h`): time cut into points of 512 frames (11.6 ms), of each the highest
+  level at the detector and the most reduction, and a count of the points made; the last 32 of them, the newest
+  last. An editor that remembers the count knows how many are new however late it looks. It costs the audio two
+  comparisons a sample and two bytes written a point.
+- **Measured** (`tools/check_studio_comp.py`): the ARM module is the PC build sample for sample (five settings,
+  the knobs held); a held tone's reduction is within 0.04 dB of the curve on both detectors; attack 1 / 10 / 30 ms
+  reaches 63 % in 1.07 / 10.07 / 30.07 ms, and a release of 50 / 150 / 500 ms is down to 37 % in 50.9 / 160.6 /
+  530.9 ms (the attack's pole is over it too); the low E at 4:1, 20 dB over, release 150 ms: 0.05 % of distortion
+  on Peak, 0.004 % on RMS (0.33 % and 0.025 % at a release of 20 ms); bypass and a threshold moved while it plays
+  add no step between two samples, makeup thrown by 12 dB one of 1.4 times the tone's own. About 10,800 M7 cycles
+  a block (16,300 with RMS, Auto Release and the low cut), by the emulator's estimate.
 ## FX Loop, SND and RTN (the original's routing entries)
 
 `blocks/fx_loop.c` runs the three in place of the original's modules (`WVFX_REPLACE`), with their knobs and
@@ -333,7 +365,13 @@ editor: the edit screen then has a pill for it.
   are of the settings, but for Play: with a block that gives its status (`blocks/poly_synth_status.h`: the input's
   level its Gate is compared with, its voices' notes) Play shows the level on the Gate's scale and the six voices'
   notes as they are played; with one that gives none, the Gate's scale alone.
-
+- **Studio Comp's** (`ui/editors/studio_comp_editor.c`), for the library's module by its id: four tabs sort its
+  knobs (Curve, Time, Output, Key) and two drawings stay under them. The curve is the block's own static curve
+  with a dot where the signal is on it now; the trace is the last 3.5 seconds of the block's status, the reduction
+  hanging from the top over the level at the detector with the threshold's line across it. It advances by the
+  block's count of points, not by how often it is called. A trace is hundreds of columns drawn twenty times a
+  second, which the table had nothing for: `columns` (runs of one height are one box) was added at its end for it.
+  How long a redraw takes on the pedal was not measured.
 ### An editor from outside the tree
 
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's

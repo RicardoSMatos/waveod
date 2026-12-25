@@ -81,10 +81,20 @@ static int mic_first(const struct rig *r, int slot)
     return rig_mic_first(r, slot);
 }
 
+/* Studio Comp (blocks/studio_comp.c), a module of the library: by its id and its parameters */
+#define COMP_ID WVFX_ID(WVFX_DYN, 4)
+
+static int comp_first(const struct rig *r, int slot)
+{
+    struct catalog_item item;
+    return rig_slot_item(r, slot, &item) == 0 && item.id == COMP_ID && item.nparams == STUDIO_COMP_EDITOR_PARAMS ? 0 : -1;
+}
+
 /* (hint 0: an editor of the whole block, opened from its pill only) */
 static const struct block_editor editors[] = {
     { mic_first, &mic_editor, CABIR_PARAMS, MSG_EDIT_MIC, MSG_EDIT_MIC_ROW },
     { synth_first, &poly_synth_editor, POLY_SYNTH_EDITOR_PARAMS, MSG_EDIT_SYNTH, 0 },
+    { comp_first, &studio_comp_editor, STUDIO_COMP_EDITOR_PARAMS, MSG_EDIT_COMP, 0 },
 };
 
 /* the editors from outside the tree: the whole of their block's parameters, opened from the pill only */
@@ -667,9 +677,28 @@ static void t_fill(wvui_gfx *g, int x, int y, int w, int h, int radius, uint32_t
     lv_draw_rect(g->layer, &d, &a);
 }
 
+/* a trace: runs of columns of one height are one box */
+static void t_columns(wvui_gfx *g, int x, int y, const uint8_t *v, int n, int w, int down, uint32_t c)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = rgb(colour(c));
+    for (int i = 0; i < n;) {
+        int j = i + 1;
+        while (j < n && v[j] == v[i])
+            j++;
+        if (v[i]) {
+            const int x0 = g->x + x + i * w, top = g->y + (down ? y : y - v[i]);
+            lv_area_t a = { x0, top, x0 + (j - i) * w - 1, top + v[i] - 1 };
+            lv_draw_rect(g->layer, &d, &a);
+        }
+        i = j;
+    }
+}
+
 #ifdef WAVEOD_HOST
 /* the simulator runs no module (their code is the pedal's): a status given to it stands for the block's */
-static uint8_t fake[64];
+static uint8_t fake[128];
 static int fake_n;
 
 void block_ui_fake_status(const uint8_t *bytes, int n)
@@ -721,6 +750,7 @@ static const struct wvui table = {
     .fill = t_fill,
     .dock_param_as = t_dock_param_as,
     .status = t_status,
+    .columns = t_columns,
 };
 
 /* ---------------------------------------------------------------- the screen */

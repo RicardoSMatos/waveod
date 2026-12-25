@@ -158,6 +158,11 @@ struct wvui {
        `size` bytes into out; how many, 0 = it gives none (a block built without one, a slot that does not run).
        What the bytes are is between the block and its editor. */
     int (*status)(void *out, int size);
+
+    /* ---- drawing, inside a draw function only: a trace of something measured over time. n columns side by side
+       from x, each `w` wide and v[i] pixels high (0: none), standing on the line y (down 0) or hanging from it
+       (down 1). */
+    void (*columns)(wvui_gfx *g, int x, int y, const uint8_t *v, int n, int w, int down, uint32_t colour);
 };
 
 enum wvui_look {

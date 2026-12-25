@@ -11,3 +11,7 @@ extern const struct wvui_editor mic_editor;     /* a Cab / User IR block's virtu
    poly_synth_read.h */
 #define POLY_SYNTH_EDITOR_PARAMS 15
 extern const struct wvui_editor poly_synth_editor;
+
+/* Studio Comp (studio_comp_editor.c): the block's parameters are those of blocks/studio_comp_status.h */
+#define STUDIO_COMP_EDITOR_PARAMS 12
+extern const struct wvui_editor studio_comp_editor;

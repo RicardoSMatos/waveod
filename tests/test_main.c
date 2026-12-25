@@ -81,6 +81,7 @@ int main(int argc, char **argv)
     test_synth();
     test_poly_read();
     test_status();
+    test_studio_comp();
     test_io_volume();
     test_eq_profile();
     if (fw) {
