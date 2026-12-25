@@ -19,10 +19,15 @@
  * pills EFX = on/off and CTRL = models, as on the edit screen. EXIT = back; the others as on every screen.
  * Touch on a parameter's card: drag sideways = turn its knob, hold = what controls it; on its options: tap = choose.
  * A card the editor words itself (dock_param_as) is a parameter's card all the same.
+ *
+ * An editor with a `live` is called every LIVE_MS while it shows, and reads there what its block shows of itself
+ * as it runs (the table's status: engine/chain_status.h).
  */
 #include "ui/block_ui.h"
 #include "engine/cabir.h"
+#include "engine/chain_status.h"
 #include "model/control.h"
+#include "platform/time.h"
 #include "sdk/wvfx.h"
 #include "ui/editors/editors.h"
 #include "ui/i18n.h"
@@ -38,6 +43,7 @@
 #include "ui/sdram_code.h"           /* last: this screen runs from SDRAM */
 
 #define THINGS 24                               /* things of an editor with a draw or a touch function */
+#define LIVE_MS 50                              /* an editor's live: this often */
 #define PILLS_Y (UI_TOPBAR_H + 2)               /* the pills' line: the edit screen's with the spectrum */
 /* a parameter's options on its card of the dock: under its name, as wide as the card's texts */
 #define OPT_X   10
@@ -126,6 +132,7 @@ static struct {
     int made;                                   /* its things are in the area */
     int opened, param;                          /* block_ui_open: tell the editor once it is built */
     int close;                                  /* the block is gone: back, from tick */
+    uint32_t live_at;                           /* when the editor's live was last called */
     struct thing things[THINGS];
     int nthings;
 } s SDRAM_BSS;
@@ -205,6 +212,7 @@ static uint32_t colour(uint32_t c)
     case WVUI_C_BLOCK_DIM: return theme_menu_dim(s.ui->rig->preset.slot[s.slot].menu);
     case WVUI_C_MID:     return C_MID;
     case WVUI_C_FAINT:   return C_FAINT;
+    case WVUI_C_LEVEL:   return C_TUNED;
     default:             return C_BG;
     }
 }
@@ -659,6 +667,30 @@ static void t_fill(wvui_gfx *g, int x, int y, int w, int h, int radius, uint32_t
     lv_draw_rect(g->layer, &d, &a);
 }
 
+#ifdef WAVEOD_HOST
+/* the simulator runs no module (their code is the pedal's): a status given to it stands for the block's */
+static uint8_t fake[64];
+static int fake_n;
+
+void block_ui_fake_status(const uint8_t *bytes, int n)
+{
+    fake_n = n < 0 ? 0 : n > (int)sizeof fake ? (int)sizeof fake : n;
+    memcpy(fake, bytes, (size_t)fake_n);
+}
+#endif
+
+static int t_status(void *out, int size)
+{
+#ifdef WAVEOD_HOST
+    if (fake_n && size > 0) {
+        int n = fake_n < size ? fake_n : size;
+        memcpy(out, fake, (size_t)n);
+        return n;
+    }
+#endif
+    return chain_status(&s.ui->rig->chain, s.slot, out, size);
+}
+
 static const struct wvui table = {
     .size = sizeof(struct wvui),
     .param = t_param,
@@ -688,6 +720,7 @@ static const struct wvui table = {
     .dock_param = t_dock_param,
     .fill = t_fill,
     .dock_param_as = t_dock_param_as,
+    .status = t_status,
 };
 
 /* ---------------------------------------------------------------- the screen */
@@ -880,11 +913,19 @@ static int input(struct ui_ctx *ui, const struct input_event *ev)
 
 static void tick(struct ui_ctx *ui)
 {
-    (void)ui;
     if (s.close) {
         s.close = 0;
         ui_back();
+        return;
     }
+    if (!s.ed || !s.ed->live)
+        return;
+    uint32_t now = time_ms();
+    if ((uint32_t)(now - s.live_at) < LIVE_MS)
+        return;
+    s.live_at = now;
+    if (showing(ui))
+        s.ed->live(s.state, &table);
 }
 
 const struct screen screen_block = { create, enter, refresh, input, 0, tick };

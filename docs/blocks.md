@@ -29,6 +29,7 @@ struct wvfx_desc {
     int  (*init)(void *state, void *buffer, const struct wvfx_env *env, const float *knobs);
     void (*process)(void *state, const struct wvfx_io *io);     /* audio interrupt */
     int  (*poll)(void *state, const float *knobs);              /* main loop, may be 0 */
+    int  (*status)(const void *state, void *out, int size);     /* main loop, WVFX_STATUS only, may be 0 */
 };
 ```
 
@@ -52,6 +53,11 @@ struct wvfx_desc {
     for side chains); `send` / `ret` of the FX loop; the knobs; `enabled` (bypass is the block's job, as with
     the original's modules); the frames; ms per beat.
   - `poll` runs in the main loop (`chain_poll`), for work too slow for the interrupt.
+  - `status` (a block with the flag `WVFX_STATUS`) runs in the main loop when the block's editor asks
+    (`chain_status`, `engine/chain_status.h`): what the block shows of itself as it runs, up to `size` bytes, in a
+    form the block and its editor share in a header. It copies what `process` keeps anyway, so the block pays
+    nothing for it while it plays. The ABI number did not change for it: a module built before has no flag and its
+    descriptor is not read past `poll`; a firmware of before reads neither the flag nor the field.
 - **Ids**: `0x57MMnnnn` never collides with the original's or the research builds' ids. A preset keeps the id;
   the original firmware falls back to the menu's first effect for it, as for any unknown id.
 - **Engine blocks** (`WVFX_ENGINE`): a built-in that runs the items of a menu of the original's (Cab, User IR)
@@ -284,9 +290,9 @@ knobs' ends, since a slot has 15 knob words. See docs/pro_eq.md.
 A block shows its parameters on the edit screen, three to a row. A block can also have a screen of its own, an
 editor: the edit screen then has a pill for it.
 
-- **What an editor is:** four functions (`struct wvui_editor`: `create`, `open`, `refresh`, `input`), its flags and
-  the size of its state. It has no statics that change; the firmware keeps the state and zeroes it when the editor
-  is opened on another block.
+- **What an editor is:** four functions (`struct wvui_editor`: `create`, `open`, `refresh`, `input`) and an
+  optional fifth (`live`), its flags and the size of its state. It has no statics that change; the firmware keeps
+  the state and zeroes it when the editor is opened on another block.
 - **What it draws with:** a table of functions the firmware hands it (`struct wvui`), and nothing else of the
   firmware's UI: boxes and texts (placed, shown or not, ringed), a draw function and a touch function on a box
   (discs, lines, a curve, a word, a filled box), the dock's three cells, the top bar's title, and the block's
@@ -307,6 +313,11 @@ editor: the edit screen then has a pill for it.
   value the editor gives it; a note of the editor's stands at the right of the name unless a pedal or a scene
   moves the parameter, which is said first; the bar can be a few parts with one lit, for a parameter of a few
   named values.
+- **The block as it runs (`status`, `live`):** an editor with a `live` function is called twenty times a second
+  while it shows, and asks there for its block's status (the block's `status` of `sdk/wvfx.h`, above). It gets
+  nothing from a block that has none or a slot that does not run, and then shows what it shows without. `live` is
+  not a refresh: it looks, and draws again only what is no longer as it drew it. (The simulator runs no module, so
+  no block of the library gives a status there; its `status:HEX` command gives the bytes in its place.)
 - **Where they are:** `ui/block_ui.c` is the one screen that shows them, and has their two lists:
   - the firmware's own (`ui/editors/`): an editor and the function that says whether a slot holds its block. An
     editor of a part of its block's parameters (the microphones) is opened by MENU on their rows too.
@@ -319,7 +330,9 @@ editor: the edit screen then has a pill for it.
   under the name and with the value it has in the model playing; a knob the model does not read is grey, "Not in
   Bell". What each model makes of each knob is `ui/editors/poly_synth_read.h`, the block's own reading written
   again for the screen (tests/test_poly_read.c): it has to follow the block when a model changes. Its drawings
-  are of the settings; nothing is measured from the block as it runs.
+  are of the settings, but for Play: with a block that gives its status (`blocks/poly_synth_status.h`: the input's
+  level its Gate is compared with, its voices' notes) Play shows the level on the Gate's scale and the six voices'
+  notes as they are played; with one that gives none, the Gate's scale alone.
 
 ### An editor from outside the tree
 

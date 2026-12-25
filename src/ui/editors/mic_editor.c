@@ -562,4 +562,4 @@ static int input(void *state, const struct wvui *ui, const struct wvui_input *in
     return 0;
 }
 
-const struct wvui_editor mic_editor = { WVUI_ABI, sizeof(struct mic_ui), 0, create, open, refresh, input };
+const struct wvui_editor mic_editor = { WVUI_ABI, sizeof(struct mic_ui), 0, create, open, refresh, input, 0 };

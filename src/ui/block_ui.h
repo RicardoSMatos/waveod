@@ -20,3 +20,9 @@ int block_ui_info(const struct ui_ctx *ui, int slot, struct block_ui_info *out);
 /* Open the editor of the block being edited (ui->sel), told the parameter (rig_param order) the edit screen's
    active row starts at. Nothing when the block has none. */
 void block_ui_open(struct ui_ctx *ui, int param);
+
+#ifdef WAVEOD_HOST
+/* The simulator only (it runs no module): n bytes that stand for the status of the block an editor shows, whatever
+   the block (0 bytes: the block's own again). */
+void block_ui_fake_status(const uint8_t *bytes, int n);
+#endif

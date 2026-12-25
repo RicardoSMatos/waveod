@@ -2,6 +2,7 @@
 #include "engine/pools.h"
 #include "fw/bytes.h"
 #include "sdk/wvfx.h"
+#include <stddef.h>
 #include <string.h>
 
 #define SHT_PROGBITS 1
@@ -253,7 +254,8 @@ int module_load(const uint8_t *elf, uint32_t elf_size, uint16_t menu_index, stru
     out->init = rd32(hdr + 0x1c);
     out->process = rd32(hdr + 0x20);
     if (rd32(hdr + 4) == WVFX_MAGIC) {      /* a block of waveod's: its descriptor, inside what was loaded */
-        if (rd32(hdr + 8) != WVFX_ABI || !pool_ptr(rd32(hdr + 0x0c), sizeof(struct wvfx_desc)))
+        /* (as far as poll: what every module has; the rest is checked by who reads it, chain_status) */
+        if (rd32(hdr + 8) != WVFX_ABI || !pool_ptr(rd32(hdr + 0x0c), offsetof(struct wvfx_desc, status)))
             return MODULE_BAD_HEADER;
         out->desc = rd32(hdr + 0x0c);
         out->init = out->process = 0;

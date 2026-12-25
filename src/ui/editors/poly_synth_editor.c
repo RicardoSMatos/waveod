@@ -10,7 +10,8 @@
  *   Tone      Cutoff, Resonance, Env Amt |   the filter where a held note leaves it and (dashed) where the pick
  *             Decay                          throws it, at C4; the bell: its wave at the pick (dashed) and after
  *   Envelope  Attack, Sustain, Release       the voice's level against the string's own (dashed)
- *   Play      Gate, Dry, Level               where the input's peak starts the notes, and where they end
+ *   Play      Gate, Dry, Level               where the input's peak starts the notes, and where they end; as the
+ *                                            block plays: the input's level on that scale, its voices' notes
  *
  * A knob the model does not read stays on its card under the block's own name, in grey with "Not in <model>"; a part
  * with nothing the model reads has a grey tile.
@@ -19,11 +20,16 @@
  * Touch: a tile = that part, a model's button = that model, "Knobs 1/2" = the other knobs; the cards of the dock as
  * on the edit screen.
  *
- * The drawings are of the settings, not of the sound: nothing here is measured from the block as it runs.
+ * The drawings are of the settings, not of the sound. Only Play shows the block as it runs, when the block gives
+ * its status (blocks/poly_synth_status.h; one built before it had one does not, nor the simulator's, which runs no
+ * module): the level and the notes come twenty times a second (live), the level falling no faster than LEVEL_FALL
+ * a time so that it can be read. Without a status Play is the Gate's scale alone.
  */
+#include "blocks/poly_synth_status.h"
 #include "dsp/fmath.h"
 #include "sdk/wvui.h"
 #include "ui/editors/editors.h"
+#include <stddef.h>
 #include "ui/sdram_code.h"           /* the editors run from SDRAM, like the screens... */
 #include "ui/editors/poly_synth_read.h" /* ... and what this one reads the models with (after it, then) */
 
@@ -68,6 +74,11 @@ enum { DR_NONE, DR_WAVE, DR_BARS, DR_RESP, DR_FM, DR_LEVEL, DR_GATE };
 #define STRING_S 0.9f                           /* the string's own fall */
 #define GATE_LO  (-90.0f)                       /* the Gate's scale */
 #define GATE_HI  (-20.0f)
+#define LEVEL_FALL 7                            /* the level as the block plays: pixels it falls a time at most (1.5 dB:
+                                                   30 dB a second) */
+#define NOTE_W   48                             /* a voice's note under the scale */
+#define NOTE_H   24
+#define NOTE_Y   (PLOT_H - NOTE_H)
 #define BAR_W    49                             /* a drawbar */
 #define BAR_DX   53
 #define BAR_H    40
@@ -87,6 +98,12 @@ struct synth_ui {
     int16_t y[3][CURVE_N];
     int16_t mark[2];                            /* an x: where the note ends; the Gate, where notes end */
     float bar[PS_BARS];
+    /* Play as the block plays: its status as it was last drawn */
+    uint8_t live;                               /* the block gives one */
+    uint8_t sounding;                           /* voices with a note */
+    int16_t level_x;                            /* the input's level on the Gate's scale */
+    int8_t note[POLY_SYNTH_VOICES];             /* the voices' notes from the lowest (MIDI), -1 = none */
+    uint8_t held[POLY_SYNTH_VOICES];            /* ... still on (else ended, falling) */
 };
 
 /* the words, each a constant with a name: a text written where it is used goes to the firmware's own memory, not
@@ -122,6 +139,11 @@ static const char W_LEVEL2[] = "string's own";
 static const char W_GATE0[] = "Gate";
 static const char W_GATE1[] = "notes start at it,";
 static const char F_GATE2[] = "end %d dB under";
+static const char W_LIVE0[] = "Input and notes";
+static const char W_LIVE1[] = "as you play";
+static const char F_VOICES[] = "%d of %d voices";
+static const char F_NOTE[] = "%s%d";
+static const char NOTE[12][3] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 static const char W_KNOBS1[] = "Knobs 1/2";
 static const char W_KNOBS2[] = "Knobs 2/2";
 static const char W_ENDS[] = "note ends";
@@ -283,6 +305,51 @@ static int16_t gate_x(float db)
     return (int16_t)((db - GATE_LO) * ((float)PLOT_W / (GATE_HI - GATE_LO)) + 0.5f);
 }
 
+/* What the block shows of itself now, for Play: the input's level on the Gate's scale, the notes its voices play
+   from the lowest. 1 = no longer what was last drawn. No status (the block gives none, or of another version):
+   not live, and nothing of it is drawn. */
+static int take_status(struct synth_ui *s, const struct wvui *ui)
+{
+    struct poly_synth_status st;
+    int8_t note[POLY_SYNTH_VOICES];
+    uint8_t held[POLY_SYNTH_VOICES];
+    int16_t x = 0;
+    int n = 0;
+    const int got = ui->size > offsetof(struct wvui, status) && ui->status ? ui->status(&st, sizeof st) : 0;
+    const int live = got >= (int)sizeof st && st.version == POLY_SYNTH_STATUS;
+    if (live) {
+        /* 20 log10: 8.6859 ln */
+        x = gate_x(ps_clamp(st.level > 1e-6f ? 8.6858896f * logf(st.level) : GATE_LO, GATE_LO, GATE_HI));
+        if (s->live && x < s->level_x - LEVEL_FALL)
+            x = (int16_t)(s->level_x - LEVEL_FALL);
+        for (int i = 0; i < st.voices && i < POLY_SYNTH_VOICES; i++) {
+            if (st.state[i] == PSV_FREE || st.note[i] < 0)
+                continue;
+            int at = n++;                       /* in its place from the lowest */
+            for (; at > 0 && note[at - 1] > st.note[i]; at--) {
+                note[at] = note[at - 1];
+                held[at] = held[at - 1];
+            }
+            note[at] = st.note[i];
+            held[at] = st.state[i] == PSV_HELD;
+        }
+    }
+    for (int i = n; i < POLY_SYNTH_VOICES; i++) {
+        note[i] = -1;
+        held[i] = 0;
+    }
+    int changed = live != s->live || x != s->level_x;
+    for (int i = 0; i < POLY_SYNTH_VOICES; i++) {
+        changed = changed || note[i] != s->note[i] || held[i] != s->held[i];
+        s->note[i] = note[i];
+        s->held[i] = held[i];
+    }
+    s->live = (uint8_t)live;
+    s->sounding = (uint8_t)n;
+    s->level_x = x;
+    return changed;
+}
+
 /* the drawing of the part shown, computed again when a knob or the part changed */
 static void compute(struct synth_ui *s, const struct wvui *ui, const struct ps_voice *v, const float *k)
 {
@@ -401,11 +468,15 @@ static void draw_plot(void *state, const struct wvui *ui, wvui_gfx *g, int w, in
         ui->curve(g, 0, s->y[0], CURVE_N, PLOT_W, 2, WVUI_C_BLOCK);
         break;
     case DR_GATE: {
-        /* the scale of the input's peak: lit from where notes start; the marks of where they start and end */
+        /* the scale of the input's peak: lit from where notes start (as the block plays: as far as the input's
+           level); the marks of where they start and end */
         static const char *const names[3] = { W_DB90, W_DB60, W_DB30 };
         const int start = s->mark[0], end = s->mark[1], we = ui->text_width(W_END, WVUI_F_LABEL);
         ui->fill(g, 0, 20, PLOT_W, 8, 4, WVUI_C_DEEP);
-        ui->fill(g, start, 20, PLOT_W - start, 8, 4, WVUI_C_BLOCK_DIM);
+        if (!s->live)
+            ui->fill(g, start, 20, PLOT_W - start, 8, 4, WVUI_C_BLOCK_DIM);
+        else if (s->level_x >= 8)
+            ui->fill(g, 0, 20, s->level_x, 8, 4, WVUI_C_LEVEL);
         if (end >= 0) {
             ui->fill(g, end, 16, 2, 16, 1, WVUI_C_MID);
             if (end - 4 - we >= 0)
@@ -413,6 +484,19 @@ static void draw_plot(void *state, const struct wvui *ui, wvui_gfx *g, int w, in
         }
         ui->fill(g, start, 16, 2, 16, 1, WVUI_C_BLOCK);
         word_at(ui, g, start + 6, 0, W_START, WVUI_C_BLOCK);
+        if (s->live) {                          /* the voices' notes in the place of the scale's numbers */
+            const int th = ui->line_height(WVUI_F_TAG);
+            for (int i = 0; i < POLY_SYNTH_VOICES; i++) {
+                const int x = i * (PLOT_W - NOTE_W) / (POLY_SYNTH_VOICES - 1), on = s->note[i] >= 0;
+                char name[8];
+                if (on)
+                    ui->format(name, sizeof name, F_NOTE, NOTE[s->note[i] % 12], s->note[i] / 12 - 1);
+                ui->fill(g, x, NOTE_Y, NOTE_W, NOTE_H, 8, on && s->held[i] ? WVUI_C_BLOCK_DIM : WVUI_C_SURFACE);
+                ui->word(g, x, NOTE_Y + (NOTE_H - th) / 2, NOTE_W, on ? name : W_DASH, WVUI_F_TAG,
+                         !on ? WVUI_C_QUIET : s->held[i] ? WVUI_C_BLOCK : WVUI_C_SECOND);
+            }
+            break;
+        }
         for (int i = 0; i < 3; i++) {
             const int x = gate_x(-90.0f + 30.0f * (float)i);
             ui->line(g, x, 34, x, 38, 1, WVUI_C_EDGE);
@@ -577,7 +661,7 @@ static void refresh(void *state, const struct wvui *ui)
 
     /* the card and the dock: the part's knobs */
     const char *title = W_NONE, *l0 = W_NONE, *l1 = W_NONE;
-    int more = 0, grey = 0;
+    int more = 0, grey = 0, again = 0;
     switch (s->part) {
     case PT_SOUND:
         knob_card(ui, 0, PS_MODEL, &v, k, not_in);
@@ -657,9 +741,16 @@ static void refresh(void *state, const struct wvui *ui)
         knob_card(ui, 2, PS_RELEASE, &v, k, not_in);
         break;
     default:
-        ui->format(text[1], sizeof text[0], F_GATE2, PS_GATE_END);
-        title = W_GATE0;
-        l0 = W_GATE1;
+        again = take_status(s, ui);
+        if (s->live) {
+            ui->format(text[1], sizeof text[0], F_VOICES, s->sounding, POLY_SYNTH_VOICES);
+            title = W_LIVE0;
+            l0 = W_LIVE1;
+        } else {
+            ui->format(text[1], sizeof text[0], F_GATE2, PS_GATE_END);
+            title = W_GATE0;
+            l0 = W_GATE1;
+        }
         l1 = text[1];
         knob_card(ui, 0, PS_GATE, &v, k, not_in);
         knob_card(ui, 1, PS_DRY, &v, k, not_in);
@@ -676,6 +767,27 @@ static void refresh(void *state, const struct wvui *ui)
     if (more)
         ui->text(s->more_text, s->page ? W_KNOBS2 : W_KNOBS1);
     compute(s, ui, &v, k);
+    if (again)
+        ui->redraw(s->plot);
+}
+
+/* Play as the block plays: its level and notes, drawn again when they are no longer what is drawn */
+static void live(void *state, const struct wvui *ui)
+{
+    struct synth_ui *s = state;
+    char text[32];
+    if (s->part != PT_PLAY)
+        return;
+    const int was = s->live, sounding = s->sounding;
+    if (!take_status(s, ui))
+        return;
+    ui->redraw(s->plot);
+    if (was != s->live) {                       /* the card's words are others too: refresh */
+        ui->changed();
+    } else if (sounding != s->sounding) {
+        ui->format(text, sizeof text, F_VOICES, s->sounding, POLY_SYNTH_VOICES);
+        ui->text(s->line[1], text);
+    }
 }
 
 static int input(void *state, const struct wvui *ui, const struct wvui_input *in)
@@ -694,5 +806,5 @@ static int input(void *state, const struct wvui *ui, const struct wvui_input *in
 }
 
 const struct wvui_editor poly_synth_editor = {
-    WVUI_ABI, sizeof(struct synth_ui), WVUI_PILLS, create, 0, refresh, input,
+    WVUI_ABI, sizeof(struct synth_ui), WVUI_PILLS, create, 0, refresh, input, live,
 };

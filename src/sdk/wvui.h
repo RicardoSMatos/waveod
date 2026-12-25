@@ -48,6 +48,7 @@ typedef struct wvui_gfx wvui_gfx;               /* what a draw function draws on
 #define WVUI_C_BLOCK_DIM (WVUI_ROLE | 13)       /* ... as a ground: the chosen one of a set of the block's */
 #define WVUI_C_MID     (WVUI_ROLE | 14)         /* a line that is there but off */
 #define WVUI_C_FAINT   (WVUI_ROLE | 15)         /* what a drawing compares with, a drawing that is off */
+#define WVUI_C_LEVEL   (WVUI_ROLE | 16)         /* a level as it is measured: a meter's */
 
 enum wvui_font { WVUI_F_LABEL, WVUI_F_TAG, WVUI_F_BODY };       /* 14, 15 and 16 px */
 enum wvui_radius { WVUI_R_NONE, WVUI_R_TILE, WVUI_R_CARD };     /* square, 8 and 12 px corners */
@@ -152,6 +153,11 @@ struct wvui {
        are, shown in grey and the note says why. */
     void (*dock_param_as)(int cell, int i, const char *label, const char *value, const char *note, int steps,
                           int at, int dead);
+
+    /* ---- what the block shows of itself as it runs (sdk/wvfx.h: a block's status), for an editor's `live`: up to
+       `size` bytes into out; how many, 0 = it gives none (a block built without one, a slot that does not run).
+       What the bytes are is between the block and its editor. */
+    int (*status)(void *out, int size);
 };
 
 enum wvui_look {
@@ -175,6 +181,8 @@ enum wvui_look {
  *            (< 0 or past its last: a row of other parameters). After create, before refresh.
  *   refresh  something changed (a parameter, the preset, the scene, ui->changed): show it.
  *   input    a control; 1 = used.
+ *   live     optional: called about twenty times a second while the editor shows, for what moves on its own (the
+ *            block's status). It is not a refresh: it looks, and draws only what is no longer as it drew it.
  */
 #define WVUI_PILLS 1u
 
@@ -186,6 +194,7 @@ struct wvui_editor {
     void (*open)(void *state, const struct wvui *ui, int param);
     void (*refresh)(void *state, const struct wvui *ui);
     int (*input)(void *state, const struct wvui *ui, const struct wvui_input *in);
+    void (*live)(void *state, const struct wvui *ui);
 };
 
 /*

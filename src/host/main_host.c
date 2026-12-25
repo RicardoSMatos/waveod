@@ -34,6 +34,8 @@
  *                samples beyond the buffers' LAT_BUFFERS (the latency test)
  *   wait:MS      let time pass
  *   mem          print the UI heap's use (on the PC pointers are twice the pedal's: an upper bound for it)
+ *   status:HEX   bytes that stand for the status of the block an editor shows (the simulator runs no module, so
+ *                no block of the library gives its own: sdk/wvfx.h); status: alone takes them away
  *   shot:NAME    save the screen as DIR/NAME.png
  *   wav=PATH[|DB]  a WAV file on the guitar input from now on (its first channel; DB: gain), at the level USB
  *                playback channel 3 (re-amping) brings into the chain at full scale
@@ -65,6 +67,7 @@
 #include "platform/controls.h"
 #include "platform/safety.h"
 #include "ui/ui.h"
+#include "ui/block_ui.h"
 #include "model/control.h"
 #include "ui/footswitch.h"
 #include "ui/ui_internal.h"
@@ -353,6 +356,16 @@ static void command(const char *cmd, const char *out_dir)
         lv_mem_monitor(&mon);
         printf("ui heap: %u of %u bytes used, %u at most so far, largest free %u\n", (unsigned)(mon.total_size - mon.free_size),
                (unsigned)mon.total_size, (unsigned)mon.max_used, (unsigned)mon.free_biggest_size);
+    } else if (strcmp(a, "status") == 0) {      /* what a block's editor is given as its block's status */
+        uint8_t bytes[32];
+        int n = 0;
+        for (const char *h = b; h[0] && h[1] && n < (int)sizeof bytes; h += 2) {
+            unsigned v = 0;
+            sscanf(h, "%2x", &v);
+            bytes[n++] = (uint8_t)v;
+        }
+        block_ui_fake_status(bytes, n);
+        run(120);
     } else if (strcmp(a, "window") == 0) {
         window_dir = out_dir;
         host_window(run, window_command, out_dir, b[0] ? atoi(b) : 2);

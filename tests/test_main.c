@@ -80,6 +80,7 @@ int main(int argc, char **argv)
     test_spectrum();
     test_synth();
     test_poly_read();
+    test_status();
     test_io_volume();
     test_eq_profile();
     if (fw) {

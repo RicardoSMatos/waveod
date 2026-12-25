@@ -78,6 +78,9 @@ struct wvfx_io {
 #define WVFX_INHERIT 0x02                       /* its parameters come after the library entry's */
 #define WVFX_REPLACE 0x04                       /* built-ins only: runs its menu's library entry in place of the
                                                    original's module (the entry's id, name and knobs) */
+#define WVFX_STATUS  0x08                       /* its descriptor goes on to `status`. A module built before there was
+                                                   one ends at poll: without this bit what follows poll is not read
+                                                   (and a firmware of before reads neither the bit nor the field) */
 
 /* what init may return besides 0 */
 #define WVFX_ERR_NO_MEMORY (-2)                 /* a built-in's own allocation failed: like a full pool */
@@ -102,6 +105,12 @@ struct wvfx_desc {
     void (*process)(void *state, const struct wvfx_io *io);
     /* main loop, after the knobs changed or on its own; may be 0. 1 = did something */
     int (*poll)(void *state, const float *knobs);
+    /* WVFX_STATUS only; main loop, may be 0. What the block shows of itself as it runs, for its editor (sdk/wvui.h,
+       status): up to `size` bytes into `out`, returns how many. What the bytes are is between the block and its
+       editor (a header of the two). It copies what process keeps anyway, so a block pays nothing for it while it
+       plays, and changes nothing: the interrupt may run in its middle, and what it copies may then be of two
+       blocks of audio (fine for a picture). */
+    int (*status)(const void *state, void *out, int size);
 };
 
 /*
