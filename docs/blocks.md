@@ -384,7 +384,7 @@ draws its curve with.
 - **A change while it plays:** a slider glides in dB, a quarter of the way per block (about 6 ms), and its band's
   coefficients go from one block's to the next's a sample at a time; a band starts from rest when its slider
   leaves 0. The Level glides the same way and the bypass fades over one block.
-- **Measured** (`tools/check_graphic_eq.py`): the ARM module is the PC build sample for sample, sliders held and
+- **Measured** (`tools/check_graphic_eq.py`): the ARM module is the PC build sample for sample on one channel in two, on two, and going from one to the other, sliders held and
   moved while it plays; an impulse's spectrum is the header's formula within 0.001 dB from 20 Hz to 20 kHz, for
   bands alone, all together and random settings. All at +15 dB: +12.3 to +16.4 dB between 100 Hz and 3.2 kHz; all
   at +6: +7.1 to +8.0; every other one at +12 and −12: +7.5 to −8.0. 800 Hz alone at +15: +5.7 dB at 400 Hz and at
@@ -392,7 +392,7 @@ draws its curve with.
   the shelf at 16 kHz (the bilinear transform's bend near half the sample rate; no oversampling). A slider thrown
   from end to end or dragged across 0 while a low tone plays: no step between two samples larger than the tone's
   own. By the emulator's estimate about 500 M7 cycles a block at 0, 7,900 with one band and 21,700 with all of
-  them on one channel in two, 36,500 while every slider moves, 40,100 with all of them on two different channels.
+  them on one channel in two, 36,500 while every slider moves; 40,100 with all of them on two different channels, 55,400 while every slider moves there.
 
 ## A block's own editor (`src/sdk/wvui.h`)
 

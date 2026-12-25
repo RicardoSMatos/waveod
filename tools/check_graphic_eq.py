@@ -129,12 +129,28 @@ def main():
              ('sliders moved while it plays', knobs([0, 6, 0, 0, -6, 0, 0], 0),
               {'WVFX_KNOBS_AT': '50:0=15,3=-15;120:0=-15,1=0,6=15;200:3=15,7=6;300:0=0,3=0,4=0,6=0,7=0',
                'WVFX_BYPASS': '380-430'})]
-    for name, k, env in cases:
-        pc = run(exe, left, k, env, right=right, both=True)
-        arm, _ = run_arm(elf, left, k, env, right=right)
+    # the same in both channels (one is computed for both), and the same, then different, then the same again
+    third = len(left) // 3 // FRAMES * FRAMES
+    mixed = left.copy()
+    mixed[third:2 * third] = right[third:2 * third]
+    moves = cases[-1][2]
+    for name, k, env, r in ([c + (right,) for c in cases] +
+                            [('one channel in two: a smile, level -3', cases[1][1], None, left),
+                             ('one channel in two: one up, one down', cases[4][1], None, left),
+                             ('one channel in two: sliders moved', cases[5][1], moves, left),
+                             ('one in two, then two, then one', cases[4][1], None, mixed),
+                             ('one in two, then two, then one: moved', cases[5][1], moves, mixed)]):
+        pc = run(exe, left, k, env, right=r, both=True)
+        arm, _ = run_arm(elf, left, k, env, right=r)
         d = float(max(np.max(np.abs(pc[0] - arm[0::2])), np.max(np.abs(pc[1] - arm[1::2]))))
         bad += d != 0.0
-        print('   %-34s max difference %.3g%s' % (name, d, '' if d == 0.0 else '   <-- NOT the same'))
+        print('   %-38s max difference %.3g%s' % (name, d, '' if d == 0.0 else '   <-- NOT the same'))
+    one = run(exe, left, cases[4][1], None, right=left, both=True)
+    two = run(exe, left, cases[4][1], None, right=right, both=True)
+    d = float(np.max(np.abs(one[0] - two[0])))
+    bad += d > 1e-6 or not np.array_equal(one[0], one[1])
+    print('   one channel in two against the same left beside another right: at most %.2g apart; both outputs the same: %s'
+          % (d, bool(np.array_equal(one[0], one[1]))))
 
     # 2. flat
     pc = run(exe, left, knobs(), right=right, both=True)
@@ -234,7 +250,9 @@ def main():
                                 ('all the bands', knobs([6, -6, 6, -6, 6, -6, 6]), None, None),
                                 ('all the bands, every one moving', knobs([6, -6, 6, -6, 6, -6, 6]),
                                  {'WVFX_KNOBS_AT': drag}, None),
-                                ('all the bands, two different channels', knobs([6, -6, 6, -6, 6, -6, 6]), None, other)):
+                                ('all the bands, two different channels', knobs([6, -6, 6, -6, 6, -6, 6]), None, other),
+                                ('all the bands, two different channels, every one moving',
+                                 knobs([6, -6, 6, -6, 6, -6, 6]), {'WVFX_KNOBS_AT': drag}, other)):
         _, out = run_arm(elf, x, k, env, count=a.count, right=right)
         print('7. a block in the ARM emulator, %s:' % name)
         for line in out.strip().splitlines()[:4]:
