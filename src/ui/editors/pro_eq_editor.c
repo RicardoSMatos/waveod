@@ -52,7 +52,9 @@ struct curve_ui {
     int8_t sel;                                 /* the selected stage */
     int8_t grab;                                /* the stage under the finger + 1, 0 = none */
     uint8_t drawn;                              /* the curve is computed */
-    int16_t drag_x, drag_y;                     /* where the stage under the finger was when it came down */
+    uint8_t moved;                              /* this drag went sideways (1), up or down (2) */
+    int16_t drag_x;                             /* where the stage under the finger was when it came down, */
+    float start_hz, start_db;                   /* and what it was set to */
     float value[PEV_PARAMS];
     float key[PEV_PARAMS];                      /* what the curve was computed for */
     int16_t y[POINTS];
@@ -103,11 +105,6 @@ static int y_of_db(float db)
 {
     db = db > DB_RANGE ? DB_RANGE : db < -DB_RANGE ? -DB_RANGE : db;
     return (int)((float)(PLOT_H - 1) * 0.5f * (1.0f - db / DB_RANGE) + 0.5f);
-}
-
-static float db_of_y(int y)
-{
-    return DB_RANGE * (1.0f - 2.0f * (float)y / (float)(PLOT_H - 1));
 }
 
 /* ---------------------------------------------------------------- the handles */
@@ -254,8 +251,10 @@ static void draw(void *state, const struct wvui *ui, wvui_gfx *g, int w, int h)
 /* ---------------------------------------------------------------- the screen */
 
 /* A finger on the curve. A tap on a handle selects its stage; a drag moves the stage whose handle the finger came
-   down on, from the stage's own place (a handle shown aside moves no setting, and neither does where the finger
-   landed on it). */
+   down on, from what the stage is set to (a handle shown aside moves no setting, and neither does where the
+   finger landed on it): the frequency by the octaves the finger went sideways, the gain by the dB it went up or
+   down. A drag that never went sideways leaves the frequency as it is, to the hertz, and one that never went up
+   or down the gain. */
 static void on_plot(void *state, const struct wvui *ui, const struct wvui_touch *t)
 {
     struct curve_ui *s = state;
@@ -278,30 +277,34 @@ static void on_plot(void *state, const struct wvui *ui, const struct wvui_touch 
     }
     if (t->first) {
         const int b = s->drawn ? handle_at(s, t->x - t->dx, t->y - t->dy) : -1;
+        struct wvui_param p;
         s->grab = 0;
-        if (b >= 0) {
+        if (b >= 0 && ui->param(PEV_STAGE[b].f, &p) == 0) {
             s->grab = (int8_t)(b + 1);
             s->sel = (int8_t)b;
+            s->moved = 0;
             s->drag_x = s->rx[b];
-            s->drag_y = s->ry[b];
+            s->start_hz = p.value < 20.0f ? 20.0f : p.value;    /* (a low cut that is off: from 20 Hz) */
+            s->start_db = PEV_STAGE[b].g >= 0 && ui->param(PEV_STAGE[b].g, &p) == 0 ? p.value : 0.0f;
             ui->changed();
         }
     }
     if (!s->grab)
         return;
     const struct pev_stage *st = &PEV_STAGE[s->grab - 1];
-    int x = s->drag_x + t->dx, y = s->drag_y + t->dy;
-    x = x < 0 ? 0 : x > PLOT_W - 1 ? PLOT_W - 1 : x;
-    y = y < 0 ? 0 : y > PLOT_H - 1 ? PLOT_H - 1 : y;
-    float hz = hz_of_x(x);
-    hz = hz < 20.0f ? 20.0f : hz > 20000.0f ? 20000.0f : hz;
-    if (st->f == PEV_LOCUT && x <= MARGIN)
-        hz = PEV_LOCUT_OFF;                     /* the far left: the low cut off */
-    if (st->f == PEV_HICUT && x >= PLOT_W - 1 - MARGIN)
-        hz = PEV_HICUT_OFF;                     /* the far right: the high cut off */
-    ui->set(st->f, hz);
-    if (st->g >= 0)
-        ui->set(st->g, db_of_y(y));
+    s->moved |= (uint8_t)((t->dx ? 1 : 0) | (t->dy ? 2 : 0));
+    if (s->moved & 1) {
+        const int x = s->drag_x + t->dx;
+        float hz = s->start_hz * fm_pow10(3.0f * (float)t->dx / (float)(AXIS_W - 1));
+        hz = hz < 20.0f ? 20.0f : hz > 20000.0f ? 20000.0f : hz;
+        if (st->f == PEV_LOCUT && x <= MARGIN)
+            hz = PEV_LOCUT_OFF;                 /* the far left: the low cut off */
+        if (st->f == PEV_HICUT && x >= PLOT_W - 1 - MARGIN)
+            hz = PEV_HICUT_OFF;                 /* the far right: the high cut off */
+        ui->set(st->f, hz);
+    }
+    if (st->g >= 0 && (s->moved & 2))
+        ui->set(st->g, s->start_db - (float)t->dy * (2.0f * DB_RANGE / (float)(PLOT_H - 1)));
 }
 
 static void create(void *state, const struct wvui *ui, int w, int h)
