@@ -65,6 +65,7 @@ static struct {
 } s SDRAM_BSS;
 
 static const struct wvui table;
+static int showing(const struct ui_ctx *ui);
 
 static int selected_slot(const struct ui_ctx *ui)
 {
@@ -295,7 +296,8 @@ static void touched(struct ui_ctx *ui, const struct gesture *g)
 {
     const struct thing *t = &s.things[g->tag];
     lv_area_t a;
-    (void)ui;
+    if (!showing(ui))                           /* the block went under the finger: nothing of it is set */
+        return;
     lv_obj_get_coords(t->obj, &a);
     struct wvui_touch w = {
         .kind = g->kind == GESTURE_TAP ? WVUI_TAP : g->kind == GESTURE_LONG ? WVUI_HOLD
