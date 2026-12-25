@@ -2,27 +2,46 @@
  * Block editors (sdk/wvui.h): the list of the blocks that have one, the screen that shows it and the table of
  * functions it is drawn with, which is all an editor sees of the firmware's UI.
  *
- * The screen: the top bar with the editor's title and the scene, the editor's area, the dock. One editor is built at
- * a time, when its screen is first shown for a block: its things live in the area until another block's editor
- * takes it, and its state (the editor's own memory, zeroed then) as long. Leaving and coming back finds both as they
- * were; when the screens are built again (the language, the theme) the editor makes its things again on the same
- * state. The screen closes when the block it shows is no longer there (the preset loaded, the slot's effect changed).
+ * The editors: the firmware's own (editors[], ui/editors/) and those the build was given from outside the tree
+ * (entries[]: struct wvui_entry, by the block's id; CMakeLists.txt's WAVEOD_EDITORS).
  *
- * Controls: knobs 1-3, MENU (turn and press) and EFX go to the editor; EXIT = back; the others as on every screen.
+ * The screen: the top bar with the editor's title and the scene, the editor's area, the dock. An editor with
+ * WVUI_PILLS is one more view of the edit screen: that screen's title and its line of pills (widgets/edit_bar.h)
+ * stay on top, the editor's own pill lit (a tap = back to the rows; Spectrum = back to the rows with it), and the
+ * area is that much lower. One editor is built at a time, when its screen is first shown for a block: its things
+ * live in the area until another block's editor takes it, and its state (the editor's own memory, zeroed then) as
+ * long. Leaving and coming back finds both as they were; when the screens are built again (the language, the
+ * theme) the editor makes its things again on the same state. The screen closes when the block it shows is no
+ * longer there (the preset loaded, the slot's effect changed).
+ *
+ * Controls: knobs 1-3, MENU (turn and press) and EFX go to the editor. What it does not use: a knob turns the
+ * parameter its card of the dock was given (dock_param), EXP = what controls the one turned last, and with the
+ * pills EFX = on/off and CTRL = models, as on the edit screen. EXIT = back; the others as on every screen.
+ * Touch on a parameter's card: drag sideways = turn its knob, hold = what controls it; on its options: tap = choose.
  */
 #include "ui/block_ui.h"
 #include "engine/cabir.h"
+#include "model/control.h"
 #include "ui/editors/editors.h"
 #include "ui/i18n.h"
 #include "ui/theme.h"
 #include "ui/widgets/dock.h"
+#include "ui/widgets/edit_bar.h"
+#include "ui/widgets/segs.h"
 #include "ui/widgets/top_bar.h"
+#include "wvui_entries.h"                       /* generated: WVUI_ENTRIES(X), the editors the build was given */
 #include <stdarg.h>
 #include <string.h>
 #include "platform/sdram.h"
 #include "ui/sdram_code.h"           /* last: this screen runs from SDRAM */
 
 #define THINGS 24                               /* things of an editor with a draw or a touch function */
+#define PILLS_Y (UI_TOPBAR_H + 2)               /* the pills' line: the edit screen's with the spectrum */
+/* a parameter's options on its card of the dock: under its name, as wide as the card's texts */
+#define OPT_X   10
+#define OPT_Y   22
+#define OPT_W   ((UI_W - 2 * UI_GUTTER - (DOCK_CELLS - 1) * UI_GAP) / DOCK_CELLS - 2 * OPT_X)
+#define OPT_H   24
 
 /* An editor and its block. first: the index (rig_param order) of the first of the block's own parameters in a slot,
    -1 = not its block. */
@@ -35,6 +54,21 @@ struct block_editor {
 
 static const struct block_editor editors[] = {
     { rig_mic_first, &mic_editor, CABIR_PARAMS, MSG_EDIT_MIC, MSG_EDIT_MIC_ROW },
+};
+
+/* the editors from outside the tree: the whole of their block's parameters, opened from the pill only */
+#define X(e) extern const struct wvui_entry e;
+WVUI_ENTRIES(X)
+#undef X
+#define X(e) &e,
+static const struct wvui_entry *const entries[] = { WVUI_ENTRIES(X) 0 };
+#undef X
+
+/* the editor of a block */
+struct found {
+    const struct wvui_editor *editor;
+    const char *pill, *hint;                    /* block_ui_info */
+    int first, count;                           /* its parameters in the slot's (rig_param order) */
 };
 
 struct thing {
@@ -52,10 +86,15 @@ struct wvui_gfx {
 static struct {
     struct ui_ctx *ui;
     lv_obj_t *area;
+    struct edit_bar bar;                        /* the edit screen's pills: an editor with WVUI_PILLS */
     struct dock dock;
-    const struct block_editor *ed;              /* the editor built (its state kept), 0 = none */
+    int8_t bound[DOCK_CELLS];                   /* the editor's parameter on each card (dock_param), -1 = none */
+    struct segs opts[DOCK_CELLS];               /* ... and its options, made when first shown */
+    uint8_t opt_made[DOCK_CELLS];
+    int knob;                                   /* the card whose parameter was turned last */
+    const struct wvui_editor *ed;               /* the editor built (its state kept), 0 = none */
     void *state;
-    int slot, first;                            /* its block */
+    int slot, first, count;                     /* its block, its parameters in the slot's */
     uint32_t loads;                             /* rig->loads when it was built: another preset's slot is another block */
     int made;                                   /* its things are in the area */
     int opened, param;                          /* block_ui_open: tell the editor once it is built */
@@ -72,40 +111,47 @@ static int selected_slot(const struct ui_ctx *ui)
     return ui->sel < ui->topo.count ? ui->topo.node[ui->sel].slot : -1;
 }
 
-static const struct block_editor *find(const struct ui_ctx *ui, int slot, int *first)
+static int find(const struct ui_ctx *ui, int slot, struct found *out)
 {
+    struct catalog_item item;
     if (slot < 0)
         return 0;
     for (unsigned i = 0; i < sizeof editors / sizeof editors[0]; i++) {
         int k = editors[i].first(ui->rig, slot);
         if (k >= 0) {
-            *first = k;
-            return &editors[i];
+            *out = (struct found){ editors[i].editor, T(editors[i].pill), T(editors[i].hint), k, editors[i].count };
+            return 1;
         }
     }
+    if (!entries[0] || rig_slot_item(ui->rig, slot, &item) != 0)
+        return 0;
+    for (int i = 0; entries[i]; i++)
+        if (entries[i]->id == item.id && entries[i]->editor->abi == WVUI_ABI) {
+            *out = (struct found){ entries[i]->editor, entries[i]->name, 0, 0, item.nparams };
+            return 1;
+        }
     return 0;
 }
 
 int block_ui_info(const struct ui_ctx *ui, int slot, struct block_ui_info *out)
 {
-    int first;
-    const struct block_editor *e = find(ui, slot, &first);
-    if (!e)
+    struct found f;
+    if (!find(ui, slot, &f))
         return 0;
-    out->pill = T(e->pill);
-    out->hint = T(e->hint);
-    out->first = first;
-    out->count = e->count;
+    out->pill = f.pill;
+    out->hint = f.hint;
+    out->first = f.first;
+    out->count = f.count;
     return 1;
 }
 
 void block_ui_open(struct ui_ctx *ui, int param)
 {
-    int first;
-    if (!find(ui, selected_slot(ui), &first))
+    struct found f;
+    if (!find(ui, selected_slot(ui), &f))
         return;
     s.opened = 1;
-    s.param = param - first;
+    s.param = param - f.first;
     ui_go(SCR_BLOCK);
 }
 
@@ -128,6 +174,9 @@ static uint32_t colour(uint32_t c)
     case WVUI_C_PICKED:  return C_PICKED_BG;
     case WVUI_C_DEEP:    return C_DEEP;
     case WVUI_C_BLOCK:   return theme_menu_color(s.ui->rig->preset.slot[s.slot].menu);
+    case WVUI_C_BLOCK_DIM: return theme_menu_dim(s.ui->rig->preset.slot[s.slot].menu);
+    case WVUI_C_MID:     return C_MID;
+    case WVUI_C_FAINT:   return C_FAINT;
     default:             return C_BG;
     }
 }
@@ -140,7 +189,7 @@ static const lv_font_t *font_of(int font)
 static int t_param(int i, struct wvui_param *out)
 {
     struct rig_param p;
-    if (i < 0 || i >= s.ed->count || rig_param(s.ui->rig, s.slot, s.first + i, &p) != 0)
+    if (i < 0 || i >= s.count || rig_param(s.ui->rig, s.slot, s.first + i, &p) != 0)
         return -1;
     out->value = p.value;
     out->min = p.def.min;
@@ -153,7 +202,7 @@ static int t_param(int i, struct wvui_param *out)
 
 static void t_set(int i, float value)
 {
-    if (i < 0 || i >= s.ed->count)
+    if (i < 0 || i >= s.count)
         return;
     rig_param_set(s.ui->rig, s.slot, s.first + i, value);
     ui_changed();
@@ -161,7 +210,7 @@ static void t_set(int i, float value)
 
 static void t_nudge(int i, int steps)
 {
-    if (i < 0 || i >= s.ed->count)
+    if (i < 0 || i >= s.count)
         return;
     rig_param_nudge(s.ui->rig, s.slot, s.first + i, steps);
     ui_changed();
@@ -182,10 +231,99 @@ static void t_changed(void)
     ui_changed();
 }
 
+/* card `cell` shows no parameter's options */
+static void options_off(int cell)
+{
+    if (s.opt_made[cell])
+        segs_show(&s.opts[cell], 0);
+}
+
 static void t_dock(int cell, const char *label, const char *value, float frac)
 {
-    if (cell >= 0 && cell < DOCK_CELLS)
-        dock_set(&s.dock, cell, label, "", value, frac, colour(WVUI_C_BLOCK), 0);
+    if (cell < 0 || cell >= DOCK_CELLS)
+        return;
+    s.bound[cell] = -1;
+    options_off(cell);
+    dock_set(&s.dock, cell, label, "", value, frac, colour(WVUI_C_BLOCK), 0);
+}
+
+/* a tap on option g->tag of the parameter on card `cell` */
+static void option_tap(struct ui_ctx *ui, const struct gesture *g, int cell)
+{
+    struct rig_param p;
+    int i = s.bound[cell];
+    if (g->kind != GESTURE_TAP || !showing(ui) || i < 0 || rig_param(ui->rig, s.slot, s.first + i, &p) != 0)
+        return;
+    s.knob = cell;
+    rig_param_set(ui->rig, s.slot, s.first + i, p.def.min + (float)g->tag * (p.def.step > 0 ? p.def.step : 1.0f));
+    ui_changed();
+}
+
+static void on_option0(struct ui_ctx *ui, const struct gesture *g) { option_tap(ui, g, 0); }
+static void on_option1(struct ui_ctx *ui, const struct gesture *g) { option_tap(ui, g, 1); }
+static void on_option2(struct ui_ctx *ui, const struct gesture *g) { option_tap(ui, g, 2); }
+
+/* the names a parameter gives its values ("Off\0On\0": value 0, 1...): how many, 0 = none or more than `max` */
+static int option_names(const struct lib_param *p, const char **names, int max)
+{
+    int n = 0;
+    for (const char *o = p->options; o && *o; o += strlen(o) + 1) {
+        if (n == max)
+            return 0;
+        names[n++] = o;
+    }
+    return n;
+}
+
+/* the n options of p on card `cell`, the chosen one in the block's colour (dead: in grey) */
+static void options_on(int cell, const struct rig_param *p, const char *const *texts, int n, int dead)
+{
+    static const gesture_handler taps[DOCK_CELLS] = { on_option0, on_option1, on_option2 };
+    struct segs *g = &s.opts[cell];
+    if (!s.opt_made[cell]) {
+        segs_create(g, s.dock.cell[cell].box, OPT_Y, OPT_H, &font_tag_15, taps[cell]);
+        segs_ground(g, C_SUNK);
+        lv_obj_set_style_radius(g->box, OPT_H / 2, 0);
+        for (int i = 0; i < SEGS_MAX; i++)
+            lv_obj_set_style_radius(g->seg[i], OPT_H / 2 - 2, 0);
+        s.opt_made[cell] = 1;
+    }
+    int at = (int)((p->value - p->def.min) / (p->def.step > 0 ? p->def.step : 1.0f) + 0.5f);
+    segs_tint(g, !dead, colour(WVUI_C_BLOCK));
+    segs_fill(g, texts, n, 1u << at, dead ? (1u << n) - 1 : 0, OPT_X, OPT_W);
+    segs_show(g, 1);
+}
+
+static void t_dock_param(int cell, int i, int look, const char *note)
+{
+    struct rig_param p;
+    char source[32];
+    if (cell < 0 || cell >= DOCK_CELLS)
+        return;
+    s.bound[cell] = -1;
+    if (i < 0 || i >= s.count || rig_param(s.ui->rig, s.slot, s.first + i, &p) != 0) {
+        options_off(cell);
+        dock_empty(&s.dock, cell);
+        return;
+    }
+    s.bound[cell] = (int8_t)i;
+    struct dock_cell *c = &s.dock.cell[cell];
+    const char *names[SEGS_MAX];
+    int n = look == WVUI_OPTIONS ? option_names(&p.def, names, SEGS_MAX) : 0, dead = note != 0;
+    if (dead)
+        lv_snprintf(source, sizeof source, "%s", note);
+    else
+        edit_param_source(s.ui->rig, s.slot, s.first + i, &p, source, sizeof source);
+    if (n >= 2) {
+        dock_set_source(&s.dock, cell, p.def.name, source, dead ? C_SECOND : C_ACCENT, "", -1.0f, 0, 0);
+        options_on(cell, &p, names, n, dead);
+        return;
+    }
+    options_off(cell);
+    dock_set_source(&s.dock, cell, p.def.name, source, dead ? C_SECOND : C_ACCENT, p.text, ui_param_frac(&p),
+                    dead ? C_FAINT : colour(WVUI_C_BLOCK), 0);
+    if (dead)
+        theme_set_color(c->value, C_QUIET);
 }
 
 static wvui_obj *t_box(wvui_obj *parent, int x, int y, int w, int h, uint32_t c, int radius)
@@ -252,6 +390,17 @@ static void t_place(wvui_obj *obj, int x, int y, int w, int h)
         lv_obj_set_width(o, w);
     if (h != WVUI_KEEP)
         lv_obj_set_height(o, h);
+}
+
+static void t_show(wvui_obj *obj, int on)
+{
+    lv_obj_t *o = (lv_obj_t *)obj;
+    if (on == !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+        return;                             /* as it is: no redraw */
+    if (on)
+        lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void t_ring(wvui_obj *box, int width, uint32_t c)
@@ -370,7 +519,7 @@ static void t_line(wvui_gfx *g, int x1, int y1, int x2, int y2, int w, uint32_t 
     lv_draw_line(g->layer, &d);
 }
 
-static void t_curve(wvui_gfx *g, const int16_t *y, int n, int width, int w, uint32_t c)
+static void t_curve(wvui_gfx *g, int x, const int16_t *y, int n, int width, int w, uint32_t c)
 {
     lv_draw_line_dsc_t d;
     lv_draw_line_dsc_init(&d);
@@ -378,8 +527,8 @@ static void t_curve(wvui_gfx *g, const int16_t *y, int n, int width, int w, uint
     d.round_start = d.round_end = 1;
     d.color = rgb(colour(c));
     for (int i = 1; i < n; i++) {
-        d.p1.x = g->x + (width - 1) * (i - 1) / (n - 1);
-        d.p2.x = g->x + (width - 1) * i / (n - 1);
+        d.p1.x = g->x + x + (width - 1) * (i - 1) / (n - 1);
+        d.p2.x = g->x + x + (width - 1) * i / (n - 1);
         d.p1.y = g->y + y[i - 1];
         d.p2.y = g->y + y[i];
         lv_draw_line(g->layer, &d);
@@ -412,6 +561,7 @@ static const struct wvui table = {
     .font = t_font,
     .colour = t_colour,
     .place = t_place,
+    .show = t_show,
     .ring = t_ring,
     .on_draw = t_on_draw,
     .on_touch = t_on_touch,
@@ -423,44 +573,87 @@ static const struct wvui table = {
     .line = t_line,
     .curve = t_curve,
     .word = t_word,
+    .dock_param = t_dock_param,
 };
 
 /* ---------------------------------------------------------------- the screen */
+
+/* the editor's own pill, lit: back to the rows */
+static void on_own(struct ui_ctx *ui, const struct gesture *g)
+{
+    (void)ui;
+    if (g->kind == GESTURE_TAP)
+        ui_back();
+}
+
+/* Spectrum: back to the rows, with it */
+static void on_spec(struct ui_ctx *ui, const struct gesture *g)
+{
+    if (g->kind != GESTURE_TAP)
+        return;
+    ui->edit_scope = 1;
+    ui_back();
+}
+
+/* a card of the dock with a parameter: as on the edit screen */
+static void on_dock(struct ui_ctx *ui, const struct gesture *g)
+{
+    int cell = g->tag, i = s.bound[cell];
+    if (i < 0 || !showing(ui))
+        return;
+    if (g->kind == GESTURE_DRAG && !g->vertical) {
+        s.knob = cell;
+        ui_param_drag(ui, s.slot, s.first + i, g);
+    } else if (g->kind == GESTURE_LONG) {
+        s.knob = cell;
+        ui_link_param(s.slot, s.first + i);
+    }
+}
 
 static void create(struct ui_ctx *ui, lv_obj_t *root)
 {
     s.ui = ui;
     s.area = theme_box(root, 0, UI_TOPBAR_H, WVUI_W, WVUI_H, C_BG);
     lv_obj_set_style_bg_opa(s.area, LV_OPA_TRANSP, 0);
+    edit_bar_create(&s.bar, root, PILLS_Y);
+    gesture_bind(s.bar.own, on_own, 0);
+    gesture_bind(s.bar.spec, on_spec, 0);
+    edit_bar_show(&s.bar, 0);
     dock_create(&s.dock, root);
+    for (int i = 0; i < DOCK_CELLS; i++) {
+        gesture_bind(s.dock.cell[i].box, on_dock, i);
+        s.bound[i] = -1;
+        s.opt_made[i] = 0;                      /* (they went with the old root's too) */
+    }
     s.made = 0;                                 /* the things went with the old root's (ui.c's rebuild) */
     s.nthings = 0;
 }
 
 _Static_assert(WVUI_W == UI_W && WVUI_H == UI_H - UI_TOPBAR_H - UI_DOCK_H, "the editors' area is what the bars leave");
 _Static_assert(WVUI_GUTTER == UI_GUTTER && WVUI_GAP == UI_GAP && WVUI_KNOBS == DOCK_CELLS, "sdk/wvui.h: the screens'");
+_Static_assert(WVUI_PILLS_H == PILLS_Y - UI_TOPBAR_H + PILLS_H + UI_GAP, "sdk/wvui.h: the pills' line and its gap");
 
 /* the editor of the block being edited, built when it is not the one built */
 static void enter(struct ui_ctx *ui)
 {
-    int slot = selected_slot(ui), first = 0;
-    const struct block_editor *e = find(ui, slot, &first);
+    int slot = selected_slot(ui);
+    struct found f;
     int opened = s.opened;
     s.opened = 0;
-    s.close = !e;
-    if (!e)
+    s.close = !find(ui, slot, &f);
+    if (s.close)
         return;
-    if (e != s.ed || slot != s.slot || ui->rig->loads != s.loads) {     /* another block: its own state */
-        void *state = lv_malloc(e->editor->state_size ? e->editor->state_size : 1);
+    if (f.editor != s.ed || slot != s.slot || ui->rig->loads != s.loads) {      /* another block: its own state */
+        void *state = lv_malloc(f.editor->state_size ? f.editor->state_size : 1);
         if (!state) {
             s.close = 1;
             return;
         }
-        memset(state, 0, e->editor->state_size);
+        memset(state, 0, f.editor->state_size);
         if (s.state)
             lv_free(s.state);
         s.state = state;
-        s.ed = e;
+        s.ed = f.editor;
         s.slot = slot;
         s.loads = ui->rig->loads;
         if (s.made) {
@@ -468,22 +661,32 @@ static void enter(struct ui_ctx *ui)
             s.made = 0;
         }
     }
-    s.first = first;
+    s.first = f.first;
+    s.count = f.count;
     if (!s.made) {
+        int pills = (s.ed->flags & WVUI_PILLS) != 0, h = WVUI_H - (pills ? WVUI_PILLS_H : 0);
+        lv_obj_set_y(s.area, UI_H - UI_DOCK_H - h);
+        lv_obj_set_height(s.area, h);
+        edit_bar_show(&s.bar, pills);
+        for (int i = 0; i < DOCK_CELLS; i++) {
+            s.bound[i] = -1;
+            options_off(i);
+        }
+        s.knob = 0;
         s.nthings = 0;
         s.made = 1;
-        e->editor->create(s.state, &table);
+        s.ed->create(s.state, &table, WVUI_W, h);
     }
-    if (opened && e->editor->open)
-        e->editor->open(s.state, &table, s.param);
+    if (opened && s.ed->open)
+        s.ed->open(s.state, &table, s.param);
 }
 
 /* the editor built is the selected block's still */
 static int showing(const struct ui_ctx *ui)
 {
-    int first = 0;
+    struct found f;
     return s.ed && s.made && !s.close && selected_slot(ui) == s.slot && ui->rig->loads == s.loads &&
-           find(ui, s.slot, &first) == s.ed && first == s.first;
+           find(ui, s.slot, &f) && f.editor == s.ed && f.first == s.first;
 }
 
 static void refresh(struct ui_ctx *ui)
@@ -492,18 +695,24 @@ static void refresh(struct ui_ctx *ui)
         s.close = 1;                            /* not from here: this may be the screen being shown (ui.c's show) */
         return;
     }
-    s.ed->editor->refresh(s.state, &table);
+    if (s.ed->flags & WVUI_PILLS) {
+        edit_bar_title(ui, s.slot);
+        edit_bar_set(&s.bar, ui, s.slot, PILLS_Y, 0, 1, EDIT_BAR_OWN);
+    }
+    s.ed->refresh(s.state, &table);
     top_bar_scene();
 }
 
 static int input(struct ui_ctx *ui, const struct input_event *ev)
 {
     struct wvui_input in = { 0 };
+    int knob = -1, known = 1;
     if (!showing(ui))
         return 0;
     if (ev->type == IN_TURN && ev->id >= ENC_KNOB1 && ev->id < ENC_KNOB1 + WVUI_KNOBS) {
+        knob = ev->id - ENC_KNOB1;
         in.kind = WVUI_TURN;
-        in.control = (uint8_t)(WVUI_KNOB1 + ev->id - ENC_KNOB1);
+        in.control = (uint8_t)(WVUI_KNOB1 + knob);
     } else if (ev->type == IN_TURN && ev->id == ENC_MENU) {
         in.kind = WVUI_TURN;
         in.control = WVUI_MENU;
@@ -511,11 +720,45 @@ static int input(struct ui_ctx *ui, const struct input_event *ev)
         in.kind = WVUI_PRESS;
         in.control = ui_pressed(ev, BTN_MENU) ? WVUI_MENU : WVUI_EFX;
     } else {
-        return 0;                               /* EXIT: back (ui.c) */
+        known = 0;                              /* not the editor's (EXIT: back, ui.c) */
     }
     in.delta = ev->delta;
     in.fast = ev->fast;
-    return s.ed->editor->input(s.state, &table, &in);
+    if (known && s.ed->input(s.state, &table, &in))
+        return 1;
+
+    /* what the editor left: the parameter on a knob's card, then the edit screen's buttons */
+    if (knob >= 0 && s.bound[knob] >= 0) {
+        s.knob = knob;
+        rig_param_nudge(ui->rig, s.slot, s.first + s.bound[knob], ev->fast);
+        ui_changed();
+        return 1;
+    }
+    if (ui_pressed(ev, BTN_EXP)) {
+        int i = s.bound[s.knob];
+        for (int c = 0; i < 0 && c < DOCK_CELLS; c++)
+            i = s.bound[c];
+        if (i >= 0)
+            ui_link_param(s.slot, s.first + i);
+        else                                    /* no parameter on the dock: EXP 1's links, as on every screen */
+            ui_controls(ui->rig->preset.exp_group ? CK_EXP1B : CK_EXP1A, 0, -1);
+        return 1;
+    }
+    if (!(s.ed->flags & WVUI_PILLS))
+        return 0;
+    if (ui_pressed(ev, BTN_EFX)) {
+        rig_toggle(ui->rig, s.slot);
+        ui_changed();
+        return 1;
+    }
+    if (ui_pressed(ev, BTN_CTRL)) {
+        ui->browse_slot = s.slot;
+        ui->browse_cell = -1;
+        ui->browse_pos = ui->sel;
+        ui_go(SCR_BROWSE);
+        return 1;
+    }
+    return 0;
 }
 
 static void tick(struct ui_ctx *ui)

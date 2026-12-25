@@ -387,7 +387,7 @@ static void curve_draw(void *state, const struct wvui *ui, wvui_gfx *g, int w, i
         int x = (w - 1) * dec * 2 / 5;
         ui->line(g, x, 0, x, h - 1, 1, WVUI_C_RAISED);
     }
-    ui->curve(g, s->y, POINTS, w, 2, s->v.b && !s->v.b_on ? WVUI_C_QUIET : WVUI_C_ACCENT);
+    ui->curve(g, 0, s->y, POINTS, w, 2, s->v.b && !s->v.b_on ? WVUI_C_QUIET : WVUI_C_ACCENT);
 }
 
 /* the response change of the mic the screen sets on POINTS frequencies, 50 Hz .. 16 kHz (2.5 decades) */
@@ -426,7 +426,7 @@ static wvui_obj *view(const struct wvui *ui, int x, int w, uint16_t name, wvui_d
     return o;
 }
 
-static void create(void *state, const struct wvui *ui)
+static void create(void *state, const struct wvui *ui, int w, int h)
 {
     struct mic_ui *s = state;
     s->front = view(ui, FRONT_X, FRONT_W, MSG_MIC_FRONT, front_draw);
@@ -562,4 +562,4 @@ static int input(void *state, const struct wvui *ui, const struct wvui_input *in
     return 0;
 }
 
-const struct wvui_editor mic_editor = { WVUI_ABI, sizeof(struct mic_ui), create, open, refresh, input };
+const struct wvui_editor mic_editor = { WVUI_ABI, sizeof(struct mic_ui), 0, create, open, refresh, input };

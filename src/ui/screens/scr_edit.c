@@ -19,16 +19,14 @@
  * row, the pills above it; its own touches: the legend = block / preset, tap = cursor, hold = freeze. The pill is
  * amber while it shows; a tap closes it.
  */
-#include "model/control.h"
 #include "ui/block_ui.h"
 #include "ui/i18n.h"
-#include "ui/images/icons.h"
 #include "ui/theme.h"
 #include "ui/ui_internal.h"
 #include "ui/widgets/analyzer.h"
-#include "ui/widgets/block_pills.h"
 #include "ui/widgets/card_row.h"
 #include "ui/widgets/dock.h"
+#include "ui/widgets/edit_bar.h"
 #include "ui/widgets/tile.h"
 #include "ui/widgets/top_bar.h"
 #include <string.h>
@@ -42,8 +40,6 @@
 #define TAB_RING  2                             /* tile_named's ring: its content starts this far in */
 #define AVAIL     (UI_W - 2 * UI_GUTTER)
 #define PILLS_Y   (TABS_Y + TAB_H + UI_GAP)
-#define BAR_R     (UI_W - UI_GUTTER)
-#define PILL_PAD  11
 #define LH_12     14                            /* the labels' line as laid out (font_label_14's own: 16) */
 #define LH_14     17                            /* the body text's (font_body_16's own: 18) */
 #define DOCK_Y    (UI_H - UI_DOCK_H)
@@ -57,9 +53,7 @@
 static struct {
     struct tile_named tabs[PRESET_SLOTS];
     int8_t tab_pos[PRESET_SLOTS];               /* chain position shown in each tile */
-    struct block_pills pills;
-    lv_obj_t *fav, *own, *own_text, *spec, *spec_text;
-    int16_t spec_x, own_w;                      /* placed from their texts' widths (the editor's pill: its word's) */
+    struct edit_bar bar;                        /* the pills */
     lv_obj_t *scope;
     lv_obj_t *hint;
     struct card_row next;
@@ -71,10 +65,10 @@ static int selected_slot(const struct ui_ctx *ui)
     return ui->sel < ui->topo.count ? ui->topo.node[ui->sel].slot : -1;
 }
 
-/* the active row holds parameters of the block's own editor (ui/block_ui.h): MENU opens it */
+/* the active row holds parameters of the block's own editor, one MENU opens (ui/block_ui.h) */
 static int own_row(const struct ui_ctx *ui, const struct block_ui_info *own)
 {
-    return ui->edit_row >= own->first / 3 && ui->edit_row <= (own->first + own->count - 1) / 3;
+    return own->hint && ui->edit_row >= own->first / 3 && ui->edit_row <= (own->first + own->count - 1) / 3;
 }
 
 static int row_count(const struct ui_ctx *ui)
@@ -99,11 +93,6 @@ static void show(lv_obj_t *o, int on)
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
-static int text_w(const char *t, const lv_font_t *f)
-{
-    return lv_text_get_width(t, (uint32_t)strlen(t), f, 0);
-}
-
 /* ---------------------------------------------------------------- touch */
 
 static void on_tab(struct ui_ctx *ui, const struct gesture *g)
@@ -115,20 +104,6 @@ static void on_tab(struct ui_ctx *ui, const struct gesture *g)
         rig_toggle(ui->rig, ui->rig->preset.order[pos]);
         ui_changed();
     }
-}
-
-static void on_model(struct ui_ctx *ui, const struct gesture *g)
-{
-    (void)ui;
-    if (g->kind == GESTURE_TAP)
-        ui_press(BTN_CTRL);
-}
-
-static void on_power(struct ui_ctx *ui, const struct gesture *g)
-{
-    (void)ui;
-    if (g->kind == GESTURE_TAP)
-        ui_press(BTN_EFX);
 }
 
 /* the row button: the next row, round to the first */
@@ -155,13 +130,6 @@ static void on_spec(struct ui_ctx *ui, const struct gesture *g)
     if (!ui->edit_scope)
         analyzer_stop();
     ui->rev++;
-}
-
-static void on_fav(struct ui_ctx *ui, const struct gesture *g)
-{
-    int slot = selected_slot(ui);
-    if (g->kind == GESTURE_TAP && slot >= 0)
-        ui_name_favorite(slot, -1);
 }
 
 static void on_scope(struct ui_ctx *ui, const struct gesture *g)
@@ -218,25 +186,6 @@ static void on_next(struct ui_ctx *ui, const struct gesture *g)
 
 /* ---------------------------------------------------------------- creating */
 
-static lv_obj_t *pill(lv_obj_t *root, int w)
-{
-    lv_obj_t *o = theme_box(root, 0, PILLS_Y, w, PILLS_H, C_SURFACE);
-    lv_obj_set_style_radius(o, R_ROUND, 0);
-    return o;
-}
-
-/* a pill of one word, right of nothing yet: refresh places it */
-static lv_obj_t *word_pill(lv_obj_t *root, const char *word, lv_obj_t **text)
-{
-    lv_obj_t *o = pill(root, 2 * PILL_PAD + text_w(word, &font_body_16));
-    lv_obj_t *t = theme_label(o, &font_body_16, C_PRIMARY, 0);
-    lv_label_set_text(t, word);
-    lv_obj_center(t);
-    if (text)
-        *text = t;
-    return o;
-}
-
 static void create(struct ui_ctx *ui, lv_obj_t *root)
 {
     (void)ui;
@@ -248,20 +197,10 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
         lv_obj_add_flag(n->t.box, LV_OBJ_FLAG_HIDDEN);
     }
 
-    block_pills_create(&s.pills, root, PILLS_Y);
-    gesture_bind(s.pills.power, on_power, 0);
-    gesture_bind(s.pills.model, on_model, 0);
-    gesture_bind(s.pills.page, on_page, 0);
-    block_pills_show(&s.pills, 1, 1);
-    s.spec = word_pill(root, T(MSG_EDIT_SPECTRUM), &s.spec_text);
-    s.spec_x = (int16_t)(BAR_R - lv_obj_get_style_width(s.spec, 0));
-    lv_obj_set_x(s.spec, s.spec_x);
-    gesture_bind(s.spec, on_spec, 0);
-    s.own = word_pill(root, "", &s.own_text);       /* its word: refresh_pills, from the block's editor */
-    gesture_bind(s.own, on_own, 0);
-    s.fav = pill(root, PILLS_H);
-    lv_obj_center(theme_icon(s.fav, &icon_star, C_PRIMARY));
-    gesture_bind(s.fav, on_fav, 0);
+    edit_bar_create(&s.bar, root, PILLS_Y);
+    gesture_bind(s.bar.pills.page, on_page, 0);
+    gesture_bind(s.bar.spec, on_spec, 0);
+    gesture_bind(s.bar.own, on_own, 0);
 
     s.scope = analyzer_create(root, UI_GUTTER, PLOT_Y, AVAIL, PLOT_H);
     gesture_bind(s.scope, on_scope, 0);
@@ -308,71 +247,10 @@ static void refresh_tabs(struct ui_ctx *ui, int shown)
     }
 }
 
-/* the pills from the right: Spectrum, the block's own editor, the star, the row; then On / Off and the effect from
-   the left */
-static void refresh_pills(struct ui_ctx *ui, int slot, int rows, int scope)
-{
-    const struct rig *r = ui->rig;
-    struct block_ui_info own;
-    int has_own = block_ui_info(ui, slot, &own), y = scope ? SC_PILLS_Y : PILLS_Y;
-    uint32_t c = theme_menu_color(r->preset.slot[slot].menu);
-    block_pills_y(&s.pills, y);
-    lv_obj_set_y(s.spec, y);
-    lv_obj_set_y(s.own, y);
-    lv_obj_set_y(s.fav, y);
-    theme_set_bg(s.spec, scope ? C_ACCENT : C_SURFACE);
-    theme_set_color(s.spec_text, scope ? C_BG : C_PRIMARY);
-    int x = s.spec_x - PILLS_GAP;
-    show(s.own, has_own);
-    if (has_own) {
-        if (strcmp(lv_label_get_text(s.own_text), own.pill) != 0) {
-            lv_label_set_text(s.own_text, own.pill);
-            s.own_w = (int16_t)(2 * PILL_PAD + text_w(own.pill, &font_body_16));
-            lv_obj_set_width(s.own, s.own_w);
-        }
-        x -= s.own_w;
-        lv_obj_set_x(s.own, x);
-        x -= PILLS_GAP;
-    }
-    x -= PILLS_H;
-    lv_obj_set_x(s.fav, x);
-    int right = block_pills_page(&s.pills, ui->edit_row, rows, x - PILLS_GAP);
-    int pw = block_pills_power(&s.pills, r, slot, c, UI_GUTTER), mx = UI_GUTTER + pw + PILLS_GAP;
-    char name[32];
-    ui_slot_name(ui, slot, name, sizeof name);
-    block_pills_model(&s.pills, name, r->preset.slot[slot].on, c, mx, right - mx - PILLS_MODEL_FIXED);
-}
-
-/* what moves parameter k (prm) of the slot: the first link's key ("+" with a scene value or more links), or
-   "Scene"; "" = nothing */
-static void source_text(const struct rig *r, int slot, int k, const struct rig_param *prm, char *out, unsigned size)
-{
-    int scene = rig_scene_param(r, slot, k), link = control_find_param(r, slot, prm->def.idx, 0);
-    out[0] = 0;
-    if (link >= 0) {
-        int more = scene || control_find_param(r, slot, prm->def.idx, link + 1) >= 0;
-        lv_snprintf(out, size, "%s%s", ui_key_name(r->preset.controls.c[link].key), more ? " +" : "");
-    } else if (scene) {
-        lv_snprintf(out, size, "%s", T(MSG_CHAIN_P_SCENE));
-    }
-}
-
 static void refresh_dock(struct ui_ctx *ui, int slot)
 {
-    const struct rig *r = ui->rig;
-    int np = rig_param_count(r, slot);
-    uint32_t c = theme_menu_color(r->preset.slot[slot].menu);
-    for (int i = 0; i < DOCK_CELLS; i++) {
-        int k = ui->edit_row * 3 + i;
-        struct rig_param p;
-        char source[32];
-        if (k >= np || rig_param(r, slot, k, &p) != 0) {
-            dock_empty(&s.dock, i);
-            continue;
-        }
-        source_text(r, slot, k, &p, source, sizeof source);
-        dock_set_source(&s.dock, i, p.def.name, source, C_ACCENT, p.text, ui_param_frac(&p), c, 0);
-    }
+    for (int i = 0; i < DOCK_CELLS; i++)
+        edit_param_dock(&s.dock, i, ui, slot, ui->edit_row * 3 + i);
 }
 
 /* the next row in small cards, and the hint over them: what MENU does */
@@ -396,7 +274,7 @@ static void refresh_next(struct ui_ctx *ui, int slot, int rows, int shown)
             continue;
         }
         char source[32];
-        source_text(r, slot, k, &p, source, sizeof source);
+        edit_param_source(r, slot, k, &p, source, sizeof source);
         card_row_set(&s.next, i, p.def.name, source, p.text);
     }
 }
@@ -412,20 +290,10 @@ static void refresh(struct ui_ctx *ui)
         ui->edit_row = rows - 1;
     int scope = ui->edit_scope;
 
-    /* the bar: the effect, its category and its place */
-    char name[32], note[64], place[32];
-    ui_slot_name(ui, slot, name, sizeof name);
-    const char *cat = ui_menu_name(r->preset.slot[slot].menu);
-    ui_place_text(ui, r->preset.route.cell[slot], place, sizeof place);
-    if (place[0])
-        lv_snprintf(note, sizeof note, "%s \xC2\xB7 %s", cat, place);
-    else
-        lv_snprintf(note, sizeof note, T(MSG_EDIT_NOTE_PLACE), cat, ui->sel + 1, r->preset.count);
-    top_bar_sub_note(name, note);
-    top_bar_scene();
+    edit_bar_title(ui, slot);
 
     refresh_tabs(ui, !scope);
-    refresh_pills(ui, slot, rows, scope);
+    edit_bar_set(&s.bar, ui, slot, scope ? SC_PILLS_Y : PILLS_Y, ui->edit_row, rows, scope ? EDIT_BAR_SPEC : 0);
     refresh_next(ui, slot, rows, !scope);
     if (scope) {
         analyzer_show(1);

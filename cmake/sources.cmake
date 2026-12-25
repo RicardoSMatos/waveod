@@ -131,6 +131,7 @@ set(WAVEOD_APP_SOURCES
     ui/screens/scr_menu.c
     ui/screens/scr_mods.c
     ui/block_ui.c
+    ui/widgets/edit_bar.c
     ui/editors/mic_editor.c
     ui/screens/scr_drum.c
     ui/screens/scr_edit.c

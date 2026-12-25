@@ -282,20 +282,48 @@ knobs' ends, since a slot has 15 knob words. See docs/pro_eq.md.
 ## A block's own editor (`src/sdk/wvui.h`)
 
 A block shows its parameters on the edit screen, three to a row. A block can also have a screen of its own, an
-editor: the edit screen then has a pill for it, and MENU on the rows of the editor's parameters opens it.
+editor: the edit screen then has a pill for it.
 
-- **What an editor is:** four functions (`struct wvui_editor`: `create`, `open`, `refresh`, `input`) and the size
-  of its state. It has no statics that change; the firmware keeps the state and zeroes it when the editor is opened
-  on another block.
+- **What an editor is:** four functions (`struct wvui_editor`: `create`, `open`, `refresh`, `input`), its flags and
+  the size of its state. It has no statics that change; the firmware keeps the state and zeroes it when the editor
+  is opened on another block.
 - **What it draws with:** a table of functions the firmware hands it (`struct wvui`), and nothing else of the
-  firmware's UI: boxes and texts, a draw function and a touch function on a box (discs, lines, a curve, a word),
-  the dock's three cells, the top bar's title, and the block's parameters by their place in the block's own list.
-  Colours are roles of the theme, positions are pixels of the editor's 480 x 168 area. The table only grows, at its
-  end.
-- **Where they are:** every editor is built into the firmware today. `ui/block_ui.c` lists them (an editor, and
-  the function that says whether a slot holds its block) and is the one screen that shows them; their sources are
-  in `ui/editors/`.
+  firmware's UI: boxes and texts (placed, shown or not, ringed), a draw function and a touch function on a box
+  (discs, lines, a curve, a word), the dock's three cells, the top bar's title, and the block's parameters by their
+  place in the block's own list. Colours are roles of the theme, positions are pixels of the editor's area. The
+  table only grows, at its end.
+- **Two kinds of screen:**
+  - *A screen of its own* (the microphones): the whole 480 x 168 between the top bar and the dock, its own title,
+    and the dock in the editor's words (`dock`), which the editor turns itself.
+  - *One more view of the edit screen* (`WVUI_PILLS`): the edit screen's title and its line of pills stay on top,
+    the editor's pill lit, and the area is 40 px lower. A tap on the lit pill or EXIT goes back to the rows;
+    Spectrum goes back to the rows with the analyser; EFX and CTRL do what they do on the edit screen.
+- **A parameter on the dock (`dock_param`):** the cell shows the parameter as the edit screen does (its name, its
+  value, what moves it) and the firmware does the rest: the knob turns it, a drag on the card too, a hold or EXP
+  asks what controls it. A parameter with a few named values can show them all side by side (`WVUI_OPTIONS`; a tap
+  chooses). One that does nothing as things are is shown in grey with a note saying why.
+- **Where they are:** `ui/block_ui.c` is the one screen that shows them, and has their two lists:
+  - the firmware's own (`ui/editors/`): an editor and the function that says whether a slot holds its block. MENU
+    on the rows of such an editor's parameters opens it too.
+  - those given to the build from outside the tree, each for a block by its id (`struct wvui_entry`). They are
+    opened from the pill only.
 - **The first one:** the microphones of a Cab / User IR block (`ui/editors/mic_editor.c`, docs/cab.md).
+
+### An editor from outside the tree
+
+For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's
+and the simulator's build, and is linked into them. The module itself still comes from the library.
+
+```
+cmake --preset fw -DWAVEOD_EDITORS="C:/my/block/my_editor.c"
+```
+
+- The source includes `sdk/wvui.h` (and whatever it needs of its block's own headers) and defines one entry:
+  `const struct wvui_entry WVUI_ENTRY = { MY_BLOCK_ID, "Path", &my_editor };`: the block's id, the word on the
+  pill, the editor.
+- Its code and constants go to the SDRAM, like every screen's. A text written where it is used does not: give the
+  texts names (`static const char W_TITLE[] = "..."`).
+- A firmware built this way has the editor's code in it: it is a build of your own, not a release.
 
 ## Memory
 

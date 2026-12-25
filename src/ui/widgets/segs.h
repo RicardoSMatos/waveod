@@ -15,8 +15,10 @@ struct segs {
     lv_obj_t *ring;                 /* 0 unless segs_ringed */
     const lv_font_t *font;
     uint32_t ground;                /* the box's and the unchosen segments' ground */
+    uint32_t tint;                  /* segs_tint: the chosen ones' ground */
     int8_t cursor;                  /* segs_cursor's segment, -1 none, -2 never called (no borders) */
     uint8_t lit;                    /* the chosen ones, as last laid out */
+    uint8_t tinted;
 };
 
 /* The box at y, h high (the segments 4 px less, inside it), hidden until shown; a tap on segment i calls fn with
@@ -37,6 +39,10 @@ void segs_show(struct segs *g, int on);
 
 /* The box's ground (C_SURFACE unless set; on a card: C_BG), for the box and the unchosen segments. */
 void segs_ground(struct segs *g, uint32_t color);
+
+/* The chosen ones on `color` (a block's), their text in the ground's colour; on = 0: as created, the theme's
+   lighter ground. Before segs_fill / segs_lay. */
+void segs_tint(struct segs *g, int on, uint32_t color);
 
 /* A row the MENU cursor goes over: after segs_create, the ring (hidden); segs_ring shows it. */
 void segs_ringed(struct segs *g);

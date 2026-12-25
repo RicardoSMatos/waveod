@@ -8,9 +8,10 @@
 
 struct block_ui_info {
     const char *pill;               /* the word of its pill on the edit screen: "Mic" */
-    const char *hint;               /* over the next row while MENU opens it: "Microphone · push MENU" */
-    int first, count;               /* the block's own parameters in the slot (rig_param order); MENU on a row of the
-                                       edit screen that holds one of them opens the editor */
+    const char *hint;               /* over the next row while MENU opens it: "Microphone · push MENU"; 0 = an
+                                       editor of the whole block, opened from its pill only */
+    int first, count;               /* the editor's parameters in the slot (rig_param order); with a hint, MENU on a
+                                       row of the edit screen that holds one of them opens the editor */
 };
 
 /* The editor of the block in `slot`: 1 = it has one. */

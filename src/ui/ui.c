@@ -962,9 +962,10 @@ static int global_input(const struct input_event *ev)
         ui_open_save();
         return 1;
     }
-    /* EXP: what controls the edited parameter (the edit screen does that itself), elsewhere EXP 1's links */
-    if (b == BTN_EXP && ctx.current != SCR_EDIT && ctx.current != SCR_CONTROLS && ctx.current != SCR_LINK &&
-        ctx.current != SCR_CONTROL_MAP) {
+    /* EXP: what controls the edited parameter (the edit screen and a block's editor do that themselves), elsewhere
+       EXP 1's links */
+    if (b == BTN_EXP && ctx.current != SCR_EDIT && ctx.current != SCR_BLOCK && ctx.current != SCR_CONTROLS &&
+        ctx.current != SCR_LINK && ctx.current != SCR_CONTROL_MAP) {
         ui_controls(ctx.rig->preset.exp_group ? CK_EXP1B : CK_EXP1A, 0, -1);
         return 1;
     }

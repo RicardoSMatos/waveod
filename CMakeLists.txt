@@ -16,6 +16,21 @@ list(TRANSFORM WAVEOD_ENGINE_TESTED_SOURCES PREPEND src/)
 list(TRANSFORM WAVEOD_TEST_SOURCES PREPEND tests/)
 list(TRANSFORM WAVEOD_VERSION_SOURCES PREPEND src/)
 
+# Editors of blocks from outside this tree (src/sdk/wvui.h, docs/blocks.md): -DWAVEOD_EDITORS="a.c;b.c". Each source
+# defines one struct wvui_entry named WVUI_ENTRY; ui/block_ui.c gets their list in wvui_entries.h. Like every screen's,
+# their code and constants go to the SDRAM (ui/sdram_code.h, before anything they include).
+set(WAVEOD_EDITORS "" CACHE STRING "sources of block editors from outside the tree")
+set(_entries "")
+set(_n 0)
+foreach(_src IN LISTS WAVEOD_EDITORS)
+    set_source_files_properties("${_src}" PROPERTIES COMPILE_DEFINITIONS "WVUI_ENTRY=wvui_entry_${_n}"
+        COMPILE_OPTIONS "-include;${CMAKE_SOURCE_DIR}/src/ui/sdram_code.h")
+    string(APPEND _entries " X(wvui_entry_${_n})")
+    math(EXPR _n "${_n} + 1")
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/wvui_entries.h" CONTENT "#define WVUI_ENTRIES(X)${_entries}\n")
+list(APPEND WAVEOD_APP_SOURCES ${WAVEOD_EDITORS})
+
 file(GLOB_RECURSE LVGL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/third_party/lvgl/src/*.c")
 if(NOT LVGL_SOURCES)
     message(FATAL_ERROR "third_party/lvgl is missing: git submodule update --init")
@@ -38,7 +53,7 @@ set(COMMON_FLAGS
     -ffp-contract=off
     -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE)
 set(LVGL_FLAGS -std=gnu11 -w -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE)
-set(APP_INCLUDES src config third_party/lvgl)
+set(APP_INCLUDES src config third_party/lvgl "${CMAKE_BINARY_DIR}/generated")
 set(LVGL_INCLUDES config third_party/lvgl src/ui)
 
 # the version (cmake/version.cmake), rewritten at every build when it changes, included by the files that show it
