@@ -6,6 +6,9 @@ the two outputs compare sample for sample.
 
 --count N: instructions per block (process, and poll after it) measured over the first N blocks (slow: a hook per
 instruction); printed as the median and the largest.
+
+Environment, as the PC harness reads it: WVFX_KNOBS_AT="block:k=v,...;block:..." changes knob words at a block,
+WVFX_BYPASS="from-to" bypasses blocks from..to-1.
 """
 import argparse
 import os
@@ -162,11 +165,20 @@ def main():
     n = len(raw) // 4
     x = struct.unpack('<%df' % n, raw)
     out, costs = [], []
+    moves, byp = {}, (-1, -1)
+    if os.environ.get('WVFX_BYPASS'):                                               # "from-to"
+        byp = tuple(int(v) for v in os.environ['WVFX_BYPASS'].split('-'))
+    for part in filter(None, os.environ.get('WVFX_KNOBS_AT', '').split(';')):       # "block:k=v,k=v;block:..."
+        when, sets = part.split(':')
+        moves.setdefault(int(when), []).extend((int(i), float(v)) for i, v in (kv.split('=') for kv in sets.split(',')))
     for blk in range(0, n, 2 * FRAMES):
         s = list(x[blk:blk + 2 * FRAMES])
         got = len(s)
         s += [0.0] * (2 * FRAMES - got)
-        y, c, p = r.block(s, k, count=blk // (2 * FRAMES) < a.count)
+        b = blk // (2 * FRAMES)
+        for i, v in moves.get(b, ()):
+            k[i] = v
+        y, c, p = r.block(s, k, enabled=not byp[0] <= b < byp[1], count=b < a.count)
         if blk // (2 * FRAMES) < a.count:
             costs.append((c, p))
         out += y[:got]

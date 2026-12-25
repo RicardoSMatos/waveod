@@ -77,6 +77,7 @@ void test_synth(void);
 void test_poly_read(void);
 void test_status(void);
 void test_studio_comp(void);
+void test_spatial_reverb(void);
 void test_mods_rig(void);
 void test_cabir_rig(void);
 int cab_apply(const char *ops_path, const char *out_path);

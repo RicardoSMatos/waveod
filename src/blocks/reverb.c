@@ -37,8 +37,15 @@ struct rt_type {
 #include "reverb_types.h"
 #define NTYPES ((int)(sizeof rt_types / sizeof rt_types[0]))
 
+/* The engine takes its geometry from a type. A block that makes its own (blocks/spatial_reverb.c) includes this file
+   with REVERB_ENGINE_ONLY, for everything but this block's knobs and descriptor, and RT_TYPE, for where its type is. */
+#ifndef RT_TYPE
+#define RT_TYPE(s, k) (&rt_types[modfx_option((k)[K_TYPE], NTYPES)])
+#endif
+
 enum { K_TYPE, K_TIME, K_PREDELAY, K_MIX, K_LEVEL, K_HICUT, K_LOWCUT, K_QUALITY, K_SPILL, NKNOBS };
 
+#ifndef REVERB_ENGINE_ONLY
 static const struct wvfx_param params[] = {
     { "Type", 0.0f, 49.0f, 1.0f, 5.0f, K_TYPE, 0, 0, 0, RT_NAMES, 0 },
     { "Time", 0.1f, 100.0f, 0.01f, 3.2f, K_TIME, 0, 0, 0, 0, "%.2f s" },
@@ -50,6 +57,7 @@ static const struct wvfx_param params[] = {
     { "Quality", 0.0f, 3.0f, 1.0f, 0.0f, K_QUALITY, 0, 0, 0, "Economy\0Normal\0High\0Ultra\0", 0 },
     { "Spillover", 0.0f, 1.0f, 1.0f, 1.0f, K_SPILL, 0, 0, 0, "Off\0On\0", 0 },
 };
+#endif
 
 /* the lines, at 44.1 kHz (the geometry x 0.91875), sizes multiples of 16 */
 #define SCALED(d) ((uint32_t)((float)(d) * (44100.0f / 48000.0f)) + 1u)
@@ -180,7 +188,7 @@ static uint32_t scaled(uint32_t d) { return (uint32_t)((float)d * (44100.0f / 48
 static void design(struct state *s, const float *k, float fs)
 {
     struct design *d = &s->d;
-    const struct rt_type *t = &rt_types[modfx_option(k[K_TYPE], NTYPES)];
+    const struct rt_type *t = RT_TYPE(s, k);
     d->t = t;
     d->quality = modfx_option(k[K_QUALITY], 4);
     d->step = d->quality == 0 ? 4 : d->quality == 3 ? 1 : 2;
@@ -453,6 +461,7 @@ static void step(struct state *s, float *x, int on)
 
 /* ---------------------------------------------------------------- the block */
 
+#ifndef REVERB_ENGINE_ONLY
 static int changed(struct state *s, const float *k)
 {
     int c = !s->designed;
@@ -464,6 +473,7 @@ static int changed(struct state *s, const float *k)
     s->designed = 1;
     return c;
 }
+#endif
 
 static void set_lines(struct state *s, float *b)
 {
@@ -488,6 +498,7 @@ static void set_lines(struct state *s, float *b)
     }
 }
 
+#ifndef REVERB_ENGINE_ONLY
 static int init(void *state, void *buffer, const struct wvfx_env *env, const float *knobs)
 {
     struct state *s = state;
@@ -561,3 +572,4 @@ const struct wvfx_desc reverb_block = {
     .process = process,
     .poll = 0,
 };
+#endif

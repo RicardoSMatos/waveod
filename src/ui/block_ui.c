@@ -90,11 +90,21 @@ static int comp_first(const struct rig *r, int slot)
     return rig_slot_item(r, slot, &item) == 0 && item.id == COMP_ID && item.nparams == STUDIO_COMP_EDITOR_PARAMS ? 0 : -1;
 }
 
+/* Spatial Reverb (blocks/spatial_reverb.c), a module of the library too */
+#define ROOM_ID WVFX_ID(WVFX_RVB, 4)
+
+static int room_first(const struct rig *r, int slot)
+{
+    struct catalog_item item;
+    return rig_slot_item(r, slot, &item) == 0 && item.id == ROOM_ID && item.nparams == SPATIAL_REVERB_EDITOR_PARAMS ? 0 : -1;
+}
+
 /* (hint 0: an editor of the whole block, opened from its pill only) */
 static const struct block_editor editors[] = {
     { mic_first, &mic_editor, CABIR_PARAMS, MSG_EDIT_MIC, MSG_EDIT_MIC_ROW },
     { synth_first, &poly_synth_editor, POLY_SYNTH_EDITOR_PARAMS, MSG_EDIT_SYNTH, 0 },
     { comp_first, &studio_comp_editor, STUDIO_COMP_EDITOR_PARAMS, MSG_EDIT_COMP, 0 },
+    { room_first, &spatial_reverb_editor, SPATIAL_REVERB_EDITOR_PARAMS, MSG_EDIT_ROOM, 0 },
 };
 
 /* the editors from outside the tree: the whole of their block's parameters, opened from the pill only */

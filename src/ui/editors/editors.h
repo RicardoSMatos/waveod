@@ -15,3 +15,7 @@ extern const struct wvui_editor poly_synth_editor;
 /* Studio Comp (studio_comp_editor.c): the block's parameters are those of blocks/studio_comp_status.h */
 #define STUDIO_COMP_EDITOR_PARAMS 12
 extern const struct wvui_editor studio_comp_editor;
+
+/* Spatial Reverb (spatial_reverb_editor.c): the block's parameters are those of blocks/spatial_room.h */
+#define SPATIAL_REVERB_EDITOR_PARAMS 15
+extern const struct wvui_editor spatial_reverb_editor;

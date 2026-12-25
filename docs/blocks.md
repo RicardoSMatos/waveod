@@ -290,6 +290,46 @@ A module: 50 types on one 16-line feedback-delay network (early reflections, inp
 lines by Quality, damping and low shelf per line, Householder feedback, the early-tap Hadamard matrix from High
 on). The type table `blocks/reverb_types.h` is generated. See docs/reverb.md.
 
+## Spatial Reverb (RVB › Reverb)
+
+A room the player builds (`blocks/spatial_reverb.c`), a module of the library, with an editor of its own that shows
+the room from above (below). The reverb is the Reverb's engine: `blocks/reverb.c` is included for all but that
+block's knobs and descriptor (`REVERB_ENGINE_ONLY`), and where the Reverb takes its geometry from one of its 50
+types, this block gives the engine a type it computes from the room (`RT_TYPE`). The Reverb's own module is byte
+for byte what it was. The room's sums are `blocks/spatial_room.h`, which the editor draws with too.
+
+- **The room:** Width (2 to 40 m, across the screen) and Depth (2 to 30 m), seen from above. Its height comes from
+  its floor (0.45 x the root of its area, 2.4 to 9 m). Walls is how much its surfaces absorb (0 % stone, 100 % a
+  treated room).
+- **Source, listener, three points:** each has an X and a Y, in percent of the room (5 % of it stays between a
+  thing and the wall). The listener is a pair of microphones 17 cm apart, turned 55 degrees out to each side,
+  facing the source. A point is a surface the player puts anywhere that throws the sound back; Points is how much
+  the three do (50 %: what a wall does).
+- **The early reflections** are the engine's 8 + 8 taps: the four walls (the source's mirror image behind each),
+  the floor, the three points. Each comes at each microphone as much later than the direct sound as its path is
+  longer (343 m/s), and as loud as a reference distance over its path, the surface's reflection, and how far off
+  the microphone's axis it arrives.
+- **The reverb:** its 16 lines are the type "Room Medium"'s, scaled by the room's mean free path against a room of
+  12 x 8 m. The decay time is Sabine's, from the volume and the walls (0.1 to 20 s); the walls set the highs'
+  share of it and the High Cut too. The farther the listener from the source, the more of the room in the mix
+  (0.3 to 1.5 times, by the distance over the room's diagonal).
+- **A change while it plays:**
+  - the source, the listener or a point moved: the taps slide to their new times, 2 frames per 16 at most (the
+    reflection's pitch bends as it would off something that moves), and their levels follow in 4 ms;
+  - Walls: the decay time, the highs' share and the High Cut go to their new values 1.5 % a block, the engine
+    designed again each block on the way. A jump (a scene) would be a step in every line;
+  - Width, Depth: every line's length changes, and what a line holds would come back as a click at each turn of
+    it. So the room takes a new size once the two knobs rest for 0.1 s (moved without rest: every 0.5 s, if 5 %
+    away), with the reverb faded out over a block and in over the next, each line shut until it holds only what
+    came after and then opened over 12 ms. The old room's tail ends there and the new room's builds. A size under
+    a pedal or a modulator is therefore a reverb that starts again twice a second: not what it is for.
+- **Measured** (`tools/check_spatial_reverb.py`): the ARM module is the PC build sample for sample, rooms held and
+  a room changed while it plays; an impulse's echoes come at the frame the geometry says (worked out again in the
+  script) and within 1.5 dB of its levels; the time to fall 60 dB below 500 Hz is within 3 % of Sabine's from
+  0.25 to 15.8 s (6 % at 0.25 s; a room of 0.1 s measures 0.08) and no room's tail grows; a thing dragged, the
+  walls or everything jumped at once, the size changed: no step between two samples over 1.2 times the same notes
+  in a room at rest. About 84,000 M7 cycles a block by the emulator's estimate, what the Reverb costs at Quality
+  High (the engine runs at High), 1,400 more while the taps slide or the walls move.
 ## Plate and Spring (RVB › Plate, RVB › Spring)
 
 Two modules sharing `blocks/modfx/rvb.h`. Plate: 8 types, 16 lines at half the rate, each with a chain of
@@ -372,6 +412,14 @@ editor: the edit screen then has a pill for it.
   block's count of points, not by how often it is called. A trace is hundreds of columns drawn twenty times a
   second, which the table had nothing for: `columns` (runs of one height are one box) was added at its end for it.
   How long a redraw takes on the pedal was not measured.
+- **Spatial Reverb's** (`ui/editors/spatial_reverb_editor.c`), for the library's module by its id: the room from
+  above, to scale, with the source (a square), the listener (a head turned to the source) and the three points
+  (numbered) where their knobs put them, and the sound's ways between them: straight, by each wall, by each point.
+  Beside it the echoes the listener gets (a stick per reflection, as high as it is loud, at its time after the
+  direct sound), the reverb's decay after them, the time the room takes to fall 60 dB and its size with the
+  height it comes to. One thing is chosen at a time (the room, the source, the listener, a point) and the dock
+  has its knobs; MENU or a tap chooses, a drag moves a thing (two `set` per touch event). It draws the block's own
+  sums on the knobs: the block gives no status, and nothing was added to the table for it.
 ### An editor from outside the tree
 
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's
