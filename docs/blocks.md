@@ -486,6 +486,21 @@ editor: the edit screen then has a pill for it.
   - **The table** got `tempo` at its end for it (the tempo the blocks follow). Nothing tells an editor that the
     tempo changed, so this one looks again in its `live`; that path was not exercised in the simulator, which has
     no way to change the tempo with an editor open.
+- **Pro EQ's** (`ui/editors/pro_eq_editor.c`), for the Pro EQ block (docs/pro_eq.md) by its id: the curve its
+  eight stages and its level make together, 20 Hz to 20 kHz and ±24 dB, with a handle on each stage (LC, LS, 1-4,
+  HS, HC). It is the global EQ's screen for the block, which is the global EQ in the chain: a shelf or a band sits
+  at its frequency and gain, a cut on the curve at its frequency; a stage that does nothing (0 dB, a cut at Off)
+  is grey; handles that would cover each other show side by side.
+  - **Its curve** is the firmware's own, `global_eq_response_db` (`dsp/global_eq.c`), for the block's fifteen
+    knobs as the global EQ's parameters (`blocks/pro_eq_view.h`: Q 0.71, a cut on unless at its Off end, a shelf
+    or a band on unless at 0 dB). `tests/test_pro_eq.c` holds that against the block: tones through it, their
+    gains on the curve, each cut at its Off end and one step inside.
+  - **The dock** is the selected stage's: its frequency, its gain (a cut has none) and always the level. Unlike
+    the other editors' it is not the edit screen's rows of three, which split a band's frequency and gain over two
+    rows. MENU turns to the next stage; opened from a row, the stage of that row's first knob is selected.
+  - **Touch:** a tap on a handle selects its stage. A drag on a handle moves the stage from where it stands,
+    sideways its frequency and up or down its gain; a cut moves sideways only and its far end is Off. A tap sets
+    nothing, and a handle shown aside moves no setting.
 ### An editor from outside the tree
 
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's

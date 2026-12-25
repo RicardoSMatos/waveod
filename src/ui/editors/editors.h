@@ -27,3 +27,7 @@ extern const struct wvui_editor graphic_eq_editor;
 /* Delay (delay_editor.c): the block's parameters are those of blocks/delay_echoes.h */
 #define DELAY_EDITOR_PARAMS 10
 extern const struct wvui_editor delay_editor;
+
+/* Pro EQ (pro_eq_editor.c): the block's parameters are those of blocks/pro_eq_view.h */
+#define PRO_EQ_EDITOR_PARAMS 15
+extern const struct wvui_editor pro_eq_editor;

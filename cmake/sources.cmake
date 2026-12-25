@@ -138,6 +138,7 @@ set(WAVEOD_APP_SOURCES
     ui/editors/spatial_reverb_editor.c
     ui/editors/graphic_eq_editor.c
     ui/editors/delay_editor.c
+    ui/editors/pro_eq_editor.c
     ui/screens/scr_drum.c
     ui/screens/scr_edit.c
     ui/screens/scr_looper.c

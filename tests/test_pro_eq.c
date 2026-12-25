@@ -6,12 +6,14 @@
  *   - with the knobs still, the global EQ's output (dsp/global_eq.c, Q 0.71) for the same settings, within 1e-4;
  *   - bypassed from the start: the input bit for bit; switched off: one block of fade, then the input;
  *   - knobs jumping every block, the cuts switching: finite and bounded, and no step bigger than the signal's.
+ *   - the curve its editor draws (blocks/pro_eq_view.h): tones through the block, their gains on the curve.
  */
 #include "test.h"
 #include "dsp/global_eq.h"
 #include "engine/blocks.h"
 #include "model/param_format.h"
 #include "sdk/wvfx.h"
+#include "blocks/pro_eq_view.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -235,6 +237,99 @@ static void test_moving(void)
     free(x.state);
 }
 
+/* ---------------------------------------------------------------- the curve an editor draws (blocks/pro_eq_view.h) */
+
+/* the gain in dB the block gives a tone of `hz` (a multiple of 2 Hz, so the half second measured is whole cycles),
+   the knobs still: half a second to settle, then the tone's own part of the output */
+static float tone_db(struct inst *x, float hz)
+{
+    const double w = 6.283185307179586 * hz / 44100.0;
+    const int from = 22080, n = 22050;
+    double re = 0.0, im = 0.0;
+    begin(x);
+    for (int at = 0; at < from + n; at += FRAMES) {
+        float io[2 * FRAMES];
+        for (int f = 0; f < FRAMES; f++)
+            io[2 * f] = io[2 * f + 1] = 0.25f * (float)sin(w * (at + f));
+        run(x, io, 1);
+        for (int f = 0; f < FRAMES; f++) {
+            const int k = at + f;
+            if (k >= from && k < from + n) {
+                re += io[2 * f] * cos(w * k);
+                im += io[2 * f] * sin(w * k);
+            }
+        }
+    }
+    return (float)(20.0 * log10(2.0 * sqrt(re * re + im * im) / n / 0.25));
+}
+
+/* the block's tones against the global EQ's curve for the knobs as pro_eq_view.h hands them over; the largest
+   difference in dB where the curve is over -50 dB */
+static float view_worst(struct inst *x)
+{
+    static const float hz[] = { 30, 60, 100, 250, 500, 1000, 2500, 5000, 10000, 16000, 20000 };
+    float eq[EQ_PARAMS], worst = 0.0f;
+    pev_global(x->knobs, eq);
+    for (unsigned i = 0; i < sizeof hz / sizeof hz[0]; i++) {
+        const float want = global_eq_response_db(eq, hz[i]), e = fabsf(tone_db(x, hz[i]) - want);
+        if (want > -50.0f && e > worst)
+            worst = e;
+    }
+    return worst;
+}
+
+/* The curve Pro EQ's editor draws is the global EQ's for the knobs as pro_eq_view.h maps them: here the block
+   itself plays tones and their gains are held against that curve, at its defaults, with every stage on, and with
+   each cut at its Off end and one step inside it (where the mapping's switches are). */
+static void test_view(void)
+{
+    struct inst x;
+    start(&x);
+    CHECK(PEV_PARAMS == pro_eq_block.nparams, "Pro EQ's curve: the view's knobs are the block's (%d)", PEV_PARAMS);
+    for (int i = 0; i < PEV_STAGES; i++)
+        CHECK(!pev_live(x.knobs, i), "Pro EQ's curve: stage %d does nothing at the defaults", i);
+    float w = view_worst(&x), flat = fabsf(tone_db(&x, 1000.0f));
+    CHECK(w < 0.01f && flat < 0.001f, "Pro EQ's curve, defaults: flat (worst %g dB, 1 kHz %g dB)", w, flat);
+
+    static const float set[PEV_PARAMS] = { 90, 150, 4, 300, -6, 800, 3, 2000, -2, 4500, 5, 9000, -8, 12000, 60 };
+    memcpy(x.knobs, set, sizeof set);
+    for (int i = 0; i < PEV_STAGES; i++)
+        CHECK(pev_live(x.knobs, i), "Pro EQ's curve: stage %d is on", i);
+    w = view_worst(&x);
+    CHECK(w < 0.1f, "Pro EQ's curve, every stage on: the block's tones on it (worst %g dB)", w);
+    free(x.state);
+
+    /* each gain alone at its ends, the level at its top */
+    for (int g = PEV_LS_G; g <= PEV_HS_G; g += 2)
+        for (int up = 0; up < 2; up++) {
+            start(&x);
+            x.knobs[g] = up ? 20.0f : -20.0f;
+            x.knobs[PEV_LEVEL] = 100.0f;
+            w = view_worst(&x);
+            CHECK(w < 0.1f, "Pro EQ's curve, knob %d at %+d dB, Level 100: the block's tones on it (worst %g dB)", g,
+                  up ? 20 : -20, w);
+            free(x.state);
+        }
+
+    /* the cuts' Off ends: off is flat, one step inside is not, and the curve says so both times */
+    static const struct {
+        int knob;
+        float off, on, hz;
+    } cut[2] = { { PEV_LOCUT, 19.0f, 20.0f, 30.0f }, { PEV_HICUT, 20000.0f, 19999.0f, 20000.0f } };
+    for (int c = 0; c < 2; c++) {
+        start(&x);
+        x.knobs[cut[c].knob] = cut[c].off;
+        float off = tone_db(&x, cut[c].hz), w_off = view_worst(&x);
+        x.knobs[cut[c].knob] = cut[c].on;
+        float on = tone_db(&x, cut[c].hz), w_on = view_worst(&x);
+        CHECK(fabsf(off) < 0.001f && w_off < 0.01f, "Pro EQ's curve, cut %d at Off: flat (%g dB at %g Hz, worst %g)",
+              c, off, cut[c].hz, w_off);
+        CHECK(on < -0.3f && w_on < 0.1f, "Pro EQ's curve, cut %d one step in: %g dB at %g Hz, on the curve (worst %g)",
+              c, on, cut[c].hz, w_on);
+        free(x.state);
+    }
+}
+
 void test_pro_eq(void)
 {
     test_descriptor();
@@ -242,4 +337,5 @@ void test_pro_eq(void)
     test_global();
     test_bypass();
     test_moving();
+    test_view();
 }

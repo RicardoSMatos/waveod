@@ -117,6 +117,15 @@ static int echoes_first(const struct rig *r, int slot)
     return rig_slot_item(r, slot, &item) == 0 && item.id == ECHOES_ID && item.nparams == DELAY_EDITOR_PARAMS ? 0 : -1;
 }
 
+/* Pro EQ (blocks/pro_eq.c), a module of the library */
+#define CURVE_ID WVFX_ID(WVFX_EQ, 1)
+
+static int curve_first(const struct rig *r, int slot)
+{
+    struct catalog_item item;
+    return rig_slot_item(r, slot, &item) == 0 && item.id == CURVE_ID && item.nparams == PRO_EQ_EDITOR_PARAMS ? 0 : -1;
+}
+
 /* (hint 0: an editor of the whole block, opened from its pill only) */
 static const struct block_editor editors[] = {
     { mic_first, &mic_editor, CABIR_PARAMS, MSG_EDIT_MIC, MSG_EDIT_MIC_ROW },
@@ -125,6 +134,7 @@ static const struct block_editor editors[] = {
     { room_first, &spatial_reverb_editor, SPATIAL_REVERB_EDITOR_PARAMS, MSG_EDIT_ROOM, 0 },
     { sliders_first, &graphic_eq_editor, GRAPHIC_EQ_EDITOR_PARAMS, MSG_EDIT_SLIDERS, 0 },
     { echoes_first, &delay_editor, DELAY_EDITOR_PARAMS, MSG_EDIT_ECHOES, 0 },
+    { curve_first, &pro_eq_editor, PRO_EQ_EDITOR_PARAMS, MSG_EDIT_CURVE, 0 },
 };
 
 /* the editors from outside the tree: the whole of their block's parameters, opened from the pill only */

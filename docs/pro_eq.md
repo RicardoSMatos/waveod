@@ -41,6 +41,12 @@ and the level). So:
 
 Steps of 1 Hz and 1 dB, as the global EQ's; the encoders accelerate.
 
+## On the pedal
+
+The edit screen has a `Curve` button: the block's response with a handle on each stage, to drag (sideways the
+frequency, up or down the gain) or to select and turn on the dock. It is the block's own editor
+(`ui/editors/pro_eq_editor.c`, [blocks.md](blocks.md)).
+
 ## No clicks
 
 - A frequency glides in octaves and a gain in dB, a quarter of the way per block (about 6 ms to settle), the stage
