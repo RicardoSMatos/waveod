@@ -50,7 +50,7 @@ static const struct wvfx_param params[] = {
     { "High Cut", 200.0f, 20000.0f, 10.0f, 20000.0f, K_HICUT, 0, 0, 0, 0, "%.0f Hz" },
     { "Mod Rate", 0.1f, 10.0f, 0.01f, 0.5f, K_MODRATE, 0, 0, 0, 0, "%.2f Hz" },
     { "Mod Depth", 0.0f, 100.0f, 1.0f, 0.0f, K_MODDEPTH, 0, 0, 0, 0, "%.0f%%" },
-    { "Sync", 0.0f, 1.0f, 1.0f, 0.0f, K_SYNC, 0, 0x20, 0, "Off\0On\0", 0 },
+    { "Sync", 0.0f, 1.0f, 1.0f, 0.0f, K_SYNC, 0, 0x20 | K_TIME, 0, "Off\0On\0", 0 },
 };
 
 /* an LFO of a type: form 0 sine, 1 triangle, 6 "log"; rate Hz, amplitude, the right channel's phase (rad) */
