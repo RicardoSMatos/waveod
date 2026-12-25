@@ -1,12 +1,14 @@
 /*
  * 03 Effect edit (opened from a block), in the rounded style (ui/theme.h): the bar names the effect, its category
  * and its place; under it the chain's blocks as tiles (the edited one ringed), a line of pills (On / Off, the
- * effect ›, the row of three parameters "2/3 ›", the star, Mic on a Cab / IR block on waveod's engine, Spectrum),
+ * effect ›, the row of three parameters "2/3 ›", the star, the block's own editor when it has one (ui/block_ui.h:
+ * Mic on a Cab / IR block on waveod's engine), Spectrum),
  * the next row of parameters in small cards, and the knob dock with the active row: knobs 1-3 turn it.
  *
  * Controls: MENU turns = active row, knobs 1-3 = the row's parameters, EFX = on/off, CTRL = models (browse),
  * EXP = what controls the row's parameter turned last (scr_link.c: scenes, pedals, footswitches), MENU press =
- * the next row (on a Cab / IR block's mic rows: the MIC screen, scr_mic.c, at mic B on its rows), EXIT = back. A
+ * the next row (on the rows of the block's own editor: that editor, a Cab / IR block's mic rows the microphones),
+ * EXIT = back. A
  * parameter's card names what moves it: a pedal, a footswitch, a modulator ("EXP 1A", "MOD 2"), "Scene" for a
  * value per scene, "+" when there is more.
  * Touch: a tile: tap = edit that block instead, hold = switch it on/off; On / Off = on/off; the effect = models;
@@ -17,9 +19,8 @@
  * row, the pills above it; its own touches: the legend = block / preset, tap = cursor, hold = freeze. The pill is
  * amber while it shows; a tap closes it.
  */
-#include "engine/cabir.h"
-#include "engine/cabmic.h"
 #include "model/control.h"
+#include "ui/block_ui.h"
 #include "ui/i18n.h"
 #include "ui/images/icons.h"
 #include "ui/theme.h"
@@ -57,8 +58,8 @@ static struct {
     struct tile_named tabs[PRESET_SLOTS];
     int8_t tab_pos[PRESET_SLOTS];               /* chain position shown in each tile */
     struct block_pills pills;
-    lv_obj_t *fav, *mic, *spec, *spec_text;
-    int16_t spec_x, mic_w;                      /* placed from their texts' widths in create */
+    lv_obj_t *fav, *own, *own_text, *spec, *spec_text;
+    int16_t spec_x, own_w;                      /* placed from their texts' widths (the editor's pill: its word's) */
     lv_obj_t *scope;
     lv_obj_t *hint;
     struct card_row next;
@@ -70,10 +71,10 @@ static int selected_slot(const struct ui_ctx *ui)
     return ui->sel < ui->topo.count ? ui->topo.node[ui->sel].slot : -1;
 }
 
-/* the first of the virtual mic's parameters of a Cab / IR block on waveod's engine, or -1 */
-static int mic_first(const struct ui_ctx *ui, int slot)
+/* the active row holds parameters of the block's own editor (ui/block_ui.h): MENU opens it */
+static int own_row(const struct ui_ctx *ui, const struct block_ui_info *own)
 {
-    return slot < 0 ? -1 : rig_mic_first(ui->rig, slot);
+    return ui->edit_row >= own->first / 3 && ui->edit_row <= (own->first + own->count - 1) / 3;
 }
 
 static int row_count(const struct ui_ctx *ui)
@@ -139,18 +140,11 @@ static void on_page(struct ui_ctx *ui, const struct gesture *g)
     ui->rev++;
 }
 
-/* MIC B when the active row holds mic B's settings, else MIC A */
-static int mic_b_row(const struct ui_ctx *ui, int mic)
+/* the block's own editor, told the active row (the microphones: mic B from a row of its settings) */
+static void on_own(struct ui_ctx *ui, const struct gesture *g)
 {
-    return mic >= 0 && ui->edit_row * 3 >= mic + CABIR_P_B_MIC;
-}
-
-static void on_mic(struct ui_ctx *ui, const struct gesture *g)
-{
-    if (g->kind == GESTURE_TAP) {
-        ui->mic_b = mic_b_row(ui, mic_first(ui, selected_slot(ui)));
-        ui_go(SCR_MIC);
-    }
+    if (g->kind == GESTURE_TAP)
+        block_ui_open(ui, ui->edit_row * 3);
 }
 
 static void on_spec(struct ui_ctx *ui, const struct gesture *g)
@@ -263,9 +257,8 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     s.spec_x = (int16_t)(BAR_R - lv_obj_get_style_width(s.spec, 0));
     lv_obj_set_x(s.spec, s.spec_x);
     gesture_bind(s.spec, on_spec, 0);
-    s.mic = word_pill(root, T(MSG_EDIT_MIC), 0);
-    s.mic_w = (int16_t)lv_obj_get_style_width(s.mic, 0);
-    gesture_bind(s.mic, on_mic, 0);
+    s.own = word_pill(root, "", &s.own_text);       /* its word: refresh_pills, from the block's editor */
+    gesture_bind(s.own, on_own, 0);
     s.fav = pill(root, PILLS_H);
     lv_obj_center(theme_icon(s.fav, &icon_star, C_PRIMARY));
     gesture_bind(s.fav, on_fav, 0);
@@ -315,23 +308,30 @@ static void refresh_tabs(struct ui_ctx *ui, int shown)
     }
 }
 
-/* the pills from the right: Spectrum, Mic, the star, the row; then On / Off and the effect from the left */
+/* the pills from the right: Spectrum, the block's own editor, the star, the row; then On / Off and the effect from
+   the left */
 static void refresh_pills(struct ui_ctx *ui, int slot, int rows, int scope)
 {
     const struct rig *r = ui->rig;
-    int has_mic = mic_first(ui, slot) >= 0, y = scope ? SC_PILLS_Y : PILLS_Y;
+    struct block_ui_info own;
+    int has_own = block_ui_info(ui, slot, &own), y = scope ? SC_PILLS_Y : PILLS_Y;
     uint32_t c = theme_menu_color(r->preset.slot[slot].menu);
     block_pills_y(&s.pills, y);
     lv_obj_set_y(s.spec, y);
-    lv_obj_set_y(s.mic, y);
+    lv_obj_set_y(s.own, y);
     lv_obj_set_y(s.fav, y);
     theme_set_bg(s.spec, scope ? C_ACCENT : C_SURFACE);
     theme_set_color(s.spec_text, scope ? C_BG : C_PRIMARY);
     int x = s.spec_x - PILLS_GAP;
-    show(s.mic, has_mic);
-    if (has_mic) {
-        x -= s.mic_w;
-        lv_obj_set_x(s.mic, x);
+    show(s.own, has_own);
+    if (has_own) {
+        if (strcmp(lv_label_get_text(s.own_text), own.pill) != 0) {
+            lv_label_set_text(s.own_text, own.pill);
+            s.own_w = (int16_t)(2 * PILL_PAD + text_w(own.pill, &font_body_16));
+            lv_obj_set_width(s.own, s.own_w);
+        }
+        x -= s.own_w;
+        lv_obj_set_x(s.own, x);
         x -= PILLS_GAP;
     }
     x -= PILLS_H;
@@ -379,12 +379,13 @@ static void refresh_dock(struct ui_ctx *ui, int slot)
 static void refresh_next(struct ui_ctx *ui, int slot, int rows, int shown)
 {
     const struct rig *r = ui->rig;
-    int np = rig_param_count(r, slot), row = next_row(ui), mic = mic_first(ui, slot);
+    int np = rig_param_count(r, slot), row = next_row(ui);
+    struct block_ui_info own;
     shown = shown && rows > 1;
     show(s.hint, shown);
     if (shown) {
-        int on_mic = mic >= 0 && ui->edit_row >= mic / 3 && ui->edit_row <= (mic + CABIR_PARAMS - 1) / 3;
-        theme_set_text(s.hint, T(on_mic ? MSG_EDIT_MIC_ROW : MSG_EDIT_NEXT_ROW));
+        int on_own = block_ui_info(ui, slot, &own) && own_row(ui, &own);
+        theme_set_text(s.hint, on_own ? own.hint : T(MSG_EDIT_NEXT_ROW));
     }
     card_row_show(&s.next, shown);
     for (int i = 0; i < 3; i++) {
@@ -473,10 +474,9 @@ static int input(struct ui_ctx *ui, const struct input_event *ev)
         return 1;
     }
     if (ui_pressed(ev, BTN_MENU)) {
-        int mic = mic_first(ui, slot);
-        if (mic >= 0 && ui->edit_row >= mic / 3 && ui->edit_row <= (mic + CABIR_PARAMS - 1) / 3) {
-            ui->mic_b = mic_b_row(ui, mic);
-            ui_go(SCR_MIC);
+        struct block_ui_info own;
+        if (block_ui_info(ui, slot, &own) && own_row(ui, &own)) {
+            block_ui_open(ui, ui->edit_row * 3);
         } else {                            /* the next row, round (EXIT goes back) */
             ui->edit_row = next_row(ui);
             ui->rev++;

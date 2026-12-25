@@ -1,0 +1,147 @@
+/*
+ * waveod block editors: a screen of a block's own on the pedal, for the firmware and for the editor.
+ *
+ * An editor is drawn with the pedal's own pieces and knows nothing of what draws them: it gets a table of functions
+ * (struct wvui) and calls nothing else of the firmware. Like sdk/wvfx.h this header depends on nothing, so that an
+ * editor's source could be built into the firmware or into its block's module alike; today every editor is built
+ * into the firmware (ui/block_ui.c has their list, ui/editors/ their sources).
+ *
+ * The screen: the top bar (the editor gives its title), the editor's area of WVUI_W x WVUI_H under it, and the dock
+ * with what knobs 1-3 turn. Every position is in pixels from the top left of the area, or of the thing a draw or a
+ * touch function belongs to. One editor shows at a time, so the table's functions take no handle of it.
+ *
+ * The table only grows: new functions go at its end and `size` tells an editor how far the table it was given goes.
+ */
+#pragma once
+
+#include <stdint.h>
+
+#define WVUI_ABI    1
+
+#define WVUI_W      480                         /* the editor's area */
+#define WVUI_H      168
+#define WVUI_GUTTER 12                          /* the screens' side gutter */
+#define WVUI_GAP    6                           /* and the gap between their cards */
+#define WVUI_KNOBS  3                           /* the dock's cells */
+
+typedef struct wvui_obj wvui_obj;               /* a thing on the screen: a box or a text */
+typedef struct wvui_gfx wvui_gfx;               /* what a draw function draws on */
+
+/* A colour: 0xRRGGBB, or a role of the theme the player chose (never keep a role's RGB: the theme changes). */
+#define WVUI_ROLE      0x80000000u
+#define WVUI_C_NONE    (WVUI_ROLE | 0)          /* nothing: a disc with an edge only */
+#define WVUI_C_BG      (WVUI_ROLE | 1)          /* the ground */
+#define WVUI_C_SURFACE (WVUI_ROLE | 2)          /* what can be touched: cards, buttons */
+#define WVUI_C_SUNK    (WVUI_ROLE | 3)          /* a view's ground, what is off */
+#define WVUI_C_RAISED  (WVUI_ROLE | 4)          /* the chosen one of a set, marks on a surface */
+#define WVUI_C_PRIMARY (WVUI_ROLE | 5)          /* text */
+#define WVUI_C_SECOND  (WVUI_ROLE | 6)          /* labels */
+#define WVUI_C_QUIET   (WVUI_ROLE | 7)          /* what is off or empty */
+#define WVUI_C_ACCENT  (WVUI_ROLE | 8)          /* what is active */
+#define WVUI_C_EDGE    (WVUI_ROLE | 9)          /* the lines of a drawing */
+#define WVUI_C_PICKED  (WVUI_ROLE | 10)         /* the one of a pair that is not being set */
+#define WVUI_C_DEEP    (WVUI_ROLE | 11)         /* a dark fill inside a drawing */
+#define WVUI_C_BLOCK   (WVUI_ROLE | 12)         /* the colour of the block's category */
+
+enum wvui_font { WVUI_F_LABEL, WVUI_F_TAG, WVUI_F_BODY };       /* 14, 15 and 16 px */
+enum wvui_radius { WVUI_R_NONE, WVUI_R_TILE, WVUI_R_CARD };     /* square, 8 and 12 px corners */
+
+#define WVUI_CENTER (-32768)                    /* a text's x or y: in the middle of what it is on */
+#define WVUI_KEEP   (-32767)                    /* place: as it is */
+
+/* A parameter of the block, by its place in the block's own list (its descriptor's order). */
+struct wvui_param {
+    float value, min, max, step;
+    float frac;                                 /* 0..1 of its range */
+    char text[24];                              /* as the pedal shows it */
+};
+
+/* What the player did. Knobs 1-3 and MENU turn, MENU and EFX are pressed; EXIT leaves the editor and the other
+   controls do what they do on every screen, so an editor never sees them. */
+enum wvui_control { WVUI_KNOB1, WVUI_KNOB2, WVUI_KNOB3, WVUI_MENU, WVUI_EFX };
+enum wvui_input_kind { WVUI_TURN, WVUI_PRESS };
+
+struct wvui_input {
+    uint8_t kind;                               /* enum wvui_input_kind */
+    uint8_t control;                            /* enum wvui_control */
+    int16_t delta;                              /* a turn's detents, + = clockwise */
+    int16_t fast;                               /* ... with acceleration, for long ranges */
+};
+
+/* A finger on a thing (on_touch). A press that moves is a drag: WVUI_DRAG while it moves and WVUI_DRAG_END when it
+   lifts, never a tap or a hold. */
+enum wvui_touch_kind { WVUI_TAP, WVUI_HOLD, WVUI_DRAG, WVUI_DRAG_END };
+
+struct wvui_touch {
+    uint8_t kind;                               /* enum wvui_touch_kind */
+    uint8_t first;                              /* the first WVUI_DRAG of this press */
+    int16_t tag;                                /* given to on_touch */
+    int16_t x, y;                               /* the finger, from the thing's top left */
+    int16_t dx, dy;                             /* its movement since the press */
+};
+
+struct wvui;
+typedef void (*wvui_draw_fn)(void *state, const struct wvui *ui, wvui_gfx *g, int w, int h);
+typedef void (*wvui_touch_fn)(void *state, const struct wvui *ui, const struct wvui_touch *t);
+
+struct wvui {
+    uint32_t size;                              /* bytes of this table */
+
+    /* ---- the block's parameters. param: 0 = there is one. set: to a value, in its range and steps; nudge: by
+       steps. Both are edits like a knob's on the edit screen (scenes, the preset marked as changed). */
+    int (*param)(int i, struct wvui_param *out);
+    void (*set)(int i, float value);
+    void (*nudge)(int i, int steps);
+
+    /* ---- the screen. title: the top bar's (note 0 = the block's name under it). changed: what the editor keeps
+       of its own changed, refresh is called. dock: what knob `cell` (0..2) turns, the bar at frac 0..1 (< 0: none). */
+    void (*title)(const char *title, const char *note);
+    void (*changed)(void);
+    void (*dock)(int cell, const char *label, const char *value, float frac);
+
+    /* ---- things (parent 0 = the editor's area). Made in create, changed in refresh; a change that changes
+       nothing costs nothing. A text w wide (w > 0) is one line, cut with dots; at x WVUI_CENTER it is centred. */
+    wvui_obj *(*box)(wvui_obj *parent, int x, int y, int w, int h, uint32_t colour, int radius);
+    wvui_obj *(*label)(wvui_obj *parent, int x, int y, int w, int font, uint32_t colour);
+    void (*text)(wvui_obj *label, const char *text);
+    void (*font)(wvui_obj *label, int font);
+    void (*colour)(wvui_obj *o, uint32_t colour);               /* a box's fill, a text's colour */
+    void (*place)(wvui_obj *o, int x, int y, int w, int h);     /* WVUI_KEEP = as it is */
+    void (*ring)(wvui_obj *box, int width, uint32_t colour);    /* an edge inside the box */
+    void (*on_draw)(wvui_obj *box, wvui_draw_fn fn);            /* fn draws over the box, each time it is drawn */
+    void (*on_touch)(wvui_obj *box, wvui_touch_fn fn, int tag); /* the box takes the finger */
+    void (*redraw)(wvui_obj *box);                              /* what its draw function shows changed */
+
+    /* ---- texts */
+    int (*text_width)(const char *text, int font);
+    int (*line_height)(int font);
+    int (*format)(char *out, unsigned size, const char *fmt, ...);      /* printf's %d %u %s %c %x */
+
+    /* ---- drawing, inside a draw function only. disc: fill and edge (WVUI_C_NONE = without). line: w wide with
+       round ends. curve: n heights joined by a line, spread over `width` from the left. word: a text centred in
+       the w pixels from x, its top at y. */
+    void (*disc)(wvui_gfx *g, int cx, int cy, int r, uint32_t fill, uint32_t edge, int edge_w);
+    void (*line)(wvui_gfx *g, int x1, int y1, int x2, int y2, int w, uint32_t colour);
+    void (*curve)(wvui_gfx *g, const int16_t *y, int n, int width, int w, uint32_t colour);
+    void (*word)(wvui_gfx *g, int x, int y, int w, const char *text, int font, uint32_t colour);
+};
+
+/*
+ * An editor. Its state is `state_size` bytes the firmware keeps for it, zeroed when the editor is opened on another
+ * block: no statics of its own that change, like a block.
+ *
+ *   create   make its things. Called again on the same state when the screen is built again (the language or the
+ *            theme changed): what it keeps of the things it made is stale then, the rest it may keep.
+ *   open     optional: opened from the edit screen, whose active row starts at the block's parameter `param`
+ *            (< 0 or past its last: a row of other parameters). After create, before refresh.
+ *   refresh  something changed (a parameter, the preset, the scene, ui->changed): show it.
+ *   input    a control; 1 = used.
+ */
+struct wvui_editor {
+    uint32_t abi;                               /* WVUI_ABI */
+    uint32_t state_size;
+    void (*create)(void *state, const struct wvui *ui);
+    void (*open)(void *state, const struct wvui *ui, int param);
+    void (*refresh)(void *state, const struct wvui *ui);
+    int (*input)(void *state, const struct wvui *ui, const struct wvui_input *in);
+};

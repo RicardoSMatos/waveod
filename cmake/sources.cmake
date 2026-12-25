@@ -130,7 +130,8 @@ set(WAVEOD_APP_SOURCES
     ui/screens/scr_bank.c
     ui/screens/scr_menu.c
     ui/screens/scr_mods.c
-    ui/screens/scr_mic.c
+    ui/block_ui.c
+    ui/editors/mic_editor.c
     ui/screens/scr_drum.c
     ui/screens/scr_edit.c
     ui/screens/scr_looper.c

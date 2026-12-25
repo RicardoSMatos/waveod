@@ -182,7 +182,7 @@ the main loop, like mic A's.
 
 - The edit screen of a Cab / IR block has the mic parameters on its rows 2-5 (mic A; MIC B and the mix; mic B's
   position, distance, angle; its type, delay and phase) and a MIC pill; MENU on those rows, or the pill, opens
-  **MIC** (`ui/screens/scr_mic.c`) at mic A, or at mic B from its rows: the speaker from the front with the mic on it
+  **MIC** (`ui/editors/mic_editor.c`, the block's own editor: `sdk/wvui.h`) at mic A, or at mic B from its rows: the speaker from the front with the mic on it
   (A starts right of the centre, B left, the other one dimmed), from the side with the mic at its distance and angle
   (drawn as the chosen type, named in the corner; the other mic dimmed), the three values and the response change
   (±12 dB, 50 Hz-16 kHz). Two buttons left of the views choose the mic (A, B; B's reads OFF when MIC B is off).

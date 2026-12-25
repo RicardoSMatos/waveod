@@ -279,6 +279,24 @@ A module: the global EQ as a block, for any place in the chain. The same eight s
 bands, high shelf, high cut) and level, the same designs and filter; the Q fixed at 0.71 and the switches at the
 knobs' ends, since a slot has 15 knob words. See docs/pro_eq.md.
 
+## A block's own editor (`src/sdk/wvui.h`)
+
+A block shows its parameters on the edit screen, three to a row. A block can also have a screen of its own, an
+editor: the edit screen then has a pill for it, and MENU on the rows of the editor's parameters opens it.
+
+- **What an editor is:** four functions (`struct wvui_editor`: `create`, `open`, `refresh`, `input`) and the size
+  of its state. It has no statics that change; the firmware keeps the state and zeroes it when the editor is opened
+  on another block.
+- **What it draws with:** a table of functions the firmware hands it (`struct wvui`), and nothing else of the
+  firmware's UI: boxes and texts, a draw function and a touch function on a box (discs, lines, a curve, a word),
+  the dock's three cells, the top bar's title, and the block's parameters by their place in the block's own list.
+  Colours are roles of the theme, positions are pixels of the editor's 480 x 168 area. The table only grows, at its
+  end.
+- **Where they are:** every editor is built into the firmware today. `ui/block_ui.c` lists them (an editor, and
+  the function that says whether a slot holds its block) and is the one screen that shows them; their sources are
+  in `ui/editors/`.
+- **The first one:** the microphones of a Cab / User IR block (`ui/editors/mic_editor.c`, docs/cab.md).
+
 ## Memory
 
 The firmware's ITCM was nearly full (5.6 KB left) when these blocks and the modulators came in. The code the audio

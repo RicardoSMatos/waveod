@@ -16,7 +16,7 @@
 
 enum screen_id { SCR_PRESET, SCR_STOMP, SCR_CHAIN, SCR_EDIT, SCR_BROWSE, SCR_SAVE, SCR_NAME, SCR_TUNER, SCR_SETTINGS,
                  SCR_EQ, SCR_ASSIGN, SCR_LOOPER, SCR_DRUM, SCR_SCENE, SCR_CONTROLS,
-                 SCR_LINK, SCR_CONTROL_MAP, SCR_TARGET, SCR_LATENCY, SCR_MIC, SCR_EXP_CAL, SCR_PRESETS, SCR_MENU,
+                 SCR_LINK, SCR_CONTROL_MAP, SCR_TARGET, SCR_LATENCY, SCR_BLOCK, SCR_EXP_CAL, SCR_PRESETS, SCR_MENU,
                  SCR_MODS, SCR_BANK, SCR_VOLUMES, SCR_UTILS, SCR_CAPTURE, SCR_LEVELS, SCR_COUNT };
 
 /* what the footswitches do: the preset's preset group, its stomp group, or the scenes (footswitch.c) */
@@ -64,7 +64,6 @@ struct ui_ctx {
     int tempo_request;              /* BPM / VOL was tapped: the chain screen toggles tempo and volume */
     int edit_knob;                  /* edit screen: the last parameter of the active row turned (0..2) */
     int edit_scope;                 /* edit screen: the spectrum analyser on top, one row of parameters below */
-    int mic_b;                      /* MIC screen: mic B (1) or A (0) */
     int scope_mode;                 /* its enum analyzer_mode: the block's input / output, or the preset's */
     int link_slot, link_param;      /* assign screen: the parameter (rig_param order) of a block */
     int controls_key, controls_mode, controls_link;   /* links screen: open on these, -1 / 0 = as it was */
@@ -94,7 +93,7 @@ struct screen {
 
 extern const struct screen screen_preset, screen_stomp, screen_chain, screen_edit, screen_browse, screen_save,
     screen_name, screen_tuner, screen_settings, screen_eq, screen_assign, screen_looper, screen_drum, screen_scene,
-    screen_controls, screen_link, screen_control_map, screen_target, screen_latency, screen_mic, screen_exp_cal,
+    screen_controls, screen_link, screen_control_map, screen_target, screen_latency, screen_block, screen_exp_cal,
     screen_presets, screen_menu, screen_mods, screen_bank, screen_volumes, screen_utils, screen_capture, screen_levels;
 
 /* screen manager. The design's navigation: tabs (PRESET, STOMP, CENAS, CHAIN, TUNER) are the top level; a tab
