@@ -33,7 +33,7 @@ import zlib
 from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_READ, \
     UC_ERR_INSN_INVALID, UC_ERR_EXCEPTION
 from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_R0, UC_ARM_REG_R1, \
-    UC_ARM_REG_R2, UC_ARM_REG_C1_C0_2, UC_ARM_REG_FPEXC, UC_CPU_ARM_MAX
+    UC_ARM_REG_R2, UC_ARM_REG_C1_C0_2, UC_ARM_REG_FPEXC, UC_ARM_REG_CPSR, UC_CPU_ARM_MAX
 from unicorn import arm_const
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -82,6 +82,7 @@ BOOT_CLOCKS = {
     0x402f0040: 0x00000f31, 0x402f0044: 0x00652922, 0x402f0048: 0x00010920, 0x402f004c: 0x50210a08,
 }
 BKPT_TRAP = 0xbe5c                          # BKPT #0x5C: a system instruction, emulated (Board.system_trap)
+FLAGS = 0xf8000000                          # N Z C V Q of the APSR
 
 
 def code_ranges(elf):
@@ -482,10 +483,16 @@ class Board:
             self.primask = 1 if hw1 == 0xb672 else 0
             uc.reg_write(UC_ARM_REG_PC, (address + 2) | 1)
             return
-        if hw1 == 0xf3ef:                       # MRS Rd, sysreg: MSP, IPSR, PRIMASK; the others read 0
+        if hw1 == 0xf3ef:                       # MRS Rd, sysreg: MSP, IPSR, PRIMASK, the flags; the others read 0
             sysm = hw2 & 0xff
             v = uc.reg_read(UC_ARM_REG_SP) if sysm == 8 else self.ipsr if sysm == 5 else self.primask if sysm == 16 else 0
+            if sysm < 4:                        # APSR, IAPSR, EAPSR, XPSR: the compiler saves the flags across a compare
+                v = uc.reg_read(UC_ARM_REG_CPSR) & FLAGS | (self.ipsr if sysm & 1 else 0)
             uc.reg_write(getattr(arm_const, 'UC_ARM_REG_R%d' % ((hw2 >> 8) & 0xf)), v)
+        elif (hw2 & 0xff) < 4:                  # MSR APSR_nzcvq, Rn (and the other views of it): the flags back
+            if hw2 & 0x0800:
+                v = uc.reg_read(getattr(arm_const, 'UC_ARM_REG_R%d' % (hw1 & 0xf)))
+                uc.reg_write(UC_ARM_REG_CPSR, uc.reg_read(UC_ARM_REG_CPSR) & ~FLAGS | v & FLAGS)
         elif (hw2 & 0xff) == 8:                 # MSR MSP, Rn
             uc.reg_write(UC_ARM_REG_SP, uc.reg_read(getattr(arm_const, 'UC_ARM_REG_R%d' % (hw1 & 0xf))))
         elif (hw2 & 0xff) == 16:                # MSR PRIMASK, Rn

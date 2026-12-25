@@ -18,7 +18,9 @@ list(TRANSFORM WAVEOD_VERSION_SOURCES PREPEND src/)
 
 # Editors of blocks from outside this tree (src/sdk/wvui.h, docs/blocks.md): -DWAVEOD_EDITORS="a.c;b.c". Each source
 # defines one struct wvui_entry named WVUI_ENTRY; ui/block_ui.c gets their list in wvui_entries.h. Like every screen's,
-# their code and constants go to the SDRAM (ui/sdram_code.h, before anything they include).
+# their code and constants go to the SDRAM (ui/sdram_code.h, before anything they include), and in the firmware they are
+# compiled without LTO: with it a constant of a header they share with the audio path (an amp's tables) is merged with
+# the audio path's own, and the one copy left follows the editor to the SDRAM.
 set(WAVEOD_EDITORS "" CACHE STRING "sources of block editors from outside the tree")
 set(_entries "")
 set(_n 0)
@@ -99,6 +101,9 @@ if(WAVEOD_FW)
     # the C and math library: native code, so the calls the compiler generates find them after the LTO
     set_source_files_properties(src/board/qme200/libc.c src/board/qme200/libm.c PROPERTIES COMPILE_OPTIONS "-fno-lto")
     set_property(SOURCE src/board/qme200/libm.c APPEND PROPERTY COMPILE_OPTIONS "-fno-math-errno")
+    foreach(_src IN LISTS WAVEOD_EDITORS)
+        set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_OPTIONS "-fno-lto")
+    endforeach()
     add_custom_command(TARGET waveod POST_BUILD COMMAND "${CMAKE_SIZE}" -A "$<TARGET_FILE:waveod>" VERBATIM)
 else()
     # ---- PC builds

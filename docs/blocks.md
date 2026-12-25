@@ -323,6 +323,9 @@ cmake --preset fw -DWAVEOD_EDITORS="C:/my/block/my_editor.c"
   pill, the editor.
 - Its code and constants go to the SDRAM, like every screen's. A text written where it is used does not: give the
   texts names (`static const char W_TITLE[] = "..."`).
+- In the firmware it is compiled without LTO, apart from the rest: what it shares with the audio path through a
+  header (an amp's tables, say) stays where the audio path has it, and the editor gets a copy of its own in the
+  SDRAM. Of a block's source it includes, make what it does not use `static`, or it stays in the image.
 - A firmware built this way has the editor's code in it: it is a build of your own, not a release.
 
 ## Memory
