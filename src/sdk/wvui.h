@@ -163,6 +163,11 @@ struct wvui {
        from x, each `w` wide and v[i] pixels high (0: none), standing on the line y (down 0) or hanging from it
        (down 1). */
     void (*columns)(wvui_gfx *g, int x, int y, const uint8_t *v, int n, int w, int down, uint32_t colour);
+
+    /* ---- the tempo the blocks follow, in beats a minute (40..300): the preset's, or the pedal's own when that is
+       on. A block is told it as the ms of a beat, 60000 / tempo whole. It changes with nothing told to the editor
+       (a tap, a clock): one that draws it looks again in its `live`. */
+    int (*tempo)(void);
 };
 
 enum wvui_look {

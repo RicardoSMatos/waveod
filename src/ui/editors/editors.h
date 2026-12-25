@@ -23,3 +23,7 @@ extern const struct wvui_editor spatial_reverb_editor;
 /* Graphic EQ (graphic_eq_editor.c): the block's parameters are those of blocks/graphic_eq.h */
 #define GRAPHIC_EQ_EDITOR_PARAMS 8
 extern const struct wvui_editor graphic_eq_editor;
+
+/* Delay (delay_editor.c): the block's parameters are those of blocks/delay_echoes.h */
+#define DELAY_EDITOR_PARAMS 10
+extern const struct wvui_editor delay_editor;

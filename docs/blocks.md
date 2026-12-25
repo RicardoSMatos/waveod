@@ -466,6 +466,26 @@ editor: the edit screen then has a pill for it.
   a tap or a finger landing never sets a value, since a slider is up to 30 dB of gain. A tap brings a slider's
   three to the dock. It is one drawing with one touch function, in boxes, a curve and words: nothing was added to
   the table for it.
+- **Delay's** (`ui/editors/delay_editor.c`), for the Delay block (docs/delay.md) by its id: its repeats along a
+  line of time, as a note played once on both sides would come back. The note is a grey bar at the left, as loud
+  as the Mix leaves it; each repeat is a bar where it comes back, as tall as it is loud (dB, from +6 down to -54).
+  The left side's repeats stand on the line and the right side's hang from it: a type heard in the middle shows
+  the same both ways, Ping-Pong alternates, a type whose right side is shorter drifts, Rotating turns. Behind them
+  are the tempo's beats, so a free Time shows where it falls against them. The line is as long as shows five to
+  ten repeats (30 ms to 32 s, in steps) and keeps its length while a finger moves the Time.
+  - **Its sums** are the block's routing with the loop taken as a wire (`blocks/delay_echoes.h`): the Time or its
+    division of the tempo, the Feedback through the type's matrix, the type's pans, the mix law, and the quarter
+    of a dB the drive's curve takes of a quiet repeat each time round. Not the loop's tone: a type that darkens,
+    squeezes or spreads its repeats shows them as a plain one's, and the modulation, the ducker and the moving
+    pans are not drawn. The header has its own copy of how each type routes its lines; `tests/test_delay_echoes.c`
+    holds it against the block itself (a short tone through each of the 24 types, four repeats, Feedback ±50 %).
+  - **Touch:** a drag sideways moves the Time by as much time as the finger moves along the line (with Sync on,
+    to the division nearest to there, by its time: the divisions are not in order of length); a drag up or down
+    the Feedback, a pixel a per cent. The first move chooses which, and both go from where they stand. A tap
+    brings Time and Feedback to the dock, whose pages are the edit screen's rows.
+  - **The table** got `tempo` at its end for it (the tempo the blocks follow). Nothing tells an editor that the
+    tempo changed, so this one looks again in its `live`; that path was not exercised in the simulator, which has
+    no way to change the tempo with an editor open.
 ### An editor from outside the tree
 
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's

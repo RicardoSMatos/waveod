@@ -79,6 +79,7 @@ void test_status(void);
 void test_studio_comp(void);
 void test_spatial_reverb(void);
 void test_graphic_eq(void);
+void test_delay_echoes(void);
 void test_mods_rig(void);
 void test_cabir_rig(void);
 int cab_apply(const char *ops_path, const char *out_path);

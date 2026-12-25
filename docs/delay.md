@@ -76,7 +76,9 @@ input bit for bit and nothing runs.
 | High Cut | 200..20000 Hz | 20000 = the type's |
 | Mod Rate | 0.1..10 Hz | |
 | Mod Depth | 0..100 % | |
-| Sync | Off / On | |
+| Sync | Off / On | on: the Time goes to 1/4; off: back to its default |
+
+The pedal has an editor of its own for this block: its repeats along a line of time (docs/blocks.md, "Delay's").
 
 ## Types
 
