@@ -83,6 +83,7 @@ int main(int argc, char **argv)
     test_status();
     test_studio_comp();
     test_spatial_reverb();
+    test_graphic_eq();
     test_io_volume();
     test_eq_profile();
     if (fw) {

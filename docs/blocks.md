@@ -357,6 +357,43 @@ A module: the global EQ as a block, for any place in the chain. The same eight s
 bands, high shelf, high cut) and level, the same designs and filter; the Q fixed at 0.71 and the switches at the
 knobs' ends, since a slot has 15 knob words. See docs/pro_eq.md.
 
+## Graphic EQ (EQ › EQ)
+
+A graphic equaliser as a pedal has it (`blocks/graphic_eq.c`), a module of the library, with an editor of its own
+that is its front panel (below): seven sliders an octave apart, 100, 200, 400, 800 Hz, 1.6, 3.2 and 6.4 kHz, ±15 dB
+each in steps of 0.5, and a Level of ±15 dB. Stereo. The bands' sums are `blocks/graphic_eq.h`, which the editor
+draws its curve with.
+
+- **One sum, not seven filters in a row.** On an analog graphic equaliser every band hangs on the same amplifier,
+  and so here: the bands that boost add to the forward path and those that cut to the feedback,
+  `H = (1 + Σ n U) / (1 + Σ m U)`, n or m = the slider's gain as a ratio − 1. So neighbours add as they do there:
+  two sliders up side by side give more between them than either says, a slider up between two that cut gives
+  less than it says, and all of them up are a level with a ripple, not seven boosts multiplied.
+- **A band alone is exact.** U is 1 at the band's frequency, so a slider alone gives its dB there. The six lower
+  bands are bells: U is a band-pass whose Q is 0.9 times the root of the gain, which makes the band alone the
+  classic bell of Q 0.9 (about an octave and a half) at every setting. The top band is a shelf: U is a first-order
+  high-pass with its corner at the root of the gain times 6.4 kHz, so 6.4 kHz gets half the slider's dB and the
+  top of the range all of it. A cut is the mirror of the same boost: a setting and its opposite, one after the
+  other, give the signal back.
+- **The filters** are state-variable (the shelf a one-pole), by the bilinear transform with each band at its own
+  frequency. The cuts are a loop with no delay in it, solved each sample: each filter's output is its input times
+  a number plus what the filter holds, so the loop is one division.
+- **Nothing to pay at 0.** A band at 0 dB that does not move is not computed, and with every slider at 0 the
+  signal passes untouched, to the bit. While both channels carry the same signal (a guitar's chain until an
+  effect widens it) one channel is computed for both.
+- **A change while it plays:** a slider glides in dB, a quarter of the way per block (about 6 ms), and its band's
+  coefficients go from one block's to the next's a sample at a time; a band starts from rest when its slider
+  leaves 0. The Level glides the same way and the bypass fades over one block.
+- **Measured** (`tools/check_graphic_eq.py`): the ARM module is the PC build sample for sample, sliders held and
+  moved while it plays; an impulse's spectrum is the header's formula within 0.001 dB from 20 Hz to 20 kHz, for
+  bands alone, all together and random settings. All at +15 dB: +12.3 to +16.4 dB between 100 Hz and 3.2 kHz; all
+  at +6: +7.1 to +8.0; every other one at +12 and −12: +7.5 to −8.0. 800 Hz alone at +15: +5.7 dB at 400 Hz and at
+  1.6 kHz. Against the analog curves the filters' own are 0.3 dB off at most for the 3.2 kHz bell and 1.6 dB for
+  the shelf at 16 kHz (the bilinear transform's bend near half the sample rate; no oversampling). A slider thrown
+  from end to end or dragged across 0 while a low tone plays: no step between two samples larger than the tone's
+  own. By the emulator's estimate about 500 M7 cycles a block at 0, 7,900 with one band and 21,700 with all of
+  them on one channel in two, 36,500 while every slider moves, 40,100 with all of them on two different channels.
+
 ## A block's own editor (`src/sdk/wvui.h`)
 
 A block shows its parameters on the edit screen, three to a row. A block can also have a screen of its own, an
@@ -420,6 +457,15 @@ editor: the edit screen then has a pill for it.
   height it comes to. One thing is chosen at a time (the room, the source, the listener, a point) and the dock
   has its knobs; MENU or a tap chooses, a drag moves a thing (two `set` per touch event). It draws the block's own
   sums on the knobs: the block gives no status, and nothing was added to the table for it.
+- **Graphic EQ's** (`ui/editors/graphic_eq_editor.c`), for the library's module by its id: the eight sliders side
+  by side, each a track of ±15 dB with its value over it and its frequency under it, and behind the seven bands
+  the curve they make together, on the sliders' own scale: an octave is a slider wide, so the curve passes each
+  slider at its band's frequency and shows where neighbours add or take from one another. The dock has three
+  sliders at a time, the edit screen's own rows, their columns lit; MENU turns to the next three. A drag up or
+  down moves the slider the finger came down on, by as much as the finger moves and from where the slider stands:
+  a tap or a finger landing never sets a value, since a slider is up to 30 dB of gain. A tap brings a slider's
+  three to the dock. It is one drawing with one touch function, in boxes, a curve and words: nothing was added to
+  the table for it.
 ### An editor from outside the tree
 
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's

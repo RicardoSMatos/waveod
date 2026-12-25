@@ -19,3 +19,7 @@ extern const struct wvui_editor studio_comp_editor;
 /* Spatial Reverb (spatial_reverb_editor.c): the block's parameters are those of blocks/spatial_room.h */
 #define SPATIAL_REVERB_EDITOR_PARAMS 15
 extern const struct wvui_editor spatial_reverb_editor;
+
+/* Graphic EQ (graphic_eq_editor.c): the block's parameters are those of blocks/graphic_eq.h */
+#define GRAPHIC_EQ_EDITOR_PARAMS 8
+extern const struct wvui_editor graphic_eq_editor;
