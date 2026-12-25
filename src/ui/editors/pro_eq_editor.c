@@ -65,17 +65,20 @@ struct curve_ui {
 
 /* the words, each a constant with a name: a text written where it is used goes to the firmware's own memory, not
    with the rest of this file */
-static const char W_LC[] = "LC";
-static const char W_LS[] = "LS";
-static const char W_1[] = "1";
-static const char W_2[] = "2";
-static const char W_3[] = "3";
-static const char W_4[] = "4";
-static const char W_HS[] = "HS";
-static const char W_HC[] = "HC";
-static const char W_100[] = "100 Hz";
-static const char W_1K[] = "1 kHz";
-static const char W_10K[] = "10 kHz";
+/* (the handles' marks and the frequencies are the global EQ's screen's own words. Written as that screen writes
+   them they would be the same constants as its texts, and the build then keeps those apart from the firmware's
+   other texts, 20 bytes more of the fast memory: so each of these has a length of its own) */
+static const char W_LC[4] = "LC";
+static const char W_LS[4] = "LS";
+static const char W_1[4] = "1";
+static const char W_2[4] = "2";
+static const char W_3[4] = "3";
+static const char W_4[4] = "4";
+static const char W_HS[4] = "HS";
+static const char W_HC[4] = "HC";
+static const char W_100[8] = "100 Hz";
+static const char W_1K[8] = "1 kHz";
+static const char W_10K[8] = "10 kHz";
 static const char F_TWO[] = "%s  %s";
 static const char F_THREE[] = "%s  %s  %s";
 
@@ -318,20 +321,17 @@ static void create(void *state, const struct wvui *ui, int w, int h)
     s->grab = 0;                                /* (made again: no finger on it) */
 }
 
-/* the stage a knob belongs to, -1 = the level */
-static int stage_of(int param)
-{
-    for (int b = 0; b < PEV_STAGES; b++)
-        if (PEV_STAGE[b].f == param || PEV_STAGE[b].g == param)
-            return b;
-    return -1;
-}
+/* the stage a knob belongs to, -1 = the level. (A table written here, with this file: a search through PEV_STAGE
+   the compiler turns into a table of its own, which it puts in the fast memory.) */
+static const int8_t STAGE_OF[PEV_PARAMS] = { 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, -1 };
+_Static_assert(PEV_LOCUT == 0 && PEV_LS_F == 1 && PEV_B1_F == 3 && PEV_B4_G == 10 && PEV_HS_G == 12 && PEV_HICUT == 13 &&
+               PEV_LEVEL == 14, "STAGE_OF: the knobs in pro_eq_view.h's order");
 
 static void open(void *state, const struct wvui *ui, int param)
 {
     struct curve_ui *s = state;
     (void)ui;
-    const int b = param >= 0 && param < PEV_PARAMS ? stage_of(param) : -1;
+    const int b = param >= 0 && param < PEV_PARAMS ? STAGE_OF[param] : -1;
     if (b >= 0)                                 /* the stage of the row the edit screen was on */
         s->sel = (int8_t)b;
 }
