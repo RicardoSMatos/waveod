@@ -169,6 +169,10 @@ Both have a KEY: Input, the clean guitar at the chain's input (`io->aux`), or Ch
   - Keyed by the input, it can sit after a high-gain amp and still open and close on what is played, not on the
     amp's hiss.
   - It starts open, and bypassed it glides back to unity.
+  - It keeps the points of a picture of what it does, its status (`blocks/gate_sc_status.h`), for its editor:
+    every 512 frames the highest level its detector had, whether it was open at any time and the lowest gain. In
+    the audio that is a comparison a sample and a few sums a block (96 bytes of the ITCM); its set-up and the
+    status itself, which turns the points to dB, are the main loop's and in the SDRAM. A state of 600 bytes.
 - **Comp SC:**
   - Threshold, Ratio, Attack, Release, Knee (quadratic), Makeup, Mix (parallel compression).
   - Feed-forward and stereo-linked.
@@ -176,7 +180,7 @@ Both have a KEY: Input, the clean guitar at the chain's input (`io->aux`), or Ch
     peak); the reduction rises with the attack.
   - Bypassed it fades to the dry signal over a block.
 
-Both are built in and build as modules too (2.4 / 2.6 KB).
+Both are built in and build as modules too (3.4 / 2.6 KB).
 
 ## Auto Swell (DYN › Swell)
 
@@ -501,6 +505,22 @@ editor: the edit screen then has a pill for it.
   - **Touch:** a tap on a handle selects its stage. A drag on a handle moves the stage from where it stands,
     sideways its frequency and up or down its gain; a cut moves sideways only and its far end is Off. A tap sets
     nothing, and a handle shown aside moves no setting.
+- **Gate SC's** (`ui/editors/gate_sc_editor.c`), for the application's own Gate SC by its id: two tabs sort its
+  knobs (Level: Threshold, Range, Key; Time: Attack, Hold, Release) and one trace stays under them, the last 4.5
+  seconds of the block's status.
+  - **The trace** has two lanes. On top, how far the block turned the signal down, hanging from the top, the
+    whole lane being the Range (60 dB when it is more): a full lane is a closed gate. Under it the key's level at
+    the detector, from -90 to 0 dB, lit while the gate was open and grey while it was closed, with two lines
+    across: the Threshold, where it opens, and the level 6 dB under it, where it starts to close. At its right
+    Open or Closed, and the key's highest level of the last half second: with nothing played, the hiss the
+    Threshold has to be over.
+  - **Touch:** a drag up or down on the trace moves the Threshold with the finger, from where it is set, and
+    brings it to the dock. A tap sets nothing.
+  - **No time is drawn from the knobs.** What the Attack, the Hold and the Release do is what the lanes show of
+    them; a point is 11.6 ms, so a shorter Attack is one column. The block's times are `wvfx_coef`'s, which for
+    long times are shorter than the knob says, and the trace shows the time that is played.
+  - **The first editor of a built-in block with a status.** The simulator runs the application's own blocks, so
+    there the trace is the real one, from a WAV on the input (`wav=`), with no `status:` bytes given to it.
 ### An editor from outside the tree
 
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's
@@ -536,6 +556,11 @@ the rig, the screens' state, the tuner and the preset store's work buffers. The 
   - every built-in's descriptor: ids, knobs not shared, defaults in range, one option per value;
   - Stereo Util's matrix: swap, polarity, gain, width, balance, bypass, the ramp;
   - Gate SC: opens with a loud key, closes with a quiet one, its range, keyed by the chain, bypassed;
+    `tests/test_gate_sc.c` has the rest of it: the block against the gate's sums without the status, sample for
+    sample, over nine settings (a key that is not the signal, short notes, rests, knobs out of range, no input
+    to key from), each also bypassed in its middle; the closing level 6 dB under the Threshold and the Hold; and
+    the status (a point every 512 frames, the level of one sample, open inside a point, the key that is chosen,
+    a late look, the Range of silence, bypass, no more bytes than asked for);
   - Comp SC: -6 dB at 4:1 over -20 dB gives 10.5 dB of reduction, unity below the knee, mix 0 = dry, keyed by a
     quiet input only the makeup, bypassed;
   - Auto Swell: no dip on loading, the depth in silence, a note out of silence at 0.125 half way along Log,

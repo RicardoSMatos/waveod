@@ -31,3 +31,7 @@ extern const struct wvui_editor delay_editor;
 /* Pro EQ (pro_eq_editor.c): the block's parameters are those of blocks/pro_eq_view.h */
 #define PRO_EQ_EDITOR_PARAMS 15
 extern const struct wvui_editor pro_eq_editor;
+
+/* Gate SC (gate_sc_editor.c): the block's parameters are those of blocks/gate_sc_status.h */
+#define GATE_SC_EDITOR_PARAMS 6
+extern const struct wvui_editor gate_sc_editor;
