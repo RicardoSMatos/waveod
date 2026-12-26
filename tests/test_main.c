@@ -82,6 +82,7 @@ int main(int argc, char **argv)
     test_poly_read();
     test_status();
     test_studio_comp();
+    test_gate_sc();
     test_spatial_reverb();
     test_graphic_eq();
     test_delay_echoes();

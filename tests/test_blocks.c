@@ -281,7 +281,7 @@ static void defaults(const struct wvfx_desc *d, float *k)
 
 static void test_dynamics(void)
 {
-    static uint8_t st[256];
+    static uint8_t st[1024];                            /* (Gate SC keeps the points of its picture: 600 bytes) */
     struct wvfx_env env = { WVFX_ABI, 44100.0f, 64, 0, 0, 0, 0 };
     float k[WVFX_KNOBS] = { 0 };
     int ph = 0;

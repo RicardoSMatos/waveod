@@ -272,7 +272,7 @@ set(WAVEOD_TEST_SOURCES
     test_route.c test_looper.c test_drums.c test_editor.c test_midi.c test_wvstore.c test_scenes.c test_controls.c
     test_latency.c test_cabir.c test_spill.c test_blocks.c test_mods.c test_drives.c test_chorus.c test_pro_eq.c test_modfx.c
     test_delay.c test_reverb.c test_plate.c test_nam.c test_clone.c test_spectrum.c test_synth.c test_favorites.c test_lanes.c
-    test_levels.c test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c test_capture.c test_tone_stack.c test_poly_read.c test_status.c test_studio_comp.c test_spatial_reverb.c test_graphic_eq.c
+    test_levels.c test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c test_capture.c test_tone_stack.c test_poly_read.c test_status.c test_studio_comp.c test_gate_sc.c test_spatial_reverb.c test_graphic_eq.c
     test_delay_echoes.c
 )
 

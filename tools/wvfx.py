@@ -37,7 +37,8 @@ CFLAGS = ['--target=armv7em-none-eabihf', '-mcpu=cortex-m7', '-mfpu=fpv5-d16', '
           '-mno-movt', '-O2', '-ffp-contract=off', '-ffreestanding', '-nostdlibinc', '-fno-pic', '-ffunction-sections',
           '-fdata-sections', '-fno-unwind-tables',
           '-fno-asynchronous-unwind-tables', '-fno-exceptions', '-fno-stack-protector', '-fno-sanitize=all',
-          '-Wall', '-I', os.path.join(ROOT, 'src')]
+          '-Wall', '-I', os.path.join(ROOT, 'src'),
+          '-DWVFX_MODULE=1']                                    # for a source the application builds too (blocks/gate_sc.c)
 REGIONS = ['ER_IROM', 'ER_SROM', 'ER_IRAM', 'ER_SRAM']
 FLAGS = {'ER_IROM': 6, 'ER_SROM': 2, 'ER_IRAM': 3, 'ER_SRAM': 3}
 ABS32 = {2, 38}                                  # R_ARM_ABS32, R_ARM_TARGET1
