@@ -10,6 +10,10 @@
  * the bottom of the object while the finger stays down; when it is full the handler gets GESTURE_LONG, and
  * lifting the finger before that is a plain tap.
  *
+ * "Hold to restore" (the settings): on objects bound with gesture_bind_restore a bar grows the same way, for longer,
+ * when there is something to restore; when it is full the handler gets GESTURE_LONG. Lifting the finger after a long
+ * press's time but before that does nothing.
+ *
  * "Hold to drag" (blocks on the chain screen): on objects bound with gesture_bind_drag a long press picks the
  * object up: the handler gets GESTURE_LONG, then GESTURE_DRAG while the finger moves (with `held` set) and
  * GESTURE_DRAG_END when it lifts. Moving before the time is up is a plain drag (`held` clear).
@@ -22,6 +26,8 @@
 #define GESTURE_SWIPE      50       /* px of a drag that make a swipe */
 #define GESTURE_HOLD_MS    500      /* hold to switch: time to fill the bar */
 #define GESTURE_HOLD_DELAY 100      /* the bar appears after this, so a tap shows nothing */
+#define GESTURE_RESTORE_MS    2000  /* hold to restore: time to fill the bar */
+#define GESTURE_RESTORE_DELAY 400   /* its bar appears after this */
 
 struct ui_ctx;
 
@@ -47,6 +53,14 @@ void gesture_bind(lv_obj_t *obj, gesture_handler fn, int tag);
 
 /* The same with "hold to switch"; the bar grows inside `track` (obj itself when 0). */
 void gesture_bind_hold(lv_obj_t *obj, gesture_handler fn, int tag, lv_obj_t *track);
+
+/* The same with "hold to restore"; the bar grows inside `track`, only while armed(ui, tag) is true at the press.
+   One `armed` serves every such binding: the last one given. */
+typedef int (*gesture_armed)(struct ui_ctx *ui, int tag);
+void gesture_bind_restore(lv_obj_t *obj, gesture_handler fn, int tag, lv_obj_t *track, gesture_armed armed);
+
+/* End a hold in progress without its long press or a tap: what is under the finger changed. */
+void gesture_hold_cancel(void);
 
 /* The same with "hold to drag" after hold_ms. */
 void gesture_bind_drag(lv_obj_t *obj, gesture_handler fn, int tag, int hold_ms);

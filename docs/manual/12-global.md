@@ -27,6 +27,19 @@ time, one on each of **Knobs 1, 2, 3**. The line under the title says what pushi
 A grey knob card only shows a value: the knob under it does nothing, and a tap on it opens what it shows (a pedal's
 calibration, the actions of every preset, the latency test).
 
+### Going back to the saved value
+
+To undo a change without stepping through every choice, touch the setting's knob card and hold it for 2 seconds. A
+bar fills along the bottom of the card; when it is full the setting goes back to its saved value and the pedal says
+`Saved value restored`. Only that setting changes. Lift your finger before the bar is full and nothing happens.
+
+The saved value is the one the pedal last stored: normally the one the setting had when you came into the settings.
+Leaving the settings stores your changes, and so does opening a screen from them (the tuner, the volumes, the EQ...).
+When there is no bar, the setting is already at its saved value.
+
+This works on the knob cards of the groups. It does not work on grey cards, on the rows of `About` or on the screens
+a group opens.
+
 Changes are heard at once. The pedal stores them when you leave the settings; if that fails it says
 `Could not save the settings`.
 
@@ -44,6 +57,7 @@ Changes are heard at once. The pedal stores them when you leave the settings; if
 | Swipe the groups sideways, or tap `Page 1` / `Page 2` | The other page. |
 | Tap a knob card | Step the setting to its next value (a setting with a range goes one step up). A grey card: open what it shows. |
 | Drag a knob card sideways | Change the setting: to the right raises it, to the left lowers it. |
+| Hold a knob card for 2 seconds | Put the setting back to its saved value ([below](#going-back-to-the-saved-value)). |
 | **CTRL** | Nothing. |
 | Other buttons, footswitches | As on every screen ([What the buttons do on each screen](01-getting-around.md#what-the-buttons-do-on-each-screen)). |
 
@@ -181,6 +195,7 @@ every preset, which work wherever the preset has none of its own.
 | `Theme` | The colours of the screens: `Dark` (as the pedal comes), `Midnight` (a blue-black ground with blue for what is active), `Carbon` (black and white, the only colours the blocks' own) or `Light` (white cards on a light ground). They change at once. |
 | `Touch mark` | `On` shows a mark where your finger touches, to check the touch screen. `Off` as the pedal comes. |
 | `Scenes screen` | How the Scenes home screen looks: `Cards` (as the pedal comes), `Chain` (a small map of the chain above the four scenes, each block lit while it is on) or `Chain + bank` (the same, with **BANK −** and **BANK +** over scenes 3 and 4). See [The chain views](02-playing-live.md#the-chain-views). |
+| `Stomp screen` | How the Stomp home screen looks: `Cards` (as the pedal comes), `Cards + badges` (the same under the chain's blocks on one line) or `Chain` (the chain drawn as on the chain screen, with the pairs' line, above **A**, **B** and **C** / **D** with **BANK −** and **BANK +** over them). See [The Stomp screen's views](02-playing-live.md#the-stomp-screens-views). |
 | `Start-up animation` | `On` (as the pedal comes) plays the logo's animation when the pedal is switched on, about 3 seconds; any control skips it. `Off` shows the home screen at once, with the footswitches and the other controls working from the first moment. The sound is there from the start either way. It takes effect the next time the pedal is switched on. |
 
 ### `Latency`

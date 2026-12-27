@@ -104,6 +104,7 @@ set(WAVEOD_APP_SOURCES
     model/control.c
     model/modulation.c
     model/rig.c
+    model/setting_restore.c
     model/settings.c
     model/io_volume.c
     model/eq_profile.c
@@ -169,6 +170,7 @@ set(WAVEOD_APP_SOURCES
     ui/widgets/analyzer.c
     ui/widgets/block_pills.c
     ui/widgets/card_row.c
+    ui/widgets/chain_map.c
     ui/widgets/dock.c
     ui/widgets/fs_keys.c
     ui/widgets/list_col.c
@@ -256,7 +258,7 @@ set(WAVEOD_TESTED_SOURCES
     capture/capture.c capture/fit.c capture/fit_dsp.c capture/fit_fft.c capture/fit_match.c capture/fit_math.c
     capture/fit_model.c capture/fit_ramp.c capture/fit_refine.c capture/fit_signal.c capture/fit_smooth.c
     capture/fit_spectrum.c
-    capture/fit_tune.c capture/capture_run.c
+    capture/fit_tune.c capture/capture_run.c model/setting_restore.c
 )
 
 # the audio path through the real engine (tests/test_engine_io.c; the unit tests fake the engine)
@@ -274,7 +276,8 @@ set(WAVEOD_TEST_SOURCES
     test_delay.c test_reverb.c test_plate.c test_nam.c test_clone.c test_spectrum.c test_synth.c test_favorites.c test_lanes.c
     test_levels.c test_safety.c test_autocab.c test_io_volume.c test_eq_profile.c test_fw_update.c test_capture.c test_tone_stack.c test_poly_read.c test_status.c test_studio_comp.c test_gate_sc.c test_spatial_reverb.c test_graphic_eq.c
     test_delay_echoes.c
+    test_setting_restore.c
 )
 
 # the files that show the version (cmake/version.cmake)
-set(WAVEOD_VERSION_SOURCES editor/wv_msgs.c ui/screens/scr_settings.c)
+set(WAVEOD_VERSION_SOURCES editor/wv_msgs.c ui/screens/scr_menu.c ui/screens/scr_settings.c)

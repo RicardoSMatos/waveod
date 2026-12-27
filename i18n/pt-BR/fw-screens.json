@@ -111,6 +111,7 @@
   "fw.presets.erased": "%s apagado",
   "fw.presets.erase_empty": "%s já está vazio",
   "fw.menu.title": "Menu",
+  "fw.menu.firmware": "Firmware: %s",
   "fw.menu.card_chain": "Cadeia",
   "fw.menu.card_presets": "Presets",
   "fw.menu.card_controls": "Controles",

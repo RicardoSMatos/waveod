@@ -168,7 +168,8 @@ Settings › `Display` › `Touch mark` shows a mark where your finger touches.
 
 ![The menu screen](images/01_menu.png)
 
-Tap **≡** in the top bar to see everything that is not a home screen; no button opens it. The top line shows the
+Tap **≡** in the top bar to see everything that is not a home screen; no button opens it. The right end of the top
+bar shows the version of the firmware the pedal runs (`Firmware: v0.6.0`). The line under the bar shows the
 input, preset and output levels (`IN`, `PRESET`, `OUT`, see [The meters](#the-meters)), the processor load (`DSP`,
 in %) and the effects' memory the preset uses (`MEM`, in %: the fullest of the memory areas the blocks share; near
 100 % a heavier block may not fit). Most cards show in a small line how what they open is now.

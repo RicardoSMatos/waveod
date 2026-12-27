@@ -33,6 +33,8 @@ static struct {
     uint8_t again;                          /* keys stepped on as the preset key (preset_key), of preset again_index */
     int16_t again_index;
     uint32_t pressed_at[KEYS];
+    uint32_t alt_at[KEYS];                  /* when a key was last used (key_used: an ALTERNATE key's auto off) */
+    int alt_mode;                           /* the footswitch mode alt_at was last counted in */
     int combo;                              /* pair index while its keys are down, -1 */
     uint8_t combo_held;                     /* the pair's long press ran (its press does not on release) */
     int repeat_fn;                          /* function repeated while a key is held, 0 = none */
@@ -48,6 +50,13 @@ static int key_of(const struct input_event *ev)
         if (key_button[k] == 1u << ev->id)
             return k;
     return -1;
+}
+
+/* key k was stepped on, let go, or pressed another way (a touch on its card, CTRL 1-4): its auto off counts from
+   now */
+static SDRAM_FUNC void key_used(int k)
+{
+    fs.alt_at[k] = time_ms();
 }
 
 int footswitch_mode_bit(const struct ui_ctx *ui)
@@ -242,6 +251,7 @@ static void run(struct ui_ctx *ui, int fn)
         break;
     }
     if (fn >= FSF_CTRL1 && fn <= FSF_CTRL4) {   /* the external footswitches, MIDI CC 71-74: stomp key A-D */
+        key_used(fn - FSF_CTRL1);
         if (control_press(r, fn - FSF_CTRL1, CM_STOMP, 0, footswitch_link, ui))
             ui_changed();
     } else if (fn >= FSF_PRESET_A && fn <= FSF_PRESET_D) {
@@ -435,6 +445,7 @@ int footswitch_input(struct ui_ctx *ui, const struct input_event *ev)
         fs.fired &= (uint8_t)~bit;
         fs.pending &= (uint8_t)~bit;
         fs.pressed_at[k] = now;
+        key_used(k);
         fs.again &= (uint8_t)~bit;
         /* (told before anything of this press runs: a preset this very step loads is not stepped on again) */
         if (!ui->learned && preset_key(ui, k, footswitch_mode_bit(ui))) {
@@ -498,6 +509,7 @@ int footswitch_input(struct ui_ctx *ui, const struct input_event *ev)
     if (ev->type == IN_RELEASE) {
         int mode = footswitch_mode_bit(ui);
         fs.down &= (uint8_t)~bit;
+        key_used(k);
         fs.repeat_fn = 0;
         if (!(fs.switched & bit))           /* (switched: an ALTERNATE key, without momentary links) */
             moment(ui, k, 0);
@@ -567,11 +579,27 @@ void footswitch_skip(struct ui_ctx *ui, const struct input_event *ev)
 }
 
 /* an ALTERNATE key held ALT_HOLD_MS: it plays its other function from now on, across presets */
-static void alt_tick(struct ui_ctx *ui, uint32_t now)
+static SDRAM_FUNC void alt_tick(struct ui_ctx *ui, uint32_t now)
 {
     int mode = footswitch_mode_bit(ui);
+    if (mode != fs.alt_mode) {              /* another footswitch mode: the keys' auto off counts from now */
+        fs.alt_mode = mode;
+        for (int k = 0; k < KEYS; k++)
+            fs.alt_at[k] = now;
+    }
     for (int k = 0; k < KEYS; k++) {
         uint8_t bit = (uint8_t)(1u << k);
+        if (fs.down & bit)
+            fs.alt_at[k] = now;             /* a key held is a key in use */
+        else if (!ui->learned && control_alt_auto_due(ui->rig, k, mode, now - fs.alt_at[k])) {
+            /* auto off: switched to the second function, not stepped on for the key's seconds: the first again */
+            control_alt_flip(ui->rig, k);
+            char text[48];
+            lv_snprintf(text, sizeof text, T(MSG_FS_ALT_OFF), ui_key_name(k));
+            ui_toast(text);
+            ui_changed();
+            continue;
+        }
         if (!(fs.down & bit) || (fs.switched & bit) || (fs.in_combo & bit) || ui->learned ||
             now - fs.pressed_at[k] < ALT_HOLD_MS || !control_alternate(ui->rig, k, mode))
             continue;
@@ -587,10 +615,12 @@ static void alt_tick(struct ui_ctx *ui, uint32_t now)
     }
 }
 
-void footswitch_press(struct ui_ctx *ui, int key)
+SDRAM_FUNC void footswitch_press(struct ui_ctx *ui, int key)
 {
-    if (key >= 0 && key < KEYS)
-        press(ui, key, 0);
+    if (key < 0 || key >= KEYS)
+        return;
+    key_used(key);
+    press(ui, key, 0);
 }
 
 /* the keys in a pair with links: their press COMBO_MS after they were stepped on, unless the pair formed */

@@ -4,7 +4,7 @@
  * it is: Chain (its blocks), Tuner (the A reference), Presets (the bank), Controls, Output EQ (on or off), Settings,
  * Volumes (Settings › Input and output › Volumes) and Utilities (the looper, the drums, the capture and the latency
  * test: scr_utils.c; Controls, Settings and Volumes have none). A place chosen replaces the menu (‹ / EXIT there come
- * back to where ≡ was tapped).
+ * back to where ≡ was tapped). The top bar shows the firmware's version at its right end.
  *
  * Controls: MENU turns = a card (a white ring), MENU press = open it, EXIT = back. Touch: tap a card = open it.
  */
@@ -19,6 +19,10 @@
 #include <string.h>
 #include "platform/sdram.h"
 #include "ui/sdram_code.h"           /* last: this screen runs from SDRAM */
+
+#ifndef WAVEOD_VERSION
+#define WAVEOD_VERSION "dev"
+#endif
 
 #define ROW_Y     (UI_TOPBAR_H + 2)          /* the meters' line */
 #define ROW_H     20
@@ -202,6 +206,9 @@ static void name_set(lv_obj_t *l, const char *text, const lv_font_t *f)
 static void refresh(struct ui_ctx *ui)
 {
     top_bar_sub(T(MSG_MENU_TITLE));
+    char version[48];
+    lv_snprintf(version, sizeof version, T(MSG_MENU_FIRMWARE), WAVEOD_VERSION);
+    top_bar_status(version, 0);
     layout_meters();
     /* the names in one size: 20 px when all of them fit their cards, else 14 for all (then "...") */
     const lv_font_t *f = &font_value_20;

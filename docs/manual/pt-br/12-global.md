@@ -29,6 +29,19 @@ baixo, três de cada vez, um em cada um dos **knobs 1, 2, 3**. A linha abaixo do
 Um cartão de knob cinza só mostra um valor: o knob abaixo dele não faz nada, e um toque nele abre o que ele mostra (a
 calibração de um pedal, as ações de todos os presets, o teste de latência).
 
+### Voltar ao valor gravado
+
+Para desfazer uma mudança sem passar por todas as opções, toque no cartão de knob do ajuste e segure por 2 segundos.
+Uma barra enche na parte de baixo do cartão; quando enche, o ajuste volta ao valor gravado e a pedaleira diz
+`Saved value restored`. Só aquele ajuste muda. Se você tirar o dedo antes de a barra encher, nada acontece.
+
+O valor gravado é o último que a pedaleira guardou: normalmente o que o ajuste tinha quando você entrou nos ajustes.
+Sair dos ajustes grava as mudanças, e abrir uma tela a partir deles (o afinador, os volumes, o EQ...) também. Quando
+a barra não aparece, o ajuste já está no valor gravado.
+
+Vale nos cartões de knob dos grupos. Não vale nos cartões cinza, nas linhas de `About` nem nas telas que um grupo
+abre.
+
 As mudanças são ouvidas na hora. A pedaleira as guarda quando você sai dos ajustes; se isso falhar, ela diz
 `Could not save the settings`.
 
@@ -46,6 +59,7 @@ As mudanças são ouvidas na hora. A pedaleira as guarda quando você sai dos aj
 | Deslizar os grupos para o lado, ou tocar em `Page 1` / `Page 2` | A outra página. |
 | Tocar em um cartão de knob | Passar o ajuste para o próximo valor (um ajuste com uma faixa sobe um passo). Um cartão cinza: abrir o que ele mostra. |
 | Arrastar um cartão de knob para o lado | Mudar o ajuste: para a direita aumenta, para a esquerda diminui. |
+| Segurar um cartão de knob por 2 segundos | Voltar o ajuste ao valor gravado ([abaixo](#voltar-ao-valor-gravado)). |
 | **CTRL** | Nada. |
 | Outros botões, footswitches | Como em todas as telas ([O que os botões fazem em cada tela](01-getting-around.md#o-que-os-botões-fazem-em-cada-tela)). |
 
@@ -183,6 +197,7 @@ todos os presets, que funcionam sempre que o preset não tem uma ação própria
 | `Theme` | As cores das telas: `Dark` (como vem de fábrica), `Midnight` (fundo preto-azulado, com azul no que está ativo), `Carbon` (preto e branco, só os blocos têm cor) ou `Light` (cartões brancos sobre fundo claro). Elas mudam na hora. |
 | `Touch mark` | `On` mostra uma marca onde o dedo toca, para testar a tela sensível ao toque. `Off` como vem de fábrica. |
 | `Scenes screen` | Como é a tela inicial do modo Cenas: `Cards` (como vem de fábrica), `Chain` (um pequeno mapa da cadeia acima das quatro cenas, cada bloco aceso enquanto está ligado) ou `Chain + bank` (o mesmo, com **BANK −** e **BANK +** sobre as cenas 3 e 4). Veja [As visualizações da cadeia](02-playing-live.md#as-visualizações-da-cadeia). |
+| `Stomp screen` | Como é a tela inicial do modo Stomp: `Cards` (como vem de fábrica), `Cards + badges` (o mesmo, sob os blocos da cadeia numa linha) ou `Chain` (a cadeia desenhada como na tela da cadeia, com a linha dos pares, acima de **A**, **B** e **C** / **D** com **BANK −** e **BANK +** sobre eles). Veja [As visualizações da tela Stomp](02-playing-live.md#as-visualizações-da-tela-stomp). |
 | `Start-up animation` | `On` (como vem de fábrica) mostra a animação do logo quando o pedal é ligado, cerca de 3 segundos; qualquer controle a pula. `Off` mostra a tela inicial na hora, com os footswitches e os outros controles funcionando desde o primeiro instante. O som já sai desde o começo nos dois casos. Vale a partir da próxima vez que o pedal for ligado. |
 
 ### `Latency`

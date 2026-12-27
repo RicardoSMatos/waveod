@@ -19,13 +19,15 @@
  * MENU held = what it opens, EXIT or GLOBAL = back (the diagnostics panel first, About to the groups), EFX = the chain tab (not while the
  * diagnostics panel is shown). Touch: tap a group to select it, tap it
  * again = MENU press (the Tuner: open it); swipe the groups sideways or tap Page 1 / 2 = the other page; tap a setting to step it (a
- * pedal: calibrate it; links, last test: open them), drag it sideways to change it. About: MENU turns = row (the
+ * pedal: calibrate it; links, last test: open them), drag it sideways to change it, hold it 2 s = its saved value
+ * again (model/setting_restore.h). About: MENU turns = row (the
  * white ring), knobs = its value, MENU press or a tap = step it / show the panel / run the test; drag up / down =
  * scroll, sideways = change.
  * Changes apply at once and are written to the flash when the screen is left.
  */
 #include "engine/latency.h"
 #include "model/globals.h"
+#include "model/setting_restore.h"
 #include "platform/audio.h"
 #include "platform/clocks.h"
 #include "platform/flash.h"
@@ -76,7 +78,7 @@ enum row {
     R_USB_AUX, R_USB_MON, R_MIDI_SOURCE, R_MIDI_TRS, R_MIDI_USB, R_CLOCK_SOURCE, R_CLOCK_OUT, R_EQ, R_EQ_EDIT,
     R_TEMPO, R_EXP1_CAL, R_EXP2_CAL, R_CALIBRATE, R_EXP2_JACK, R_EXT1, R_EXT2, R_CONTROLS, R_CAB_ENGINE, R_SPILL, R_SCENE_EDIT,
     R_SCENE_VIEW, R_BRIGHTNESS, R_CURSOR, R_LANGUAGE, R_THEME, R_LATENCY, R_CPU_TEMP, R_CPU_CLOCK, R_BOOT_LOCK, R_CLOCKS, R_DIAG,
-    R_SAFETY_TEST, R_VERSION, R_BANK_SELECT, R_STANDBY, R_ABOUT, R_TUNER_STRUM, R_AUTO_CAB, R_VOLUMES, R_BOOT_ANIM, R_COUNT
+    R_SAFETY_TEST, R_VERSION, R_BANK_SELECT, R_STANDBY, R_ABOUT, R_TUNER_STRUM, R_AUTO_CAB, R_VOLUMES, R_BOOT_ANIM, R_STOMP_VIEW, R_COUNT
 };
 
 /* the settings' names (Pedal 1 / 2 and the clocks' line: title()) */
@@ -114,6 +116,7 @@ static const uint16_t titles[R_COUNT] = {
     [R_SPILL] = MSG_SETTINGS_SPILL,
     [R_SCENE_EDIT] = MSG_SETTINGS_SCENE_EDIT,
     [R_SCENE_VIEW] = MSG_SETTINGS_SCENE_VIEW,
+    [R_STOMP_VIEW] = MSG_SETTINGS_STOMP_VIEW,
     [R_LATENCY] = MSG_SETTINGS_LATENCY,
     [R_CPU_TEMP] = MSG_SETTINGS_CPU_TEMP,
     [R_CPU_CLOCK] = MSG_SETTINGS_CPU_CLOCK,
@@ -139,7 +142,7 @@ static const char *title(int row, char *buf, unsigned size)
 }
 
 /* the groups: name, icon, settings on the dock (-1 ends), what MENU opens (-1 = the next settings) */
-#define CARD_ROWS 7
+#define CARD_ROWS 8
 static const struct card_def {
     uint16_t name;                          /* enum i18n_msg */
     const lv_image_dsc_t *icon;
@@ -156,7 +159,7 @@ static const struct card_def {
     { MSG_SETTINGS_CARD_PRESETS, &icon_g_presets, { R_TEMPO, R_SPILL, R_SCENE_EDIT, R_CAB_ENGINE, R_BANK_SELECT, R_AUTO_CAB, -1 }, -1 },
     { MSG_SETTINGS_CARD_CONTROLS, &icon_g_controls, { R_CONTROLS, -1 }, R_CONTROLS },
     { MSG_SETTINGS_CARD_DISPLAY, &icon_g_display, { R_BRIGHTNESS, R_STANDBY, R_LANGUAGE, R_THEME, R_CURSOR, R_SCENE_VIEW,
-        R_BOOT_ANIM }, -1 },
+        R_STOMP_VIEW, R_BOOT_ANIM }, -1 },
     { MSG_SETTINGS_CARD_LATENCY, &icon_g_latency, { R_LATENCY, -1 }, R_LATENCY },
     { MSG_SETTINGS_CARD_SYSTEM, &icon_g_system, { -1 }, R_ABOUT },
 };
@@ -444,6 +447,9 @@ static void change(struct ui_ctx *ui, int row, int d)
     case R_SCENE_VIEW:                      /* the scenes tab builds itself again when shown */
         st->scene_view = (uint8_t)((st->scene_view + SETTINGS_SCENE_VIEWS + d % SETTINGS_SCENE_VIEWS) % SETTINGS_SCENE_VIEWS);
         break;
+    case R_STOMP_VIEW:                      /* the stomp tab builds itself again when shown */
+        st->stomp_view = (uint8_t)((st->stomp_view + SETTINGS_STOMP_VIEWS + d % SETTINGS_STOMP_VIEWS) % SETTINGS_STOMP_VIEWS);
+        break;
     case R_SAFETY_TEST:
         s.test = (s.test + 4 + d % 4) % 4;
         break;
@@ -658,6 +664,12 @@ static float value_text(const struct ui_ctx *ui, int row, char *out, unsigned si
         lv_snprintf(out, size, "%s", T(views[st->scene_view < SETTINGS_SCENE_VIEWS ? st->scene_view : 0]));
         return -1;
     }
+    case R_STOMP_VIEW: {
+        static const uint16_t views[SETTINGS_STOMP_VIEWS] = { MSG_SETTINGS_SCENE_CARDS, MSG_SETTINGS_STOMP_BADGES,
+                                                              MSG_SETTINGS_SCENE_CHAIN };
+        lv_snprintf(out, size, "%s", T(views[st->stomp_view < SETTINGS_STOMP_VIEWS ? st->stomp_view : 0]));
+        return -1;
+    }
     case R_BANK_SELECT: lv_snprintf(out, size, "%s", T(g->bank_select == BANK_WAIT ? MSG_SETTINGS_BANK_WAIT : MSG_SETTINGS_BANK_INSTANT)); return -1;
     case R_AUTO_CAB:    lv_snprintf(out, size, "%s", T(g->auto_cab ? MSG_FSKEYS_ON : MSG_FSKEYS_OFF)); return -1;
     case R_CONTROLS:    lv_snprintf(out, size, "%d", ui->rig->global.count); return -1;
@@ -770,12 +782,79 @@ static void card_status(const struct ui_ctx *ui, int c, char *out, unsigned size
     }
 }
 
+/* ---------------------------------------------------------------- hold to restore */
+
+static const uint8_t restorable[R_COUNT] = {
+    [R_A4] = SET_A4, [R_TUNER_OUT] = SET_TUNER_OUT, [R_TUNER_VIEW] = SET_TUNER_VIEW,
+    [R_TUNER_STRUM] = SET_TUNER_STRUM, [R_INPUT_LEVEL] = SET_INPUT_LEVEL, [R_INPUT_MODE] = SET_INPUT_MODE,
+    [R_AUX] = SET_AUX, [R_CABS] = SET_CABS, [R_USB_MODE] = SET_USB_MODE, [R_USB_REC] = SET_USB_REC,
+    [R_USB_MON] = SET_USB_MON, [R_USB_AUX] = SET_USB_AUX, [R_USB_WET] = SET_USB_WET,
+    [R_MIDI_SOURCE] = SET_MIDI_SOURCE, [R_MIDI_TRS] = SET_MIDI_TRS, [R_MIDI_USB] = SET_MIDI_USB,
+    [R_CLOCK_SOURCE] = SET_CLOCK_SOURCE, [R_CLOCK_OUT] = SET_CLOCK_OUT, [R_EQ] = SET_EQ, [R_TEMPO] = SET_TEMPO,
+    [R_EXP2_JACK] = SET_EXP2_JACK, [R_EXT1] = SET_EXT1, [R_EXT2] = SET_EXT2, [R_BANK_SELECT] = SET_BANK_SELECT,
+    [R_AUTO_CAB] = SET_AUTO_CAB, [R_STANDBY] = SET_STANDBY, [R_BRIGHTNESS] = SET_BRIGHTNESS,
+    [R_CURSOR] = SET_CURSOR, [R_LANGUAGE] = SET_LANGUAGE, [R_THEME] = SET_THEME, [R_BOOT_ANIM] = SET_BOOT_ANIM,
+    [R_CAB_ENGINE] = SET_CAB_ENGINE, [R_SPILL] = SET_SPILL, [R_SCENE_EDIT] = SET_SCENE_EDIT,
+    [R_SCENE_VIEW] = SET_SCENE_VIEW, [R_STOMP_VIEW] = SET_STOMP_VIEW,
+};
+
+/* the settings as the flash has them (read into the caller's stack: no room to keep a copy) */
+struct saved {
+    struct settings st;
+    struct globals g;
+};
+
+static void load_saved(const struct ui_ctx *ui, struct saved *was)
+{
+    settings_load(&was->st, &ui->rig->src);
+    globals_load(&was->g, &ui->rig->src);
+}
+
+/* a press on knob card k: is there something a hold would restore? */
+static int can_restore(struct ui_ctx *ui, int k)
+{
+    int row = cell_row(k);
+    if (row < 0 || !restorable[row])
+        return 0;
+    struct saved was;
+    load_saved(ui, &was);
+    return setting_differs(restorable[row], ui->settings, ui->globals, &was.st, &was.g);
+}
+
+static void restore(struct ui_ctx *ui, int row)
+{
+    enum setting_id id = restorable[row];
+    struct saved was;
+    load_saved(ui, &was);
+    if (!setting_restore(id, ui->settings, ui->globals, &was.st, &was.g))
+        return;
+    if (id == SET_TEMPO)
+        rig_set_global_tempo(ui->rig, ui->globals->tempo_mode ? ui->globals->bpm : 0);
+    else if (setting_is_global(id))
+        globals_apply(ui->globals);
+    else
+        settings_apply(ui->settings);
+    if (id == SET_CURSOR)
+        gesture_cursor_set(ui->settings->touch_cursor);
+    if (id == SET_SCENE_EDIT)
+        ui->rig->scene_auto = !ui->settings->scene_manual;
+    if (id == SET_CAB_ENGINE)
+        rig_rebuild(ui->rig);
+    ui->rev++;
+    int lang = i18n_lang;                   /* a restored language says so itself (ui_tick rebuilds in it) */
+    if (id == SET_LANGUAGE)
+        i18n_set(ui->settings->language);
+    ui_toast(T(MSG_SETTINGS_RESTORED));
+    i18n_set(lang);
+}
+
 /* ---------------------------------------------------------------- touch */
 
 static void select_card(struct ui_ctx *ui, int c)
 {
     c = (c % CARDS + CARDS) % CARDS;
     if (c != s.sel) {
+        gesture_hold_cancel();              /* other settings under the finger */
         s.sel = c;
         s.sub = 0;
     }
@@ -791,6 +870,7 @@ static void card_menu(struct ui_ctx *ui, int touch)
     if (open >= 0 && (touch || !more)) {
         activate(ui, open);
     } else if (more) {
+        gesture_hold_cancel();
         s.sub = (s.sub + 1) % subs(s.sel);
         ui->rev++;
     }
@@ -838,6 +918,8 @@ static void on_cell(struct ui_ctx *ui, const struct gesture *g)
         return;
     if (g->kind == GESTURE_TAP)
         activate(ui, row);
+    else if (g->kind == GESTURE_LONG)
+        restore(ui, row);
     else if (g->kind == GESTURE_DRAG && !g->vertical && !is_info(row))
         drag(ui, g, row);
 }
@@ -891,7 +973,7 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
     }
     dock_create(&s.dock, root);
     for (int i = 0; i < DOCK_CELLS; i++)
-        gesture_bind(s.dock.cell[i].box, on_cell, i);
+        gesture_bind_restore(s.dock.cell[i].box, on_cell, i, s.dock.cell[i].hold, can_restore);
 
     list_col_create(&s.about, root, UI_GUTTER, ABOUT_Y, UI_W - 2 * UI_GUTTER, ABOUT_ROW, ABOUT_VIS, on_about);
     int rw = UI_W - 2 * UI_GUTTER - LIST_COL_PAD - LIST_COL_END;
@@ -919,6 +1001,7 @@ static void enter(struct ui_ctx *ui)
 
 static void leave(struct ui_ctx *ui)
 {
+    gesture_hold_cancel();                  /* not on a screen no longer shown */
     if (diag_shown())
         diag_toggle();
     s.in_about = s.keep_about;              /* About again only after the TURBO question */

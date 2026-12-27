@@ -18,10 +18,12 @@ struct binding {
     int tag;
     uint16_t hold_ms;               /* timed long press (hold bindings), 0 = LVGL's */
     uint8_t drag_after;             /* the long press starts a drag */
+    uint8_t restore;                /* hold to restore (restore_armed says whether there is something to) */
     lv_obj_t *track;                /* hold to switch: where the bar grows, else 0 */
 };
 
 static struct binding bindings[MAX_BINDINGS] SDRAM_BSS;   /* only read on touches */
+static gesture_armed restore_armed;     /* one for every "hold to restore" binding: no room for one in each */
 static int nbindings;
 static struct ui_ctx *ctx;
 static struct touch_point last;
@@ -30,6 +32,7 @@ static struct touch_point last;
 static struct {
     lv_point_t start, at;
     int dragging, vertical, sent_drag, long_done, held;
+    int no_tap;                     /* hold to restore: held too long to be a tap */
     const struct binding *hold;     /* timed long press running on this binding */
     uint32_t since;
 } press;
@@ -83,6 +86,11 @@ static void emit(const struct binding *b, enum gesture_kind kind, const lv_point
     b->fn(ctx, &g);
 }
 
+static uint32_t hold_delay(const struct binding *b)
+{
+    return b->restore ? GESTURE_RESTORE_DELAY : GESTURE_HOLD_DELAY;
+}
+
 static void hold_stop(void)
 {
     press.hold = 0;
@@ -108,7 +116,8 @@ static void hold_tick(void)
         emit(b, GESTURE_LONG, &press.at, 0);
         return;
     }
-    if (t < GESTURE_HOLD_DELAY || !b->track)
+    uint32_t delay = hold_delay(b);
+    if (t < delay || !b->track)
         return;
     if (!hold_bar)
         hold_bar = theme_box(lv_layer_top(), 0, 0, 0, 0, C_TEXT);
@@ -117,9 +126,10 @@ static void hold_tick(void)
     lv_obj_get_coords(b->track, &a);
     int w = lv_area_get_width(&a), h = lv_area_get_height(&a);
     int bh = h > HOLD_BAR_FILL ? HOLD_BAR_H : h;
-    int fill = (int)((t - GESTURE_HOLD_DELAY) * (uint32_t)w / (b->hold_ms - GESTURE_HOLD_DELAY));
+    int fill = (int)((t - delay) * (uint32_t)w / (b->hold_ms - delay));
     lv_color_t bg = lv_obj_get_style_bg_color(b->track, 0);
-    theme_set_bg(hold_bar, lv_color_luminance(bg) > 128 ? C_BG : C_TEXT);
+    /* a settings card's track is see-through over the card: the text's colour shows on it in every theme */
+    theme_set_bg(hold_bar, !b->restore && lv_color_luminance(bg) > 128 ? C_BG : C_TEXT);
     lv_obj_set_pos(hold_bar, a.x1, a.y2 + 1 - bh);
     lv_obj_set_size(hold_bar, fill, bh);
     lv_obj_clear_flag(hold_bar, LV_OBJ_FLAG_HIDDEN);
@@ -146,9 +156,9 @@ static void event_cb(lv_event_t *e)
     switch (lv_event_get_code(e)) {
     case LV_EVENT_PRESSED:
         press.start = pt;
-        press.dragging = press.sent_drag = press.long_done = press.held = 0;
+        press.dragging = press.sent_drag = press.long_done = press.held = press.no_tap = 0;
         hold_stop();
-        if (b->hold_ms) {
+        if (b->hold_ms && (!b->restore || restore_armed(ctx, b->tag))) {
             press.hold = b;
             press.since = time_ms();
         }
@@ -167,6 +177,8 @@ static void event_cb(lv_event_t *e)
         break;
     }
     case LV_EVENT_LONG_PRESSED:
+        if (b->restore)                             /* nothing to restore or let go early: not a tap either */
+            press.no_tap = 1;
         if (!press.dragging && !b->hold_ms) {       /* hold bindings time their own long press */
             press.long_done = 1;
             emit(b, GESTURE_LONG, &pt, 0);
@@ -176,7 +188,7 @@ static void event_cb(lv_event_t *e)
         hold_stop();
         if (press.dragging)
             emit(b, GESTURE_DRAG_END, &pt, !press.sent_drag);
-        else if (!press.long_done)
+        else if (!press.long_done && !press.no_tap)
             emit(b, GESTURE_TAP, &pt, 0);
         press.dragging = press.long_done = 0;
         break;
@@ -191,7 +203,8 @@ static void event_cb(lv_event_t *e)
     }
 }
 
-static struct binding *bind(lv_obj_t *obj, gesture_handler fn, int tag)
+/* not inlined: every screen binds, and the firmware's memory is nearly full */
+static __attribute__((noinline)) struct binding *bind(lv_obj_t *obj, gesture_handler fn, int tag)
 {
     struct binding *b = 0;
     for (int i = 0; i < nbindings && !b; i++)       /* a slot an object deleted left free */
@@ -222,6 +235,25 @@ void gesture_bind_hold(lv_obj_t *obj, gesture_handler fn, int tag, lv_obj_t *tra
     if (b) {
         b->hold_ms = GESTURE_HOLD_MS;
         b->track = track ? track : obj;
+    }
+}
+
+void gesture_bind_restore(lv_obj_t *obj, gesture_handler fn, int tag, lv_obj_t *track, gesture_armed armed)
+{
+    struct binding *b = bind(obj, fn, tag);
+    if (b) {
+        b->hold_ms = GESTURE_RESTORE_MS;
+        b->track = track;
+        b->restore = 1;
+        restore_armed = armed;
+    }
+}
+
+void gesture_hold_cancel(void)
+{
+    if (press.hold) {
+        press.no_tap = 1;
+        hold_stop();
     }
 }
 

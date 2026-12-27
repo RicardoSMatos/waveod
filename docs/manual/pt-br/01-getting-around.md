@@ -172,8 +172,9 @@ Settings › `Display` › `Touch mark` mostra uma marca onde o dedo toca.
 
 ![A tela do menu](../images/01_menu.png)
 
-Toque em **≡** na barra superior para ver tudo o que não é uma tela inicial; nenhum botão abre esta tela. A linha de
-cima mostra os níveis de entrada, do preset e de saída (`IN`, `PRESET`, `OUT`, veja [Os medidores](#os-medidores)), a
+Toque em **≡** na barra superior para ver tudo o que não é uma tela inicial; nenhum botão abre esta tela. A ponta
+direita da barra superior mostra a versão do firmware que a pedaleira roda (`Firmware: v0.6.0`). A linha abaixo da
+barra mostra os níveis de entrada, do preset e de saída (`IN`, `PRESET`, `OUT`, veja [Os medidores](#os-medidores)), a
 carga do processador (`DSP`, em %) e a memória dos efeitos que o preset usa (`MEM`, em %: a mais cheia das áreas de
 memória que os blocos dividem; perto de 100 % um bloco mais pesado pode não caber). A maioria dos cartões mostra,
 numa linha pequena, como está agora o que ele abre.

@@ -54,6 +54,7 @@ int main(int argc, char **argv)
     test_overload();
     test_safety();
     test_globals();
+    test_setting_restore();
     test_looper();
     test_route_insert();
     test_lanes();

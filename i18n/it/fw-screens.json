@@ -111,6 +111,7 @@
   "fw.presets.erased": "%s eliminato",
   "fw.presets.erase_empty": "%s è già vuoto",
   "fw.menu.title": "Menu",
+  "fw.menu.firmware": "Firmware: %s",
   "fw.menu.card_chain": "Catena",
   "fw.menu.card_presets": "Preset",
   "fw.menu.card_controls": "Controlli",
