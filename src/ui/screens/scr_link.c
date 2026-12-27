@@ -106,6 +106,7 @@ static struct {
     struct pill pills[PILLS];
     int sel;                                /* IT_* under the cursor */
     int laid;                               /* the layout made: 1 block, 2 knob, 0 none */
+    int cc_down;                            /* the MIDI key taken last, until it sends 0 (its button let go); 0 none */
     /* the question, on the top layer (made once) */
     struct sheet sh;
     lv_obj_t *q_text, *q_opt[2], *q_name[2];
@@ -239,17 +240,33 @@ static void edited(struct ui_ctx *ui)
 static void add(struct ui_ctx *ui, int key, int hold);
 static void ask(struct ui_ctx *ui, int key, int hold);
 
+/* key, a MIDI CC, has a link to the block for one value of it (CONTROL_EXACT) */
+SDRAM_FUNC static int by_value(struct ui_ctx *ui, int key)
+{
+    const struct preset_controls *c = &ui->rig->preset.controls;
+    for (int i = 0; i < c->count; i++)
+        if (c->c[i].key == key && CONTROL_EXACT(&c->c[i]) && block_link(ui, &c->c[i]))
+            return 1;
+    return 0;
+}
+
 /* the new link written (keep: the global links copied in first); from a block learning goes on, from a knob its
    values open */
 static void commit(struct ui_ctx *ui, int key, int hold, int keep)
 {
     if (block_mode(ui)) {
-        char name[24], text[64];
-        if (control_add_block(ui->rig, key, hold, ui->link_slot, keep) < 0) {
+        char name[24], from[32], text[64];
+        int one = by_value(ui, key), i = control_add_block(ui->rig, key, hold, ui->link_slot, keep);
+        if (i < 0) {
             ui_toast(T(MSG_COMMON_TABLE_FULL));
         } else {
+            lv_snprintf(from, sizeof from, "%s", ui_key_name(key));
+            if (one) {                              /* its links to the block wait for a value each: so does this one */
+                control_set_exact(&ui->rig->preset.controls.c[i], ui->cc_value);
+                lv_snprintf(from, sizeof from, "%s = %d", ui_key_name(key), ui->cc_value);
+            }
             ui_slot_name(ui, ui->link_slot, name, sizeof name);
-            lv_snprintf(text, sizeof text, T(MSG_LINK_LINKED), ui_key_name(key), name);
+            lv_snprintf(text, sizeof text, T(MSG_LINK_LINKED), from, name);
             ui_toast(text);
             edited(ui);
         }
@@ -269,14 +286,23 @@ static void commit(struct ui_ctx *ui, int key, int hold, int keep)
 }
 
 /* a key stepped on, moved, received or tapped (held: its long press). From a block the same key again takes the
-   link away. A footswitch playing the global table's links there asks first. */
+   link away (a MIDI CC with links for one value each: the same value), and the 0 a button sends when it is let go is
+   not that. A footswitch playing the global table's links there asks first. */
 static void add(struct ui_ctx *ui, int key, int hold)
 {
     struct rig *r = ui->rig;
     int every = CK_EVERY_MODE(key);
     hold = hold && !CK_PRESS_ONLY(key) && !(block_mode(ui) && every);
+    if (block_mode(ui) && CK_IS_MIDI(key)) {
+        int let_go = !ui->cc_value && s.cc_down == key;
+        s.cc_down = ui->cc_value ? key : 0;
+        if (let_go) {
+            ui_learn(add);
+            return;
+        }
+    }
     if (block_mode(ui)) {
-        int k = control_find_block(r, key, ui->link_slot, hold);
+        int k = control_find_block(r, key, ui->link_slot, hold, ui->cc_value);
         if (k >= 0) {
             struct preset_controls *c = &r->preset.controls;
             if (!every && c->c[k].modes != CM_STOMP)
@@ -662,7 +688,10 @@ static void values(struct ui_ctx *ui, const struct control *l, char *out, unsign
         return;
     param_format(&p.def, l->off, 0, lo, sizeof lo);
     param_format(&p.def, l->on, 0, hi, sizeof hi);
-    lv_snprintf(out, size, "%s \xC2\xBB %s", lo, hi);
+    if (CONTROL_EXACT(l))                               /* a CC's link for one value: "= 5 · 100" */
+        lv_snprintf(out, size, "= %d \xC2\xB7 %s", l->curve, hi);
+    else
+        lv_snprintf(out, size, "%s \xC2\xBB %s", lo, hi);
 }
 
 /* from a block, card it: what the key does now in stomp mode, or how it switches the block */
@@ -777,7 +806,11 @@ static void refresh_pill(struct ui_ctx *ui, int it, uint32_t col)
             lv_snprintf(kbuf, sizeof kbuf, "%s", T(MSG_LINK_MIDI_CC));
         }
     } else if (k >= 0 && it == IT_MIDI) {
-        lv_snprintf(words, sizeof words, "CC %d", ui->rig->preset.controls.c[k].key - CK_MIDI);
+        const struct control *l = &ui->rig->preset.controls.c[k];
+        if (CONTROL_EXACT(l))
+            lv_snprintf(words, sizeof words, "CC %d = %d", l->key - CK_MIDI, l->curve);
+        else
+            lv_snprintf(words, sizeof words, "CC %d", l->key - CK_MIDI);
     } else if (!block) {                            /* BANK - / + from a knob */
         if (k >= 0) {
             values(ui, &ui->rig->preset.controls.c[k], words, sizeof words);
@@ -822,6 +855,7 @@ static void create(struct ui_ctx *ui, lv_obj_t *root)
 static void enter(struct ui_ctx *ui)
 {
     s.asking = 0;
+    s.cc_down = 0;
     ui_learn(add);
 }
 

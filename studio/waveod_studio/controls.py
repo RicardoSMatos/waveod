@@ -24,7 +24,7 @@ MIDI_KEY = 0x80
 FOOTSWITCH_KEYS = 6                         # the ones with a name and a colour
 # modes (bits), when, actions, curves, flags
 PRESET, STOMP, SCENE, ALL = 1, 2, 4, 7
-PRESS, HOLD, MOMENT = range(3)
+PRESS, HOLD, MOMENT, VALUE = range(4)       # VALUE: a MIDI CC's link that acts at one value only (Link.exact)
 NONE, FN, BLOCK, PARAM, SCENE_ACT, MIDI, NOTHING, MOD_TRIG = range(8)   # NOTHING: not even the global links
 ACTION_COUNT = 8                            # MOD_TRIG: triggers ADSR modulator arg (slot -1; the preset's table only)
 MOD_COUNT = 4
@@ -118,6 +118,12 @@ class Link:
         return 'Link(%s)' % ', '.join('%s=%r' % (k, getattr(self, k)) for k in self.__slots__)
 
     @property
+    def exact(self):
+        """a MIDI CC's link that acts only when the CC arrives with one value, kept in `curve` (0-127; protocol 30,
+        older firmware drops the link)"""
+        return self.when == VALUE
+
+    @property
     def pc(self):
         return self.action == MIDI and bool(self.flags & CF_PC)
 
@@ -209,7 +215,7 @@ class Table:
             if sweeps(key) or action == MIDI:
                 if at + 2 > len(b):
                     return None
-                l.curve = b[at] if b[at] < 3 else LINEAR
+                l.curve = b[at] if when == VALUE or b[at] < 3 else LINEAR
                 l.flags = b[at + 1]
                 at += 2
             if action in (PARAM, MIDI):
@@ -220,7 +226,8 @@ class Table:
             l.flags = (l.flags & ~CF_ALT) | (CF_ALT if alt else 0)
             midi_ok = action == MIDI and 0 <= slot < 16 and arg < 128 and 0 <= l.off <= 127 and 0 <= l.on <= 127
             mod_ok = action == MOD_TRIG and arg < MOD_COUNT and not MOD1 <= key < MOD1 + 4
-            if (key_valid(key) and NONE < action < ACTION_COUNT and when <= MOMENT and
+            when_ok = when <= MOMENT or (when == VALUE and is_midi(key) and l.curve < 128)
+            if (key_valid(key) and NONE < action < ACTION_COUNT and when_ok and
                     (action in (FN, SCENE_ACT, NOTHING) or midi_ok or mod_ok or
                      (action not in (MIDI, MOD_TRIG) and 0 <= slot < SLOTS)) and
                     (action != PARAM or (l.flags & CF_ORDER) or arg < KNOBS) and len(t.links) < CONTROL_MAX):
@@ -441,6 +448,11 @@ def scene_text(arg):
     return 'PRÓXIMA CENA' if arg == SCENE_NEXT else 'CENA ANTERIOR' if arg == SCENE_PREV else 'CENA %d' % (arg + 1)
 
 
+def set_exact(link, value):
+    """a MIDI CC's link acts at `value` of the CC only, or (None) at every value again (control_set_exact)"""
+    link.when, link.curve = (PRESS, LINEAR) if value is None else (VALUE, max(0, min(127, value)))
+
+
 def block_choice_text(link):
     if is_pedal(link.key):
         return 'LIGA AO MOVER' if link.arg else 'COM O GRUPO'
@@ -449,6 +461,8 @@ def block_choice_text(link):
 
 def link_text(link, blocks):
     """what a link does, in the pedal's words"""
+    if link.exact:
+        return '= %d · %s' % (link.curve, _exact_text(link, blocks))
     blk = next((b for b in blocks if b.slot == link.slot), None)
     bname = blk.name if blk else 'bloco %d' % (link.slot + 1)
     if link.action == BLOCK:
@@ -477,6 +491,23 @@ def link_text(link, blocks):
     if link.action == FN and link.arg == 0:
         return '(nada ainda)'
     return fn_name(link.arg)
+
+
+def _exact_text(link, blocks):
+    """what a link does at its one value: no value at 0, no curve"""
+    if link.action == BLOCK and link.arg != CB_TOGGLE:
+        blk = next((b for b in blocks if b.slot == link.slot), None)
+        return '%s · %s' % (blk.name if blk else 'bloco %d' % (link.slot + 1), 'DESLIGA' if link.arg else 'LIGA')
+    if link.action == PARAM:
+        p = link_param(link, blocks)
+        if p:
+            blk = next(b for b in blocks if b.slot == link.slot)
+            return '%s · %s %s' % (blk.name, p.name.upper(), p.fmt(link.on))
+    if link.action == MIDI and not link.pc:
+        return 'MIDI CC %d %d · CANAL %d' % (link.arg, round(link.on), (link.slot & 15) + 1)
+    every = link.copy()
+    set_exact(every, None)
+    return link_text(every, blocks)
 
 
 def brief(link, blocks):

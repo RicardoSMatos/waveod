@@ -71,6 +71,26 @@ def main():
     t2.set_mode(C.D, C.STOMP, -1)
     check(t2.keymode[C.D] == 0 and t2.mode_of(C.D, C.STOMP, glob=True) == 0, 'set back to the global table\'s')
 
+    # a MIDI CC's links for one value: the value kept in the curve's byte, next to one that follows the CC
+    one = webapp.table_from(dict(page, links=[
+        link(C.MIDI_KEY + 20, C.ALL, C.VALUE, C.BLOCK, 2, 0, 5),
+        link(C.MIDI_KEY + 20, C.ALL, C.VALUE, C.MIDI, 0, 30, 127, 0, 0.0, 77.0),
+        link(C.MIDI_KEY + 20, C.ALL, C.PRESS, C.MIDI, 0, 31, C.SLOW, 0, 0.0, 127.0)]))
+    back = C.Table.decode(one.encode())
+    check(back.links == one.links and [l.exact for l in back.links] == [True, True, False] and
+          [l.curve for l in back.links] == [5, 127, C.SLOW], 'links for one value of a CC: kept')
+    check(one.encode()[1:9] == bytes([C.MIDI_KEY + 20, C.ALL, 3, C.BLOCK, 2, 0, 5, 0]), '... when 3, the value after the arg')
+    check(C.link_text(back.links[1], []) == '= 127 · MIDI CC 30 77 · CANAL 1', C.link_text(back.links[1], []))
+    C.set_exact(back.links[1], None)
+    check((back.links[1].when, back.links[1].curve) == (C.PRESS, C.LINEAR), '... and back to every value')
+    for bad, why in ((link(C.A, C.STOMP, C.VALUE, C.FN, -1, 8, 5), 'one value on a footswitch'),
+                     (link(C.MIDI_KEY + 20, C.ALL, C.VALUE, C.BLOCK, 2, 0, 128), 'value 128')):
+        try:
+            webapp.table_from(dict(links=[bad]))
+            check(False, 'refused: %s' % why)
+        except RuntimeError:
+            check(True, 'refused: %s' % why)
+
     g = webapp.table_from(page, is_global=True)
     check([l.action for l in g.links] == [C.MIDI, C.SCENE_ACT], 'the global table keeps functions, scenes and MIDI')
 

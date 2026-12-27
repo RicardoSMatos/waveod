@@ -236,5 +236,15 @@
   "fw.target.curve_slow": "Lenta",
   "fw.target.curve_fast": "Veloce",
   "fw.target.program": "Programma",
-  "fw.target.channel_s": "Canale"
+  "fw.target.channel_s": "Canale",
+  "fw.target.exact": "Solo a un valore",
+  "fw.target.exact_sub": "Agisce solo quando il CC arriva con quel valore",
+  "fw.target.exact_value": "Valore del CC",
+  "fw.target.sets": "Imposta",
+  "fw.target.sends": "Invia",
+  "fw.target.on_cc": "Acceso da 64 in su, spento sotto",
+  "fw.target.on_at": "Si accende ogni volta che arriva quel valore",
+  "fw.target.off_at": "Si spegne ogni volta che arriva quel valore",
+  "fw.target.flip_at": "Si inverte ogni volta che arriva quel valore",
+  "fw.target.midi_at": "Inviato ogni volta che arriva quel valore."
 }

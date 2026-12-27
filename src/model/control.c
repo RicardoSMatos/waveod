@@ -674,7 +674,22 @@ void control_exp(struct rig *r, int key, float pos, uint32_t now)
     r->performing--;
 }
 
-int control_midi(struct rig *r, int cc, int value, control_run_fn run, void *ctx)
+/* a link for one value of its CC, that value received */
+SDRAM_FUNC static void exact(struct rig *r, const struct control *l, control_run_fn run, void *ctx)
+{
+    int knob;
+    if (l->action == CA_BLOCK)
+        apply(r, l, toggles(l) ? !link_state(r, l) : 1);
+    else if (midi_cc(l))
+        send_cc(r, l, l->on, 1);
+    else if (l->action != CA_PARAM)
+        run_link(l, run, ctx);
+    else if ((knob = control_knob(r, l)) >= 0)
+        rig_knob_glide(r, l->slot, knob, l->on);
+}
+
+/* called by the main loop only (ui/midi_control.c) */
+SDRAM_FUNC int control_midi(struct rig *r, int cc, int value, control_run_fn run, void *ctx)
 {
     int key = CK_MIDI + cc, high = value >= 64, n = 0;
     if (!CK_MIDI_CC_OK(cc))
@@ -684,9 +699,11 @@ int control_midi(struct rig *r, int cc, int value, control_run_fn run, void *ctx
     r->performing++;
     for (int i = 0; i < c->count; i++) {
         const struct control *l = &c->c[i];
-        if (l->key != key || !usable(r, l))
+        if (l->key != key || !usable(r, l) || (CONTROL_EXACT(l) && l->curve != value))
             continue;
-        if (l->action == CA_MOD)            /* the gate open from 64 up */
+        if (CONTROL_EXACT(l))
+            exact(r, l, run, ctx);
+        else if (l->action == CA_MOD)       /* the gate open from 64 up */
             mods_key(l->arg, key, high);
         else if (!sweep(r, l, (float)value / 127.0f)) {
             if (l->action == CA_BLOCK && !(toggles(l) && !high))    /* a toggle: flipped from 64 up, else nothing */
@@ -791,6 +808,14 @@ void control_set_midi(struct control *l, int program)
     l->on = 127.0f;
 }
 
+SDRAM_FUNC void control_set_exact(struct control *l, int value)
+{
+    if (!CK_IS_MIDI(l->key))
+        return;
+    l->when = value < 0 ? CW_PRESS : CW_VALUE;
+    l->curve = (uint8_t)(value < 0 ? CC_LINEAR : value > 127 ? 127 : value);
+}
+
 int control_param_index(const struct rig *r, const struct control *l, struct rig_param *out)
 {
     int knob = l->action == CA_PARAM ? control_knob(r, l) : -1;
@@ -820,13 +845,13 @@ SDRAM_FUNC int control_holds(const struct control *l)
     return stateful(l) || l->action == CA_MOD;
 }
 
-SDRAM_FUNC int control_find_block(const struct rig *r, int key, int slot, int hold)
+SDRAM_FUNC int control_find_block(const struct rig *r, int key, int slot, int hold, int value)
 {
     const struct preset_controls *c = &r->preset.controls;
     int every = CK_EVERY_MODE(key);
     for (int i = 0; i < c->count; i++) {
         const struct control *l = &c->c[i];
-        if (l->key == key && l->action == CA_BLOCK && l->slot == slot &&
+        if (l->key == key && l->action == CA_BLOCK && l->slot == slot && !(CONTROL_EXACT(l) && l->curve != value) &&
             (every || ((l->modes & CM_STOMP) && (l->when == CW_HOLD) == (hold != 0))))
             return i;
     }

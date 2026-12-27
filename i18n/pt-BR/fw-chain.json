@@ -236,5 +236,15 @@
   "fw.target.curve_slow": "Lenta",
   "fw.target.curve_fast": "Rápida",
   "fw.target.program": "Programa",
-  "fw.target.channel_s": "Canal"
+  "fw.target.channel_s": "Canal",
+  "fw.target.exact": "Só em um valor",
+  "fw.target.exact_sub": "Só age quando o CC chega com esse valor",
+  "fw.target.exact_value": "Valor do CC",
+  "fw.target.sets": "Muda para",
+  "fw.target.sends": "Envia",
+  "fw.target.on_cc": "Liga de 64 para cima, desliga abaixo",
+  "fw.target.on_at": "Liga cada vez que esse valor chega",
+  "fw.target.off_at": "Desliga cada vez que esse valor chega",
+  "fw.target.flip_at": "Inverte cada vez que esse valor chega",
+  "fw.target.midi_at": "Enviado cada vez que esse valor chega."
 }

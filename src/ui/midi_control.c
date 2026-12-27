@@ -27,6 +27,7 @@
  * The CCs that change screens are dropped while the start-up animation runs.
  *
  * waveod's: a CC with links in the preset's control table (CK_MIDI) does what they say instead (model/control.c),
+ * at every value: with links for one value only (CW_VALUE), its other values do nothing,
  * and while a screen learns a key (ui_learn) a CC is that key, nothing else.
  */
 #include "model/control.h"
@@ -182,6 +183,11 @@ void ui_midi_control(int cc, int value)
 {
     struct ui_ctx *ui = ui_context();
     struct rig *r = ui->rig;
+    ui->cc_value = (uint8_t)value;
+    if (value || ui->last_cc != cc) {
+        ui->last_cc = (uint8_t)cc;
+        ui->last_cc_value = (uint8_t)value;
+    }
     if (ui->learned_cc && cc_listened(ui, cc))
         return;
     if (ui->learned && CK_MIDI_CC_OK(cc) && !boot_running()) {

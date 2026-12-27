@@ -218,6 +218,12 @@
   }
   const prm = $derived(here && l && l.action === C.PARAM ? C.linkParam(l, ctl.blocks) : undefined);
   const [lo, hi] = $derived(C.ends(l?.key ?? key));
+  /** a MIDI CC's action that acts at one value of the CC only */
+  const exact = $derived(!!l && C.isExact(l));
+  /** the sentences of Toggle and Reversed: what they make a press, or the CC's values, do to the block */
+  const flipSub = $derived<MsgKey>(!l || !C.isMidi(l.key) ? 'ctl.flip_sub' : exact ? 'ctl.flip_at' : 'ctl.flip_cc');
+  const reverseSub = $derived<MsgKey>(!l || !C.isMidi(l.key) ? 'ctl.reverse_sub'
+    : exact ? 'ctl.off_at' : 'ctl.reverse_cc');
 
   /** a MIDI action's sentence (scr_target.c refresh_midi) */
   const midiText = $derived.by(() => {
@@ -225,7 +231,7 @@
     let how: MsgKey | '' = '';
     if (here) {
       const pc = C.isPc(l);
-      how = pc ? (C.isMidi(l.key) ? 'ctl.midi_pc_cc' : 'ctl.midi_pc_how') : C.isPedal(l.key) ? 'ctl.midi_pedal'
+      how = exact ? 'ctl.midi_at' : pc ? (C.isMidi(l.key) ? 'ctl.midi_pc_cc' : 'ctl.midi_pc_how') : C.isPedal(l.key) ? 'ctl.midi_pedal'
         : C.isMidi(l.key) ? 'ctl.midi_follow' : l.when === C.MOMENT ? 'ctl.midi_held' : 'ctl.midi_flips';
     }
     return how ? `${t('ctl.midi_where')} ${t(how)}` : t('ctl.midi_where');
@@ -475,6 +481,7 @@
         {@render keyRow(w, r, !ctl.isGlobal)}
       {/each}
     </div>
+    {#if C.isMidi(key)}{@render ccValue()}{/if}
     {#if hint}<p class="hint">{hint}</p>{/if}
     {#if isFs || key === C.EXP1A}
       <div class="lines">
@@ -694,24 +701,27 @@
           {/if}
           {#if prm}
             <div class="cells">
-              {@render valueCell(lo, comma(C.paramFmt(prm, l.off)), prm.min, prm.max, prm.step || 1, l.off, setEnd('off', prm))}
-              {@render valueCell(hi, comma(C.paramFmt(prm, l.on)), prm.min, prm.max, prm.step || 1, l.on, setEnd('on', prm))}
-              {#if C.sweeps(l.key)}{@render curveCell()}{/if}
+              {#if !exact}
+                {@render valueCell(lo, comma(C.paramFmt(prm, l.off)), prm.min, prm.max, prm.step || 1, l.off, setEnd('off', prm))}
+              {/if}
+              {@render valueCell(exact ? t('ctl.sets') : hi, comma(C.paramFmt(prm, l.on)), prm.min, prm.max, prm.step || 1, l.on, setEnd('on', prm))}
+              {#if C.sweeps(l.key) && !exact}{@render curveCell()}{/if}
             </div>
           {/if}
           {#if here && l.action === C.BLOCK && !C.isPedal(l.key) && (studio.canToggle || C.isToggle(l))}
             <button class="srow" role="switch" aria-checked={C.isToggle(l)} onclick={() => ctl.flipToggle()}>
-              <span class="st"><b>{t('ctl.act_flip')}</b><small>{t(C.isMidi(l.key) ? 'ctl.flip_cc' : 'ctl.flip_sub')}</small></span>
+              <span class="st"><b>{t('ctl.act_flip')}</b><small>{t(flipSub)}</small></span>
               <i class="toggle" class:on={C.isToggle(l)}></i>
             </button>
           {/if}
           {@render momentRow()}
           {#if here && l.action === C.BLOCK && !C.isPedal(l.key) && !C.isToggle(l)}
             <button class="srow" role="switch" aria-checked={!!l.arg} onclick={() => ctl.flipReverse()}>
-              <span class="st"><b>{t('ctl.reverse')}</b><small>{t(C.isMidi(l.key) ? 'ctl.reverse_cc' : 'ctl.reverse_sub')}</small></span>
+              <span class="st"><b>{t('ctl.reverse')}</b><small>{t(reverseSub)}</small></span>
               <i class="toggle" class:on={!!l.arg}></i>
             </button>
           {/if}
+          {@render exactRow()}
         </div>
       {:else if dest.kind === 'scenes'}
         <div class="dcard">
@@ -730,6 +740,7 @@
                     onclick={() => ctl.takeScene(C.SCENE_PREV)}>{t('ctl.scene_prev')}</button>
           </div>
           {@render momentRow()}
+          {@render exactRow()}
         </div>
       {:else if dest.kind === 'fn'}
         <div class="dcard">
@@ -740,6 +751,7 @@
             <button class="fn rm" onclick={() => ctl.removePicked()}>{t('ctl.remove_row')}</button>
           </div>
           {@render momentRow()}
+          {@render exactRow()}
         </div>
       {:else if dest.kind === 'mod'}
         <div class="dcard">
@@ -753,6 +765,7 @@
             {/each}
           </div>
           {@render momentRow()}
+          {@render exactRow()}
         </div>
       {:else if dest.kind === 'midi'}
         {@const pc = here && C.isPc(l)}
@@ -776,9 +789,13 @@
             </div>
             {#if !pc}
               <div class="cells">
-                {@render valueCell(lo, `${Math.round(l.off)}`, 0, 127, 1, l.off, setByte('off'))}
-                {@render valueCell(hi, `${Math.round(l.on)}`, 0, 127, 1, l.on, setByte('on'))}
-                {#if C.sweeps(l.key)}
+                {#if !exact}
+                  {@render valueCell(lo, `${Math.round(l.off)}`, 0, 127, 1, l.off, setByte('off'))}
+                {/if}
+                {@render valueCell(exact ? t('ctl.sends') : hi, `${Math.round(l.on)}`, 0, 127, 1, l.on, setByte('on'))}
+                {#if exact}
+                  <!-- no curve: it sends one value -->
+                {:else if C.sweeps(l.key)}
                   {@render curveCell()}
                 {:else}
                   <button class="cell sent" onclick={() => ctl.flipMoment()} disabled={!ctl.momentOk}>
@@ -789,6 +806,7 @@
             {:else if !C.sweeps(l.key)}
               {@render momentRow()}
             {/if}
+            {@render exactRow()}
           {/if}
         </div>
       {/if}
@@ -803,6 +821,43 @@
       <span class="st"><b>{t(hd ? 'ctl.moment' : 'ctl.now')}</b><small>{t(hd ? 'ctl.moment_sub' : 'ctl.now_sub')}</small></span>
       <i class="toggle" class:on={l.when === C.MOMENT}></i>
     </button>
+  {/if}
+{/snippet}
+
+<!-- a MIDI CC's screen: the value its picked action (none picked: all of them) acts at -->
+{#snippet ccValue()}
+  {@const v = ctl.ccValue}
+  {@const old = !studio.canExact && typeof v !== 'number'}
+  <div class="ccvalue">
+    <span class="klabel">{t('ctl.exact_value')}</span>
+    <div class="segs wide" role="radiogroup" aria-label={t('ctl.exact_value')}>
+      <button role="radio" aria-checked={v === null} class:on={v === null} disabled={v === 'several'}
+              onclick={() => ctl.setCcValue(null)}>{t('ctl.value_all')}</button>
+      <button role="radio" aria-checked={typeof v === 'number'} class:on={typeof v === 'number'} disabled={old || v === 'several'}
+              onclick={() => { if (typeof v !== 'number') ctl.setCcValue(127); }}>{t('ctl.value_one')}</button>
+    </div>
+    {#if typeof v === 'number'}
+      <div class="cells">{@render valueCell(t('ctl.exact_value'), `${v}`, 0, 127, 1, v, (n) => ctl.setCcValue(n))}</div>
+    {:else if v === 'several'}
+      <p class="hint">{t('ctl.value_several')}</p>
+    {:else if old}
+      <p class="hint">{t('ctl.value_old')}</p>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- a MIDI CC's action: at every value of the CC, or only at the one set here -->
+{#snippet exactRow()}
+  {#if l && here && C.isMidi(l.key) && (studio.canExact || exact)}
+    <button class="srow" role="switch" aria-checked={exact} onclick={() => ctl.flipExact()}>
+      <span class="st"><b>{t('ctl.exact')}</b><small>{t('ctl.exact_sub')}</small></span>
+      <i class="toggle" class:on={exact}></i>
+    </button>
+    {#if exact}
+      <div class="cells">
+        {@render valueCell(t('ctl.exact_value'), `${l.curve}`, 0, 127, 1, l.curve, (v) => ctl.setExactValue(v))}
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
@@ -1102,6 +1157,10 @@
   .toggle.on { background: var(--accent-bg); }
   .toggle.on::after { transform: translateX(18px); background: var(--accent); }
   .cells { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ccvalue { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .ccvalue .klabel { flex: none; }
+  .ccvalue .segs { background: var(--raised); }
+  .ccvalue .segs button:disabled { opacity: 0.5; cursor: default; }
   .cell {
     flex: 1 1 150px; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border-radius: 12px;
     background: var(--surface); text-align: left;

@@ -276,5 +276,19 @@
   "studio.ctl.back_key": "Volver a {k}",
   "studio.ctl.fn_eq_n": "Perfil de EQ {n}",
   "studio.ctl.fn_eq_next": "Perfil de EQ +",
-  "studio.ctl.fn_eq_prev": "Perfil de EQ −"
+  "studio.ctl.fn_eq_prev": "Perfil de EQ −",
+  "studio.ctl.exact": "Solo con un valor",
+  "studio.ctl.exact_sub": "Solo actúa cuando el CC llega con ese valor",
+  "studio.ctl.exact_value": "Valor del CC",
+  "studio.ctl.value_all": "Todos los valores",
+  "studio.ctl.value_one": "Un valor",
+  "studio.ctl.value_several": "Las acciones tienen valores distintos: abre una para cambiar el suyo",
+  "studio.ctl.value_old": "El pedal necesita un firmware más nuevo para elegir el valor del CC",
+  "studio.ctl.sets": "Pone",
+  "studio.ctl.sends": "Envía",
+  "studio.ctl.off_at": "Se apaga cada vez que llega ese valor",
+  "studio.ctl.flip_at": "Se invierte cada vez que llega ese valor",
+  "studio.ctl.midi_at": "Se envía cada vez que llega ese valor.",
+  "studio.ctl.exact_on": "enciende",
+  "studio.ctl.exact_off": "apaga"
 }

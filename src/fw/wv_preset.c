@@ -109,7 +109,9 @@ static int controls_equal(const struct preset_controls *a, const struct preset_c
    per key), which older firmware stops before as well, then each key's auto off (a byte per key, an index of
    ALT_AUTO_SECONDS; older firmware stops before it, older presets leave it 0 = never). An alternate function's
    link (CF_ALT) has when + WHEN_ALT: firmware from before it drops such a link (its when is out of range), so the
-   key keeps its first function there. The largest chunk is WVP_CONTROLS_MAX bytes. */
+   key keeps its first function there. In the same way a MIDI key's link for one value of its CC has when CW_VALUE
+   and the value in curve's byte: older firmware drops it instead of running it at every value. The largest chunk is
+   WVP_CONTROLS_MAX bytes. */
 #define WHEN_ALT 0x80
 static void encode_controls(struct writer *w, const struct preset_controls *c)
 {
@@ -429,7 +431,10 @@ static int decode_controls(const uint8_t *b, unsigned n, struct preset_controls 
         if (CK_SWEEPS(l.key) || l.action == CA_MIDI) {
             if (at + 2 > n)
                 return 0;
-            l.curve = b[at] < CC_COUNT ? b[at] : CC_LINEAR;
+            if (l.when == CW_VALUE)             /* the CC's value; one past 127 never comes: dropped below */
+                l.curve = b[at];
+            else
+                l.curve = b[at] < CC_COUNT ? b[at] : CC_LINEAR;
             l.flags = b[at + 1];
             at += 2;
         }
@@ -444,7 +449,8 @@ static int decode_controls(const uint8_t *b, unsigned n, struct preset_controls 
         int midi_ok = l.action == CA_MIDI && l.slot >= 0 && l.slot < 16 && l.arg < 128 && l.off >= 0.0f &&
                       l.off <= 127.0f && l.on >= 0.0f && l.on <= 127.0f;
         int mod_ok = l.action == CA_MOD && l.arg < MOD_COUNT && !CK_IS_MOD(l.key);
-        if (CK_VALID(l.key) && l.action > CA_NONE && l.action < CA_COUNT && l.when <= CW_MOMENT &&
+        int when_ok = l.when <= CW_MOMENT || (l.when == CW_VALUE && CK_IS_MIDI(l.key) && l.curve < 128);
+        if (CK_VALID(l.key) && l.action > CA_NONE && l.action < CA_COUNT && when_ok &&
             (l.action == CA_FN || l.action == CA_SCENE || l.action == CA_NOTHING || midi_ok || mod_ok ||
              (l.action != CA_MIDI && l.action != CA_MOD && l.slot >= 0 && l.slot < PRESET_SLOTS)) &&
             (l.action != CA_PARAM || (l.flags & CF_ORDER) || l.arg < PRESET_KNOBS))

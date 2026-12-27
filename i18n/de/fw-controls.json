@@ -176,5 +176,9 @@
   "fw.ctlkey.is_on": "%s an",
   "fw.ctlkey.is_off": "%s aus",
   "fw.fs.alt_on": "%s: Zweitfunktion",
-  "fw.fs.alt_off": "%s: Hauptfunktion"
+  "fw.fs.alt_off": "%s: Hauptfunktion",
+  "fw.ctlkey.exact_on": "an",
+  "fw.ctlkey.exact_off": "aus",
+  "fw.ctlkey.value_all": "Alle",
+  "fw.ctlkey.value_several": "Mehrere"
 }

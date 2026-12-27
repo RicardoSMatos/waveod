@@ -149,8 +149,12 @@ int control_gates(const struct rig *r, int key, int mode);
 void control_exp(struct rig *r, int key, float pos, uint32_t now);
 
 /* MIDI control change cc (CK_MIDI_CC_OK) at value 0..127 received: its links act (CK_MIDI in preset_format.h); the
-   functions and scenes among them go to run. Returns how many acted (0: the CC keeps its fixed meaning). */
+   functions and scenes among them go to run. A link for one value (CONTROL_EXACT) acts each time that value arrives
+   and at no other. Returns how many acted. */
 int control_midi(struct rig *r, int cc, int value, control_run_fn run, void *ctx);
+
+/* MIDI key link l acts only at `value` of its CC, or (value < 0) at every value again, along a straight curve. */
+void control_set_exact(struct control *l, int value);
 
 /* Auto blocks of pedals left at the heel for AUTO_OFF_MS go off. Returns 1 when one did. */
 int control_exp_tick(struct rig *r, uint32_t now);
@@ -199,11 +203,12 @@ int control_holds(const struct control *l);
 
 /* The assign screen's block links (a footswitch: its press group, or held its long press, in stomp mode; the toe
    switch, the pedals, the external footswitches and MIDI: every mode, pressed). control_find_block: the preset's
-   first link of key switching slot there (hold: the long press one), or -1. control_add_block: a new one at the end
+   first link of key switching slot there (hold: the long press one; a MIDI key's link for one value of its CC only when
+   that is `value`), or -1. control_add_block: a new one at the end
    of the table (a pedal: on when it moves; a key playing its second function: that function's), keep = the group's
    global links copied in first (control_own_group) so the key goes on doing them too; its index, or -1 (a full
    table, no block there: nothing written). */
-int control_find_block(const struct rig *r, int key, int slot, int hold);
+int control_find_block(const struct rig *r, int key, int slot, int hold, int value);
 int control_add_block(struct rig *r, int key, int hold, int slot, int keep);
 
 /* control_add_param with the group's global links copied in first (control_own_group, the first function's), all or

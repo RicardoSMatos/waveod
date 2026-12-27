@@ -176,5 +176,9 @@
   "fw.ctlkey.is_on": "%s acceso",
   "fw.ctlkey.is_off": "%s spento",
   "fw.fs.alt_on": "%s: seconda funzione",
-  "fw.fs.alt_off": "%s: prima funzione"
+  "fw.fs.alt_off": "%s: prima funzione",
+  "fw.ctlkey.exact_on": "acceso",
+  "fw.ctlkey.exact_off": "spento",
+  "fw.ctlkey.value_all": "Tutti",
+  "fw.ctlkey.value_several": "Vari"
 }

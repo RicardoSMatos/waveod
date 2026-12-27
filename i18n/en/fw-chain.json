@@ -236,5 +236,15 @@
   "fw.target.curve_slow": "Slow",
   "fw.target.curve_fast": "Fast",
   "fw.target.program": "Program",
-  "fw.target.channel_s": "Channel"
+  "fw.target.channel_s": "Channel",
+  "fw.target.exact": "Only at one value",
+  "fw.target.exact_sub": "Acts only when the CC arrives with that value",
+  "fw.target.exact_value": "CC value",
+  "fw.target.sets": "Sets",
+  "fw.target.sends": "Sends",
+  "fw.target.on_cc": "On from 64 up, off below",
+  "fw.target.on_at": "Turns on each time that value arrives",
+  "fw.target.off_at": "Turns off each time that value arrives",
+  "fw.target.flip_at": "Flips each time that value arrives",
+  "fw.target.midi_at": "Sent each time that value arrives."
 }

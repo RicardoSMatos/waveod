@@ -236,5 +236,15 @@
   "fw.target.curve_slow": "Langsam",
   "fw.target.curve_fast": "Schnell",
   "fw.target.program": "Programm",
-  "fw.target.channel_s": "Kanal"
+  "fw.target.channel_s": "Kanal",
+  "fw.target.exact": "Nur bei einem Wert",
+  "fw.target.exact_sub": "Wirkt nur, wenn der CC mit diesem Wert kommt",
+  "fw.target.exact_value": "CC-Wert",
+  "fw.target.sets": "Setzt auf",
+  "fw.target.sends": "Sendet",
+  "fw.target.on_cc": "An ab 64, darunter aus",
+  "fw.target.on_at": "Geht an, sobald dieser Wert kommt",
+  "fw.target.off_at": "Geht aus, sobald dieser Wert kommt",
+  "fw.target.flip_at": "Schaltet um, sobald dieser Wert kommt",
+  "fw.target.midi_at": "Wird gesendet, sobald dieser Wert kommt."
 }

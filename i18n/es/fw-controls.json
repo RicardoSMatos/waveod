@@ -176,5 +176,9 @@
   "fw.ctlkey.is_on": "%s encendido",
   "fw.ctlkey.is_off": "%s apagado",
   "fw.fs.alt_on": "%s: segunda función",
-  "fw.fs.alt_off": "%s: primera función"
+  "fw.fs.alt_off": "%s: primera función",
+  "fw.ctlkey.exact_on": "enciende",
+  "fw.ctlkey.exact_off": "apaga",
+  "fw.ctlkey.value_all": "Todos",
+  "fw.ctlkey.value_several": "Varios"
 }

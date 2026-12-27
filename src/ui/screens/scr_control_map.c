@@ -320,6 +320,8 @@ static void link_words(struct ui_ctx *ui, const struct control *l, char *out, un
     }
     if (l->when == CW_HOLD && !CK_SWEEPS(l->key))
         lv_snprintf(out, size, T(MSG_CTLMAP_HOLD), what);
+    else if (CONTROL_EXACT(l))                          /* a CC's link for one value */
+        lv_snprintf(out, size, "= %d \xC2\xB7 %s", l->curve, what);
     else
         lv_snprintf(out, size, "%s", what);
 }

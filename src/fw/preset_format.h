@@ -181,14 +181,20 @@ enum control_key {
 /* A MIDI control change received, CK_MIDI + its number (every mode, like the pedals): a parameter or a MIDI out link
    follows its value (0..127 as heel..toe), a block is on from 64 up (arg 1: off), the rest run from 64 up. A CC with
    links in the preset does that instead of its fixed meaning (ui/midi_control.c). Not bank select (0) and the tempo
-   pair (68 / 69). */
+   pair (68 / 69). A link with CW_VALUE acts only when the CC arrives with one exact value (CONTROL_EXACT). */
 #define CK_MIDI 0x80
 #define CK_IS_MIDI(k) ((k) >= CK_MIDI)
 #define CK_MIDI_CC_OK(cc) ((cc) > 0 && (cc) < 128 && (cc) != 68 && (cc) != 69)
 #define CK_VALID(k) ((k) < CK_COUNT || (CK_IS_MIDI(k) && CK_MIDI_CC_OK((k) - CK_MIDI)))
 #define CK_SWEEPS(k) (CK_IS_PEDAL(k) || CK_IS_MIDI(k) || CK_IS_MOD(k))    /* a position, not a press: values heel..toe, a curve */
 enum control_mode { CM_PRESET = 1, CM_STOMP = 2, CM_SCENE = 4, CM_ALL = 7 };   /* bits */
-enum control_when { CW_PRESS, CW_HOLD, CW_MOMENT };    /* released (not held) / held / while down */
+enum control_when {
+    CW_PRESS, CW_HOLD, CW_MOMENT,           /* released (not held) / held / while down */
+    CW_VALUE                                /* MIDI keys only: the CC received with the value in `curve`, 0..127, each
+                                               time it arrives; the other values do nothing. A block goes on (arg:
+                                               off, or flips), a parameter to `on`, a MIDI out CC sends `on`, the
+                                               rest run. Firmware from before it drops such a link. */
+};
 enum control_action {
     CA_NONE,
     CA_FN,                                  /* arg = enum fs_function (tuner, tap, presets, looper...) */
@@ -222,10 +228,13 @@ struct control {
     uint8_t action;                         /* enum control_action */
     int8_t slot;
     uint8_t arg;
-    uint8_t curve;                          /* pedals and MIDI keys: enum control_curve */
+    uint8_t curve;                          /* pedals and MIDI keys: enum control_curve; CW_VALUE: the CC's value */
     uint8_t flags;                          /* CF_ORDER, CF_PC, CF_ALT */
     float off, on;                          /* CA_PARAM, CA_MIDI */
 };
+
+/* a MIDI key's link that waits for one value of its CC (l->curve) */
+#define CONTROL_EXACT(l) ((l)->when == CW_VALUE)
 
 enum control_curve { CC_LINEAR, CC_SLOW, CC_FAST, CC_COUNT };   /* slow: fine near the heel; fast: near the toe */
 #define CF_ORDER 1                          /* CA_PARAM: arg is the parameter in library order (converted EXP targets) */

@@ -793,7 +793,10 @@ static void trig_rest(const struct control *l, char *out, unsigned size)
     if (l->key < CK_TOE && l->modes != CM_ALL)
         mode = T(l->modes & CM_STOMP ? MSG_TOP_PILL_STOMP : l->modes & CM_SCENE ? MSG_TOP_PILL_SCENES :
                                                                                 MSG_TOP_PILL_PRESET);
-    lv_snprintf(out, size, "%s%s%s", when, when[0] && mode[0] ? " \xC2\xB7 " : "", mode);
+    if (CONTROL_EXACT(l))                           /* a MIDI CC's link for one value: a tap at it */
+        lv_snprintf(out, size, "= %d", l->curve);
+    else
+        lv_snprintf(out, size, "%s%s%s", when, when[0] && mode[0] ? " \xC2\xB7 " : "", mode);
 }
 
 /* ---------------------------------------------------------------- the drawing */

@@ -176,5 +176,9 @@
   "fw.ctlkey.is_on": "%s is on",
   "fw.ctlkey.is_off": "%s is off",
   "fw.fs.alt_on": "%s: second function",
-  "fw.fs.alt_off": "%s: first function"
+  "fw.fs.alt_off": "%s: first function",
+  "fw.ctlkey.exact_on": "on",
+  "fw.ctlkey.exact_off": "off",
+  "fw.ctlkey.value_all": "All",
+  "fw.ctlkey.value_several": "Several"
 }

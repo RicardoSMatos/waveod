@@ -17,6 +17,8 @@ export const FOOTSWITCH_KEYS = 6;
 // modes (bits), when, actions, curves, flags
 export const PRESET = 1, STOMP = 2, SCENE = 4, ALL = 7;
 export const PRESS = 0, HOLD = 1, MOMENT = 2;
+/** a MIDI CC's link that acts only when the CC arrives with one value, kept in `curve` (0-127; protocol 30) */
+export const VALUE = 3;
 export const NONE = 0, FN = 1, BLOCK = 2, PARAM = 3, SCENE_ACT = 4, MIDI = 5, NOTHING = 6;
 /** triggers ADSR modulator arg (slot -1; the preset's table only) */
 export const MOD_TRIG = 7;
@@ -100,6 +102,17 @@ export function keyTitle(key: number): string {
   return keyName(key);
 }
 export const isPc = (l: CtlLink) => l.action === MIDI && !!(l.flags & CF_PC);
+/** the link waits for one value of its MIDI CC (CONTROL_EXACT) */
+export const isExact = (l: CtlLink) => l.when === VALUE;
+/** a MIDI CC's link acts at `value` of the CC only, or (null) at every value again (control_set_exact) */
+export function setExact(l: CtlLink, value: number | null) {
+  l.when = value === null ? PRESS : VALUE;
+  l.curve = value === null ? LINEAR : Math.max(0, Math.min(127, Math.round(value)));
+}
+/** the curve's byte in range (a link for one value keeps the CC's value there) */
+export function fixCurve(l: CtlLink) {
+  if (!isExact(l) && l.curve > FAST) l.curve = LINEAR;
+}
 /** a link may be in the global table: nothing tied to a preset's blocks */
 export const globalOk = (l: CtlLink) => l.action === FN || l.action === SCENE_ACT || l.action === MIDI;
 
@@ -309,7 +322,7 @@ export const sceneText = (arg: number, names?: string[]) =>
     : sceneName(arg, names) ? t('ctl.scene_named_w', { n: arg + 1, name: sceneName(arg, names) }) : t('ctl.scene_n', { n: arg + 1 });
 
 export const blockChoiceText = (l: CtlLink) =>
-  t(isPedal(l.key) ? (l.arg ? 'ctl.on_move' : 'ctl.with_group')
+  t(isExact(l) && l.arg !== CB_TOGGLE ? (l.arg ? 'ctl.exact_off' : 'ctl.exact_on') : isPedal(l.key) ? (l.arg ? 'ctl.on_move' : 'ctl.with_group')
     : l.arg === CB_TOGGLE ? 'ctl.block_flip' : l.arg ? 'ctl.block_off' : 'ctl.block_on');
 
 /** a modulator named as the pedal's chips name it: "MOD 1" (mod: 0-3) */
@@ -321,24 +334,33 @@ export function trigText(mod: number, mods?: ModSettings[] | null): string {
   return `${modWord(mod)} · ${MOD_TYPES.find((x) => x.id === ty)?.short ?? 'ADSR'}`;
 }
 
+/** "= 5 · " before what a link does at one value of its CC only */
+const exactMark = (l: CtlLink) => (isExact(l) ? `= ${l.curve} · ` : '');
+/** a curve after the values (linear is not written) */
+const curveWords = (l: CtlLink) =>
+  sweeps(l.key) && !isExact(l) && l.curve !== LINEAR ? ` · ${t(CURVE_WORDS[l.curve % 3])}` : '';
+/** a knob's two values, or the one a link for one value sets */
+const paramValues = (l: CtlLink, p: CtlParam) =>
+  isExact(l) ? paramFmt(p, l.on) : `${paramFmt(p, l.off)} » ${paramFmt(p, l.on)}`;
+
 /** what a link does (controls.link_text); mods: the preset's modulators (a trigger names its modulator's type) */
-export function linkText(l: CtlLink, blocks: CtlBlock[], scenes?: string[], mods?: ModSettings[] | null): string {
+export const linkText = (l: CtlLink, blocks: CtlBlock[], scenes?: string[], mods?: ModSettings[] | null): string =>
+  exactMark(l) + doesText(l, blocks, scenes, mods);
+
+function doesText(l: CtlLink, blocks: CtlBlock[], scenes?: string[], mods?: ModSettings[] | null): string {
   const blk = blockOf(blocks, l.slot);
   const bname = blk ? blk.name : t('ctl.block_n', { n: l.slot + 1 });
   if (l.action === BLOCK) return `${bname} · ${blockChoiceText(l)}`;
   if (l.action === PARAM) {
     const p = linkParam(l, blocks);
     if (!p) return `${bname} · ${t('ctl.param_unknown')}`;
-    let text = `${bname} · ${p.name} ${paramFmt(p, l.off)} » ${paramFmt(p, l.on)}`;
-    if (sweeps(l.key) && l.curve !== LINEAR) text += ` · ${t(CURVE_WORDS[l.curve % 3])}`;
-    return text;
+    return `${bname} · ${p.name} ${paramValues(l, p)}${curveWords(l)}`;
   }
   if (l.action === SCENE_ACT) return sceneText(l.arg, scenes);
   if (l.action === MIDI) {
     if (isPc(l)) return t('ctl.midi_pc', { n: l.arg, ch: (l.slot & 15) + 1 });
-    let text = t('ctl.midi_cc', { n: l.arg, off: Math.round(l.off), on: Math.round(l.on), ch: (l.slot & 15) + 1 });
-    if (sweeps(l.key) && l.curve !== LINEAR) text += ` · ${t(CURVE_WORDS[l.curve % 3])}`;
-    return text;
+    if (isExact(l)) return `MIDI CC ${l.arg} ${Math.round(l.on)} · ${t('ctl.ch_n', { n: (l.slot & 15) + 1 })}`;
+    return t('ctl.midi_cc', { n: l.arg, off: Math.round(l.off), on: Math.round(l.on), ch: (l.slot & 15) + 1 }) + curveWords(l);
   }
   if (l.action === NOTHING) return t('ctl.nothing');
   if (l.action === MOD_TRIG) return trigText(l.arg, mods);
@@ -356,13 +378,13 @@ export function chipWords(l: CtlLink, blocks: CtlBlock[], scenes?: string[], mod
   } else if (l.action === PARAM) {
     const p = linkParam(l, blocks);
     name = p ? p.name : blk ? blk.name : t('ctl.block_n', { n: l.slot + 1 });
-    if (p) what = `${paramFmt(p, l.off)} » ${paramFmt(p, l.on)}` + (sweeps(l.key) && l.curve !== LINEAR ? ` · ${t(CURVE_WORDS[l.curve % 3])}` : '');
+    if (p) what = paramValues(l, p) + curveWords(l);
   } else if (l.action === SCENE_ACT) {
     name = l.arg < SCENE_COUNT ? sceneName(l.arg, scenes) || t('ctl.scene_n', { n: l.arg + 1 }) : sceneText(l.arg);
   } else if (l.action === MIDI) {
     name = `MIDI ${isPc(l) ? 'PC' : 'CC'} ${l.arg}`;
     const ch = t('ctl.ch_n', { n: (l.slot & 15) + 1 });
-    what = isPc(l) ? ch : `${Math.round(l.off)} » ${Math.round(l.on)} · ${ch}`;
+    what = isPc(l) ? ch : isExact(l) ? `${Math.round(l.on)} · ${ch}` : `${Math.round(l.off)} » ${Math.round(l.on)} · ${ch}`;
   } else if (l.action === MOD_TRIG) {
     name = modWord(l.arg);
     what = MOD_TYPES.find((x) => x.id === (mods?.[l.arg & 3]?.type ?? 'adsr'))?.short ?? '';
@@ -371,6 +393,7 @@ export function chipWords(l: CtlLink, blocks: CtlBlock[], scenes?: string[], mod
   } else {
     name = l.arg ? fnName(l.arg) : '–';
   }
+  if (isExact(l)) what = `= ${l.curve}${what ? ` · ${what}` : ''}`;
   if (l.when === MOMENT && !sweeps(l.key)) what = t(holdsDown(l) ? 'ctl.w_while_held' : 'ctl.w_right_away');
   return { name, what };
 }
@@ -383,13 +406,16 @@ export const holdsDown = (l: CtlLink) =>
   l.action === BLOCK || l.action === PARAM || (l.action === MIDI && !(l.flags & CF_PC)) || l.action === MOD_TRIG;
 
 /** a link in a word or two (controls.brief) */
-export function brief(l: CtlLink, blocks: CtlBlock[], mods?: ModSettings[] | null): string {
+export const brief = (l: CtlLink, blocks: CtlBlock[], mods?: ModSettings[] | null): string =>
+  exactMark(l) + briefText(l, blocks, mods);
+
+function briefText(l: CtlLink, blocks: CtlBlock[], mods?: ModSettings[] | null): string {
   const blk = blockOf(blocks, l.slot);
   if (l.action === BLOCK) return blk ? blk.name : '?';
   if (l.action === PARAM) return linkParam(l, blocks)?.name ?? '?';
   if (l.action === MIDI) return `» ${isPc(l) ? 'PC' : 'CC'} ${l.arg}`;
   if (l.action === MOD_TRIG) return modWord(l.arg);
-  return linkText(l, blocks, undefined, mods);
+  return doesText(l, blocks, undefined, mods);
 }
 
 /** a footswitch that holds an ADSR's gate in `mode` (model/control.c control_gates): a while-down trigger in its

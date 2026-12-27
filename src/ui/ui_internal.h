@@ -78,6 +78,9 @@ struct ui_ctx {
     int preset_cursor;              /* presets list: the preset under the cursor (its bank: the footswitches') */
     ui_learn_fn learned;            /* learning (ui_learn): footswitches and pedals go here instead of acting */
     ui_learn_fn learned_cc;         /* listening for a MIDI CC (ui_learn_cc): footswitches and pedals keep acting */
+    uint8_t last_cc, last_cc_value; /* the last MIDI CC received (0 = none yet) and its value; a 0 after another value of
+                                       that CC is a button let go, and leaves the value it was pressed with */
+    uint8_t cc_value;               /* the value of the MIDI CC being received, whatever it is */
 
     uint32_t rev;                   /* bumped on every model change; screens redraw when it moves */
 };

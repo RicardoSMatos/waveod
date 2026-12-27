@@ -734,6 +734,173 @@ static void test_midi_links(void)
     sent(b);
 }
 
+/* a CC's link as every version before CW_VALUE wrote it: every value of the CC acts, after loading too */
+static void test_midi_every_value(void)
+{
+    static struct rig r;
+    static struct preset q;
+    static uint8_t buf[4096];
+    memset(&r, 0, sizeof r);
+    rig_init(&r, RIG_AVOID_NONE);
+    rig_load(&r, 0);
+    int slot = 0;
+    while (slot < PRESET_SLOTS - 1 && !rig_slot_used(&r, slot))
+        slot++;
+    struct preset_controls *c = &r.preset.controls;
+    for (int curve = 0; curve < CC_COUNT; curve++) {
+        struct control l = { .key = CK_MIDI + 20, .modes = CM_ALL, .action = CA_BLOCK, .slot = (int8_t)slot,
+                             .curve = (uint8_t)curve };
+        c->count = 0;
+        preset_control_add(c, &l);
+        int n = wvp_encode(&r.preset, buf, sizeof buf);
+        CHECK(n > 0 && wvp_decode(buf, (unsigned)n, &q) == 0 && q.controls.count == 1 &&
+              q.controls.c[0].when == CW_PRESS && q.controls.c[0].curve == curve && !CONTROL_EXACT(&q.controls.c[0]),
+              "an old CC link of curve %d loads as it was", curve);
+        *c = q.controls;
+        int acted = 0, right = 0;
+        for (int v = 0; v < 128; v++) {
+            rig_set_on(&r, slot, v < 64);
+            acted += control_midi(&r, 20, v, run, 0);
+            right += (r.preset.slot[slot].on != 0) == (v >= 64);
+        }
+        CHECK(acted == 128 && right == 128, "it acts at every value: %d, right %d of 128", acted, right);
+    }
+}
+
+/* a MIDI CC's links for one value (CW_VALUE): they act each time that value arrives and at no other, beside links that
+   follow the CC; the format keeps the value, an older firmware (when <= CW_MOMENT) drops the link */
+static void test_midi_exact(void)
+{
+    static struct rig r;
+    uint8_t b[64];
+    memset(&r, 0, sizeof r);
+    rig_init(&r, RIG_AVOID_NONE);
+    rig_load(&r, 0);
+    sent(b);
+    int slot = -1;
+    for (int i = 0; i < PRESET_SLOTS && slot < 0; i++)
+        if (rig_slot_used(&r, i))
+            slot = i;
+    CHECK(slot >= 0, "a block to switch (%d)", slot);
+    struct preset_controls *c = &r.preset.controls;
+    c->count = 0;
+
+    struct control on = { .key = CK_MIDI + 20, .modes = CM_ALL, .action = CA_BLOCK, .slot = (int8_t)slot };
+    struct control off = on, scene = on;
+    control_set_exact(&on, 5);
+    control_set_exact(&off, 100);
+    off.arg = CB_REVERSED;
+    control_set_exact(&scene, 0);
+    scene.action = CA_SCENE;
+    scene.slot = -1;
+    scene.arg = 2;
+    preset_control_add(c, &on);
+    preset_control_add(c, &off);
+    preset_control_add(c, &scene);
+    rig_set_on(&r, slot, 0);
+    int before = runs;
+    int others = 0;
+    for (int v = 0; v < 128; v++)
+        if (v != 0 && v != 5 && v != 100)
+            others += control_midi(&r, 20, v, run, 0);
+    CHECK(others == 0 && !r.preset.slot[slot].on && runs == before, "CC 20 at the other 125 values: nothing");
+    CHECK(control_midi(&r, 20, 5, run, 0) == 1 && r.preset.slot[slot].on, "CC 20 = 5: the block on");
+    control_midi(&r, 20, 5, run, 0);
+    CHECK(r.preset.slot[slot].on, "= 5 again: still on");
+    CHECK(control_midi(&r, 20, 100, run, 0) == 1 && !r.preset.slot[slot].on, "= 100: off");
+    CHECK(control_midi(&r, 20, 0, run, 0) == 1 && runs == before + 1, "= 0: the scene, once");
+    CHECK(control_midi(&r, 21, 5, run, 0) == 0, "another CC at 5: nothing");
+
+    /* the assign screen's search: a link for one value is found by that value only, one that follows the CC by any */
+    int key = CK_MIDI + 20;
+    CHECK(control_find_block(&r, key, slot, 0, 5) == 0 && control_find_block(&r, key, slot, 0, 100) == 1 &&
+          control_find_block(&r, key, slot, 0, 9) < 0, "found at 5 and at 100, not at 9");
+    struct control every = { .key = (uint8_t)key, .modes = CM_ALL, .action = CA_BLOCK, .slot = (int8_t)slot };
+    preset_control_add(c, &every);
+    CHECK(control_find_block(&r, key, slot, 0, 9) == 3, "one that follows the CC: at 9 too");
+    c->count--;
+
+    c->c[0].arg = CB_TOGGLE;
+    control_midi(&r, 20, 5, run, 0);
+    int first = r.preset.slot[slot].on;
+    control_midi(&r, 20, 6, run, 0);
+    control_midi(&r, 20, 5, run, 0);
+    CHECK(first && !r.preset.slot[slot].on, "a toggle flips at each 5");
+
+    /* a MIDI out: the one value, every time; a program change; beside a link that follows every value */
+    c->count = 0;
+    struct control cc = { .key = CK_MIDI + 20, .modes = CM_ALL };
+    struct control pc = cc, follow = cc;
+    control_set_midi(&cc, 0);
+    cc.arg = 30;
+    cc.on = 77.0f;
+    control_set_exact(&cc, 64);
+    control_set_midi(&pc, 1);
+    pc.arg = 9;
+    control_set_exact(&pc, 3);
+    control_set_midi(&follow, 0);
+    follow.arg = 31;
+    preset_control_add(c, &cc);
+    preset_control_add(c, &pc);
+    CHECK(control_midi(&r, 20, 127, run, 0) == 0 && sent(b) == 0, "= 127: nothing sent");
+    control_midi(&r, 20, 64, run, 0);
+    int n = sent(b);
+    control_midi(&r, 20, 64, run, 0);
+    CHECK(n == 3 && b[1] == 30 && b[2] == 77 && sent(b) == 3, "= 64: CC 30 at 77, each time");
+    control_midi(&r, 20, 3, run, 0);
+    CHECK(sent(b) == 2 && b[0] == 0xC0 && b[1] == 9, "= 3: program change 9");
+    preset_control_add(c, &follow);
+    CHECK(control_midi(&r, 20, 10, run, 0) == 1 && sent(b) == 3 && b[1] == 31 && b[2] == 10,
+          "beside them, a link that follows the CC");
+
+    /* a parameter glides to its value; at the others it stays */
+    int pslot = -1, k = -1;
+    struct rig_param p;
+    for (int i = 0; i < PRESET_SLOTS && k < 0; i++)
+        for (int j = 0; rig_slot_used(&r, i) && j < rig_param_count(&r, i) && k < 0; j++)
+            if (rig_param(&r, i, j, &p) == 0 && p.def.idx < PRESET_KNOBS && p.def.max > p.def.min)
+                pslot = i, k = j;
+    CHECK(k >= 0, "a parameter to move");
+    c->count = 0;
+    int at = control_add_param(&r, CK_MIDI + 20, CM_ALL, CW_PRESS, pslot, k);
+    CHECK(at == 0, "its link");
+    control_set_exact(&c->c[0], 40);
+    int knob = control_knob(&r, &c->c[0]);
+    c->c[0].on = p.def.min;
+    control_midi(&r, 20, 40, run, 0);
+    float low = r.preset.slot[pslot].knobs[knob];
+    c->c[0].on = p.def.max;
+    control_midi(&r, 20, 41, run, 0);
+    float same = r.preset.slot[pslot].knobs[knob];
+    control_midi(&r, 20, 40, run, 0);
+    CHECK(low == p.def.min && same == low && r.preset.slot[pslot].knobs[knob] == p.def.max,
+          "a knob set at = 40 only (%g, %g, %g)", (double)low, (double)same, (double)r.preset.slot[pslot].knobs[knob]);
+
+    /* the format: the value kept, also over the curves' range; not on a footswitch, not past 127 */
+    c->count = 0;
+    preset_control_add(c, &on);
+    preset_control_add(c, &cc);
+    preset_control_add(c, &follow);
+    c->c[2].curve = CC_SLOW;
+    struct control bad = on;
+    bad.curve = 128;
+    preset_control_add(c, &bad);
+    bad = on;
+    bad.key = CK_A;
+    preset_control_add(c, &bad);
+    static uint8_t buf[4096];
+    static struct preset q;
+    int len = wvp_encode(&r.preset, buf, sizeof buf);
+    wvp_decode(buf, (unsigned)len, &q);
+    CHECK(q.controls.count == 3 && CONTROL_EXACT(&q.controls.c[0]) && q.controls.c[0].curve == 5 &&
+          CONTROL_EXACT(&q.controls.c[1]) && q.controls.c[1].curve == 64 && q.controls.c[1].on == 77.0f &&
+          q.controls.c[2].when == CW_PRESS && q.controls.c[2].curve == CC_SLOW,
+          "decoded: %d links, the values kept, the bad ones dropped", q.controls.count);
+    control_set_exact(&q.controls.c[1], -1);
+    CHECK(q.controls.c[1].when == CW_PRESS && q.controls.c[1].curve == CC_LINEAR, "back to every value: linear");
+    sent(b);
+}
+
 /* a footswitch's mode (keymode): FREE plays its links as they are (the CF_ALT ones do nothing); ALTERNATE has two
    functions, the CF_ALT links playing while the key is switched to them (across preset loads), press links only */
 static void test_alt(void)
@@ -1619,10 +1786,10 @@ static void test_assign_links(void)
     CHECK(i == n0 && c->count == n0 + 1 && c->c[i].key == CK_B && c->c[i].modes == CM_STOMP &&
           c->c[i].when == CW_PRESS && c->c[i].action == CA_BLOCK && c->c[i].slot == slot && c->c[i].arg == 0 &&
           c->c[i].flags == 0, "a free key: one block link, stomp mode, pressed");
-    CHECK(control_find_block(&r, CK_B, slot, 0) == i && control_find_block(&r, CK_B, slot, 1) < 0 &&
-          control_find_block(&r, CK_B, slot == 0 ? 1 : 0, 0) < 0, "found again on its press, not on the long press");
+    CHECK(control_find_block(&r, CK_B, slot, 0, 0) == i && control_find_block(&r, CK_B, slot, 1, 0) < 0 &&
+          control_find_block(&r, CK_B, slot == 0 ? 1 : 0, 0, 0) < 0, "found again on its press, not on the long press");
     c->c[i].modes = CM_PRESET;
-    CHECK(control_find_block(&r, CK_B, slot, 0) < 0, "a link out of stomp mode is not the screen's");
+    CHECK(control_find_block(&r, CK_B, slot, 0, 0) < 0, "a link out of stomp mode is not the screen's");
     preset_control_remove(c, i);
 
     /* a key with its own links: nothing copied */
@@ -1664,8 +1831,8 @@ static void test_assign_links(void)
         if (c->c[j].key == CK_C && c->c[j].when == CW_HOLD)
             preset_control_remove(c, j);
     i = control_add_block(&r, CK_C, 1, slot, 1);
-    CHECK(i >= 0 && c->c[i].when == CW_HOLD && c->c[i].modes == CM_STOMP && control_find_block(&r, CK_C, slot, 1) == i &&
-          control_find_block(&r, CK_C, slot, 0) != i, "held: a long press link");
+    CHECK(i >= 0 && c->c[i].when == CW_HOLD && c->c[i].modes == CM_STOMP && control_find_block(&r, CK_C, slot, 1, 0) == i &&
+          control_find_block(&r, CK_C, slot, 0, 0) != i, "held: a long press link");
     preset_control_remove(c, i);
 
     /* the keys of every mode: pressed; a pedal on when it moves */
@@ -1674,8 +1841,8 @@ static void test_assign_links(void)
     for (unsigned e = 0; e < sizeof every / sizeof every[0]; e++) {
         i = control_add_block(&r, every[e], 1, slot, 0);
         ok &= i >= 0 && c->c[i].modes == CM_ALL && c->c[i].when == CW_PRESS &&
-              c->c[i].arg == (CK_IS_PEDAL(every[e]) ? 1 : 0) && control_find_block(&r, every[e], slot, 0) == i &&
-              control_find_block(&r, every[e], slot, 1) == i;
+              c->c[i].arg == (CK_IS_PEDAL(every[e]) ? 1 : 0) && control_find_block(&r, every[e], slot, 0, 0) == i &&
+              control_find_block(&r, every[e], slot, 1, 0) == i;
         if (i >= 0)
             preset_control_remove(c, i);
     }
@@ -1962,6 +2129,8 @@ void test_controls(void)
     test_pedal_response();
     test_block_toggle();
     test_midi_links();
+    test_midi_every_value();
+    test_midi_exact();
     test_global();
     test_alt();
     test_own_group();

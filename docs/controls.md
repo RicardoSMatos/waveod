@@ -277,9 +277,32 @@ A MIDI control change is a key like the pedals, in every mode (not CC 0, bank se
 Its value moves its parameter links and MIDI out CCs (0..127 as heel..toe, along the curve); its blocks are on from
 64 up (TURN BLOCK OFF: off), or, with Toggle on, inverted by each value from 64 up and left alone by lower ones (a
 controller that only ever sends 127 switches at every press); its functions, scenes and program changes run from 64
-up. A CC with links in the
+up. A link can also wait for one exact value (below). A CC with links in the
 preset does that instead of its fixed meaning (the table in the original's MIDI chart, CC 30 for the scenes...),
 for that preset only.
+
+A link of a MIDI CC with Only at one value on (`when` = `CW_VALUE`) acts only when the CC arrives with one value X
+(0..127), each time it arrives: `CC 20 = 5`. The other values do nothing to it, and nothing is undone when they come.
+At X a block goes on (Reversed: off; Toggle: flips), a parameter glides to one value, a MIDI out CC sends one value,
+a program change, a scene or a function runs, an ADSR gets a tap. Several links of one CC can wait for different
+values, beside links that follow all of them, so one CC number can pick between as
+many commands as the table has room for (48 links in all, `CONTROL_MAX`). The fixed
+meaning of a CC is replaced as with any other link: at every value, also those no link waits for.
+
+In the format X is in the byte of `curve` (such a link has no curve) and nothing changes size, so links from before
+it read and play as they did. Firmware from before it (protocol 29) and the original drop a link with that `when`, as
+with a second function's: it never runs at the wrong value there, but a preset saved on that firmware loses it. A
+waveod Studio from before it (0.6.0) drops it too when it saves the controls. The
+Studio offers it to a pedal of protocol 30 on. On the pedal the value starts at the last one received from that CC; a 0 after
+another value is a button let go and does not count.
+
+The CC's own screen has the value too, on the pedal (the `CC value` card, knob 2) and in the Studio: All, as every link
+is unless told otherwise, or one. It is the picked chip's, else that of all the CC's links (Several when they differ:
+nothing is changed then). Before the CC has a link it is what its first one gets; on the pedal, with the cursor on `+`,
+what the next one gets (the card has a `+`).
+
+From a block's assign screen a CC that has links for one value to that block is told by its value: a value one of them
+waits for removes it, another adds a link for that value. The 0 a button sends when let go is not taken for a second press.
 
 A MIDI out link sends on both MIDI outputs (TRS and USB), on its own channel:
 - from a footswitch, a CC is a state like a block: a press flips it (ON value, then OFF), WHILE DOWN holds it at ON
@@ -327,7 +350,7 @@ Nothing here, which opens Same as every preset / Different in this preset / Noth
 the same hint as the pedal's, then Second function, Name and colour and, while the second function is on, Second
 name and colour (Toe switch for expression pedal 1). Opening a
 chip puts the action's destination in place of the map: Blocks (Turn it on and off or Change a knob; a pedal's On
-when it moves / On with this side; Knob, Toggle (a pedal of protocol 28), Only while held, Reversed, the two values and
+when it moves / On with this side; Knob, Toggle (a pedal of protocol 28), Only while held, Reversed, Only at one value (a MIDI CC's, protocol 30), the two values and
 the curve), Scenes,
 Functions, Modulators and MIDI (Send a control change / Send a program change, Controller or Program, Channel,
 Value when off / on, Sent or Curve). As on the pedal, a new action left without a choice goes, and an Every preset

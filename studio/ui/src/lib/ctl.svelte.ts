@@ -341,6 +341,7 @@ class Ctl {
   setKey(key: number) {
     this.deselect();
     this.key = key === C.EXP1B ? C.EXP1A : key;
+    this.firstValue = null;
     this.forget();
   }
 
@@ -510,7 +511,9 @@ class Ctl {
       studio.say(t('ctl.table_full'), 'error');
       return;
     }
-    this.table.links.push(G.newLinkOf(w));
+    const l = G.newLinkOf(w);
+    if (C.isMidi(l.key) && this.firstValue !== null && !this.table.links.some((x) => x.key === l.key)) C.setExact(l, this.firstValue);
+    this.table.links.push(l);
     this.kept[this.keptOf(w)] = [];
     this.extra = this.extra.filter((k) => k !== this.key);
     this.sel = this.table.links.length - 1;
@@ -609,7 +612,7 @@ class Ctl {
     if (!l) return;
     if (l.action === C.PARAM && l.slot === blk.slot && C.linkParam(l, this.blocks)?.knob === p.knob) return;
     C.setParam(l, blk, p, this.knobs[String(blk.slot)]);
-    if (l.curve > C.FAST) l.curve = C.LINEAR;
+    C.fixCurve(l);
   }
 
   takeScene(arg: number) { if (this.link) this.takeSimple(this.link, C.SCENE_ACT, -1, arg); }
@@ -620,13 +623,13 @@ class Ctl {
     const l = this.link;
     if (!l || (l.action === C.MIDI && C.isPc(l) === program)) return;
     C.setMidi(l, program);
-    if (l.curve > C.FAST) l.curve = C.LINEAR;
+    C.fixCurve(l);
   }
 
   private takeSimple(l: CtlLink, action: number, slot: number, arg: number) {
     if (!C.unset(l) && l.action === action && l.arg === arg && (action !== C.BLOCK || l.slot === slot)) return;
     C.setSimple(l, action, slot, arg);
-    if (l.curve > C.FAST) l.curve = C.LINEAR;
+    C.fixCurve(l);
     if (action === C.MOD_TRIG) this.trigger(l, arg);
   }
 
@@ -665,7 +668,46 @@ class Ctl {
     if (l && l.action === C.BLOCK && !C.isPedal(l.key)) l.arg = l.arg ? 0 : 1;
   }
 
-  setCurve(v: number) { if (this.link) this.link.curve = ((v % 3) + 3) % 3; }
+  setCurve(v: number) { if (this.link && !C.isExact(this.link)) this.link.curve = ((v % 3) + 3) % 3; }
+
+  /** Only at one value: a MIDI CC's action acts at one value of the CC, or at every value again */
+  flipExact() {
+    const l = this.link;
+    if (l && C.isMidi(l.key)) C.setExact(l, C.isExact(l) ? null : 127);
+  }
+  setExactValue(v: number) { if (this.link && C.isExact(this.link)) C.setExact(this.link, v); }
+
+  /** the value the first action of a MIDI CC will act at, chosen before it has one (null: every value) */
+  private firstValue = $state<number | null>(null);
+
+  /** what the CC value on a MIDI CC's screen is (scr_controls.c value_shown): the picked action's, else the one all of
+   *  its actions have; null every value, 'several' when they differ */
+  get ccValue(): number | null | 'several' {
+    if (!C.isMidi(this.key)) return null;
+    const of = (l: CtlLink) => (C.isExact(l) ? l.curve : null);
+    if (this.link) return of(this.link);
+    const all = this.items(this.rows[0]).map((it) => of(this.itemLink(it)));
+    if (!all.length) return this.firstValue;
+    return all.every((v) => v === all[0]) ? all[0] : 'several';
+  }
+
+  /** the picked action, else all of the CC's (every preset's ones copied into this preset first), at one value of the
+   *  CC or (null) at every value */
+  setCcValue(v: number | null) {
+    const now = this.ccValue;
+    if (!C.isMidi(this.key) || now === 'several' || now === v) return;
+    if (this.link) {
+      C.setExact(this.link, v);
+      return;
+    }
+    const w = this.rows[0], its = this.items(w);
+    if (!its.length) {
+      this.firstValue = v === null ? null : Math.max(0, Math.min(127, Math.round(v)));
+      return;
+    }
+    if (its[0].global && this.copyGroup(w, its[0].idx) < 0) return;
+    for (const it of this.items(this.rows[0])) C.setExact(this.itemLink(it), v);
+  }
 
   /** the modulator's trigger links (indexes): what starts it */
   triggersOf(mod: number) {
