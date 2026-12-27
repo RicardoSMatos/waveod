@@ -26,9 +26,9 @@ wait:3000 press:CTRL wait:700 tap:60,73 wait:700 tap:150,70 wait:800 shot:07_tar
 wait:3000 press:MENU tap:176,110 press:CTRL wait:700 press:B wait:700 shot:07_link_block press:DOWN wait:700 shot:07_link_question
 # assigning from a knob (Gate 1's Threshold, EXP)
 wait:3000 press:MENU tap:176,110 press:MENU wait:300 press:EXP wait:700 shot:07_link_knob
-# the pedal calibration (Settings, Expression pedals, MENU): pedal half way, then step 1
-wait:3000 press:GLOBAL turn:MENU:3 press:MENU wait:400 pot:EXP1:2000 wait:300 shot:07_cal press:MENU wait:300 pot:EXP1:0 wait:300 shot:07_cal_step
+# the pedal calibration (Settings, Pedals, Pedal 1, MENU): pedal half way, then step 1
+wait:3000 press:GLOBAL turn:K1:4 press:MENU wait:400 pot:EXP1:2000 wait:300 shot:07_cal press:MENU wait:300 pot:EXP1:0 wait:300 shot:07_cal_step
 # the home screen knobs (the Knobs chip of the footswitch map)
 wait:3000 press:CTRL wait:400 tap:217,253 wait:600 shot:07_knobs
-# the actions of every preset: Settings, Controls, MENU
-wait:3000 press:GLOBAL wait:400 turn:MENU:8 press:MENU wait:700 shot:07_global_map
+# the actions of every preset: Settings, Pedals, the last row, MENU
+wait:3000 press:GLOBAL wait:400 turn:K1:4 turn:MENU:5 press:MENU wait:700 shot:07_global_map

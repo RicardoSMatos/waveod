@@ -21,7 +21,7 @@
   "fw.latency_scr.nothing_back": "No volvió nada, ni a -10 dBFS: revisa el cable",
   "fw.latency_scr.preset_blocked": "El preset no dejó pasar nada (¿gate? ¿volumen?)",
   "fw.latency_scr.clipped": "Saturado",
-  "fw.latency_scr.use_line": "Usa la entrada de línea (Ajustes » Entrada y salida)",
+  "fw.latency_scr.use_line": "Usa la entrada de línea (Ajustes » Audio)",
   "fw.latency_scr.cancelled": "Cancelado",
   "fw.latency_scr.buffers": "Buffers %d · %s ms",
   "fw.latency_scr.converters": "Conversores %s · %s ms",

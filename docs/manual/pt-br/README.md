@@ -37,9 +37,9 @@ duas línguas:
 | `Looper`, `Drums`, `Capture` | Looper, Bateria, Captura |
 | `Listen to`, `Device`, `Device type`, `Replace?` | Ouvir, Aparelho, Tipo de aparelho, Substituir? |
 | `IN`, `PRESET`, `OUT`, `DSP`, `MEM` | Entrada, nível do preset, Saída, Processador, Memória |
-| `Input and output`, `Tuner`, `USB audio`, `Expression pedals`, `Output EQ`, `Pedal 2 jack` | Entrada e saída, Afinador, Áudio USB, Pedais de expressão, EQ geral, Jack do pedal 2 |
-| `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About` | MIDI, Presets, Controles, Tela, Latência, Sobre |
-| `About this pedal` | Sobre este pedal |
+| `Audio`, `Tuner`, `USB audio`, `MIDI` (os grupos dos ajustes) | Áudio, Afinador, Áudio USB, MIDI |
+| `Pedals`, `Presets`, `Display`, `About` | Pedais, Presets, Tela, Sobre |
+| `EQ curve`, `Pedal 2 jack`, `Actions of every preset` | Curva do EQ, Jack do pedal 2, Ações de todos os presets |
 | `Tempo and volume of this preset` | Tempo e volume deste preset |
 | `Levels`, `Adds`, `Takes away`, `Preset vol` | Níveis, Soma, Tira, Vol. do preset |
 | `Add an effect`, `Replace the effect`, `Favorites` | Adicionar um efeito, Trocar o efeito, Favoritos |

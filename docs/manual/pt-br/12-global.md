@@ -6,75 +6,67 @@ da pedaleira e do teste de latência.
 
 ## Os ajustes
 
-![Os ajustes, página 1, com o grupo USB audio selecionado](../images/12_global.png)
+![Os ajustes: os grupos à esquerda, os ajustes do USB audio à direita](../images/12_global.png)
 
-Aperte **GLOBAL** (ou toque em `Settings` na [tela do menu](01-getting-around.md#a-tela-do-menu)). Os ajustes estão
-divididos em doze grupos, mostrados como cartões, seis em cada página: `Page 1` e `Page 2`, à direita da barra
-superior, dizem em que página você está. Cada cartão mostra o nome do grupo e, abaixo dele, como ele está ajustado. O
-anel branco marca o grupo selecionado.
+Aperte **GLOBAL** (ou toque em `Settings` na [tela do menu](01-getting-around.md#a-tela-do-menu)). Os oito grupos ficam
+à esquerda, com o selecionado em destaque. Os ajustes dele ficam à direita, um por linha, com o valor no fim da linha.
+Cabem seis linhas; quando o grupo tem mais, uma marca fina na borda direita mostra que há mais para rolar.
 
-Os ajustes do grupo selecionado ficam nos [cartões dos knobs](01-getting-around.md#os-cartões-dos-knobs), na parte de
-baixo, três de cada vez, um em cada um dos **knobs 1, 2, 3**. A linha abaixo do título diz o que apertar o
-**knob MENU** faz ali:
+O anel branco marca o ajuste que os knobs mudam, e o valor dele fica em destaque; um ajuste com uma faixa tem uma barra
+sob o valor. Girar o **knob MENU** leva o anel de linha em linha e, passando do fim de um grupo, para o grupo seguinte:
+um knob só alcança todos os ajustes. A linha abaixo do título diz o que os controles fazem ali:
 
-- `Display · 1 of 3 · push MENU for more`: o grupo tem mais de três ajustes; aperte o **knob MENU** para ver os
-  próximos três.
-- `Output EQ · push MENU to open`: o grupo abre uma tela própria (a calibração do pedal, o EQ geral, as ações de todos
-  os presets, o teste de latência, `About`).
-- `1 of 2 · MENU: more · hold or tap: open`: o grupo tem as duas coisas (`Tuner`, `Input and output`). Aperte o **knob MENU**
-  para ver os próximos ajustes; segure-o, ou toque no grupo de novo, para abrir a tela dele (o afinador; em
-  `Input and output`, os volumes).
-- `The same for every preset · saved when you leave`: todos os ajustes do grupo estão nos cartões.
-
-Um cartão de knob cinza só mostra um valor: o knob abaixo dele não faz nada, e um toque nele abre o que ele mostra (a
-calibração de um pedal, as ações de todos os presets, o teste de latência).
+- `Knob 1: group · MENU: setting · knobs 2 and 3: value`: um ajuste que você muda aqui mesmo.
+- `EQ curve · push MENU to open`: uma linha com **›** abre uma tela própria (os volumes, o EQ geral, o teste de
+  latência, o afinador, a calibração do pedal, as ações de todos os presets). O valor dela só é mostrado.
 
 ### Voltar ao valor gravado
 
-Para desfazer uma mudança sem passar por todas as opções, toque no cartão de knob do ajuste e segure por 2 segundos.
-Uma barra enche na parte de baixo do cartão; quando enche, o ajuste volta ao valor gravado e a pedaleira diz
+Para desfazer uma mudança sem passar por todas as opções, toque na linha do ajuste e segure por 2 segundos.
+Uma barra enche na parte de baixo da linha; quando enche, o ajuste volta ao valor gravado e a pedaleira diz
 `Saved value restored`. Só aquele ajuste muda. Se você tirar o dedo antes de a barra encher, nada acontece.
 
 O valor gravado é o último que a pedaleira guardou: normalmente o que o ajuste tinha quando você entrou nos ajustes.
 Sair dos ajustes grava as mudanças, e abrir uma tela a partir deles (o afinador, os volumes, o EQ...) também. Quando
 a barra não aparece, o ajuste já está no valor gravado.
 
-Vale nos cartões de knob dos grupos. Não vale nos cartões cinza, nas linhas de `About` nem nas telas que um grupo
-abre.
+Isso não vale nas linhas com **›**, nas linhas de `About` nem nas telas que uma linha abre.
 
 As mudanças são ouvidas na hora. A pedaleira as guarda quando você sai dos ajustes; se isso falhar, ela diz
 `Could not save the settings`.
 
-![Os ajustes, página 2, com o grupo Display selecionado](../images/12_global_page2.png)
+![Os ajustes com o grupo Display selecionado](../images/12_global_display.png)
 
 | Controle | O que faz |
 |---|---|
-| **knob MENU**: girar | Selecionar um grupo. A página acompanha. |
-| **knob MENU**: apertar | Abrir o que o grupo abre, ou mostrar os próximos três ajustes dele (no `Tuner` e em `Input and output`, que têm as duas coisas: os próximos ajustes). |
-| **knob MENU**: segurar | Abrir o que o grupo abre (o afinador, os volumes). |
-| **knobs 1, 2, 3** | Mudar o ajuste do cartão acima de cada um. |
-| **EXIT**, **GLOBAL** ou **‹** | Voltar para a tela de onde você veio. |
-| **EFX** | A cadeia. |
-| Tocar em um grupo | Selecionar o grupo. Tocar nele de novo: o mesmo que apertar o **knob MENU** (no `Tuner`: abrir o afinador). |
-| Deslizar os grupos para o lado, ou tocar em `Page 1` / `Page 2` | A outra página. |
-| Tocar em um cartão de knob | Passar o ajuste para o próximo valor (um ajuste com uma faixa sobe um passo). Um cartão cinza: abrir o que ele mostra. |
-| Arrastar um cartão de knob para o lado | Mudar o ajuste: para a direita aumenta, para a esquerda diminui. |
-| Segurar um cartão de knob por 2 segundos | Voltar o ajuste ao valor gravado ([abaixo](#voltar-ao-valor-gravado)). |
+| **knob MENU**: girar | Levar o anel ao próximo ajuste; passando do fim de um grupo, ao grupo seguinte. |
+| **knob MENU**: apertar | Passar o ajuste para o próximo valor (um ajuste com uma faixa sobe um passo). Numa linha com **›**: abrir a tela dela. Em `Crash test`: rodar o teste escolhido. |
+| **knob 1** | O grupo anterior ou o próximo. |
+| **knobs 2, 3** | Mudar o ajuste que tem o anel. |
+| **EXIT**, **GLOBAL** ou **‹** | Voltar para a tela de onde você veio. Enquanto o diagnóstico está à mostra: ocultar o diagnóstico primeiro. |
+| **EFX** | A cadeia (nada enquanto o diagnóstico está à mostra). |
+| Tocar em um grupo | Mostrar os ajustes dele. |
+| Tocar em um ajuste | Levar o anel até ele e fazer o que apertar o **knob MENU** faz. |
+| Arrastar um ajuste para o lado | Mudar o valor: para a direita aumenta, para a esquerda diminui. |
+| Arrastar os ajustes para cima ou para baixo | Rolar a lista. |
+| Segurar um ajuste por 2 segundos | Voltar ao valor gravado ([acima](#voltar-ao-valor-gravado)). |
 | **CTRL** | Nada. |
 | Outros botões, footswitches | Como em todas as telas ([O que os botões fazem em cada tela](01-getting-around.md#o-que-os-botões-fazem-em-cada-tela)). |
 
-Os grupos, página 1: `Input and output`, `Tuner`, `USB audio`, `Expression pedals`, `Output EQ`, `Pedal 2 jack`.
-Página 2: `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About`.
+Os grupos: `Audio`, `Tuner`, `USB audio`, `MIDI`, `Pedals`, `Presets`, `Display`, `About`.
 
-### `Input and output`
+### `Audio`
 
 | Ajuste | O que faz |
 |---|---|
 | `Input` | `Acoustic`, `Guitar` (como vem de fábrica) ou `Line`: ajusta a entrada para o que você liga nela (um violão, uma guitarra ou uma fonte de nível de linha, como um teclado). |
 | `Input level` | O nível de entrada antes dos efeitos, de −20 a +20 dB (`0 dB` de fábrica). |
-| `Cab sound on` | Quais saídas recebem os blocos Cab e IR: `Left and right` (como vem de fábrica), `Left only`, `Right only` ou `Neither`. A outra saída recebe o mesmo som sem eles, por exemplo para alimentar um amplificador de guitarra de verdade. Veja [o bloco Cab](../../cab.md). |
 | `Aux in level` | O volume do jack AUX IN, de 0 a 100 (`50` de fábrica). |
-| `Volumes` | O que o knob **MASTER** controla. Só mostra: segure o **knob MENU**, toque nele, ou toque o grupo de novo, para os volumes dos jacks ([abaixo](#volumes)). |
+| `Cab sound on` | Quais saídas recebem os blocos Cab e IR: `Left and right` (como vem de fábrica), `Left only`, `Right only` ou `Neither`. A outra saída recebe o mesmo som sem eles, por exemplo para alimentar um amplificador de guitarra de verdade. Veja [o bloco Cab](../../cab.md). |
+| `Volumes` | O que o knob **MASTER** controla. Abre os volumes dos jacks ([abaixo](#volumes)). |
+| `Output EQ` | `On` ou `Off` (como vem de fábrica): o EQ inteiro na saída da pedaleira. |
+| `EQ curve` | Abre o EQ geral ([abaixo](#o-eq-geral)). |
+| `Latency` | O último resultado do teste de latência (`3.27 ms`), ou `Not measured`. Abre o teste ([abaixo](#o-teste-de-latência)). |
 
 #### Volumes
 
@@ -115,9 +107,7 @@ no mesmo nível, ainda esperando o knob.
 | `Sound while tuning` | `Muted` (como vem de fábrica) silencia a saída enquanto o afinador está aberto; `On` deixa o som passar. |
 | `Tuner view` | `Needle` (como vem de fábrica) ou `Strobe`: como o afinador mostra a nota. |
 | `Six-string view` | `On` (como vem de fábrica) ou `Off`: com `Off` o afinador nunca mostra as seis cordas de uma vez e sempre lê uma nota só, mesmo com várias cordas soando ([As seis cordas de uma vez](09-tuner.md#as-seis-cordas-de-uma-vez)). Vale a partir da próxima vez que o afinador abrir. |
-
-`Six-string view` é o quarto ajuste do grupo: aperte o **knob MENU** para vê-lo. Tocar no grupo de novo abre o
-afinador (veja [Afinador](09-tuner.md#o-afinador)).
+| `Tuner` | Abre o afinador (veja [Afinador](09-tuner.md#o-afinador)). |
 
 ### `USB audio`
 
@@ -129,34 +119,6 @@ afinador (veja [Afinador](09-tuner.md#o-afinador)).
 | `Recording 1 / 2` | Se os canais de gravação 1 e 2 recebem a sua guitarra sem efeitos ou o som com os efeitos: `Dry / dry`, `Wet / dry`, `Dry / wet` ou `Wet / wet` (como vem de fábrica). |
 | `Aux in recorded` | `On` (como vem de fábrica) mistura o jack AUX IN na gravação também; `Off` o deixa de fora. |
 
-### `Expression pedals`
-
-| Ajuste | O que faz |
-|---|---|
-| `Pedal 1`, `Pedal 2` | A faixa calibrada de cada pedal (`0 – 200` de fábrica), com uma barra que acompanha o pedal enquanto você o move. Só mostra o valor: toque em um cartão para calibrar esse pedal. |
-
-Apertar o **knob MENU** neste grupo abre a calibração do pedal 1 (`Calibrate pedal 1`); toque em `Pedal 2` para o
-segundo pedal. [Calibrando os pedais de expressão](07-controls.md#calibrando-os-pedais-de-expressão) explica a
-calibração.
-
-### `Output EQ`
-
-| Ajuste | O que faz |
-|---|---|
-| `Output EQ` | `On` ou `Off` (como vem de fábrica): o EQ inteiro na saída da pedaleira. |
-
-Apertar o **knob MENU** neste grupo abre o EQ geral ([abaixo](#o-eq-geral)).
-
-### `Pedal 2 jack`
-
-O que está ligado no jack EXP 2, e o que fazem os footswitches externos ligados nele.
-
-| Ajuste | O que faz |
-|---|---|
-| `Pedal 2 jack` | `A pedal` (um pedal de expressão, como vem de fábrica), `1 footswitch` ou `2 footswitches`. Com footswitches, o jack deixa de mover o que o pedal 2 move. |
-| `Footswitch 1` | O que o primeiro footswitch externo faz quando você o solta, quando ele não tem uma ação própria no mapa dos footswitches ([Footswitches externos](07-controls.md#footswitches-externos)): `-` (nada, como vem de fábrica), `CTRL 1` a `CTRL 4` (o que **A** a **D** fazem no modo Stomp), `Tap tempo`, `Looper`, `Drums`, `Rhythm −`, `Rhythm +`, `Tuner`, `Pedal side A/B` (o pedal 1 para o outro lado), `Preset −`, `Preset +`, `Bank −`, `Bank +`, `Preset A` a `Preset D` (essa letra no banco que está tocando), `Next mode`. |
-| `Footswitch 2` | O mesmo para o segundo footswitch (só com `2 footswitches`). |
-
 ### `MIDI`
 
 | Ajuste | O que faz |
@@ -165,6 +127,18 @@ O que está ligado no jack EXP 2, e o que fazem os footswitches externos ligados
 | `Jack channel`, `USB channel` | O canal MIDI que cada porta escuta: `Omni` (todos os canais, como vem de fábrica) ou de 1 a 16. |
 | `Tempo from` | O que pode ajustar o andamento enquanto você toca. `Internal`: o tap tempo; o clock MIDI é ignorado. `Jack clock` ou `USB clock`: só o clock MIDI dessa porta; o tap tempo não faz nada. `External clock`: só o clock MIDI, de qualquer uma das portas. `Internal and clock` (como vem de fábrica): os dois. Quando o tap tempo não é permitido, um toque no tap tempo mostra `Tempo: external MIDI clock`. O andamento que você dá a um preset na cadeia não é afetado. |
 | `Send clock` | `Off` (como vem de fábrica), `Jack`, `USB` ou `Jack and USB`: envia clock MIDI no andamento atual. |
+
+### `Pedals`
+
+Os pedais de expressão, o que está ligado no jack EXP 2, e o que fazem os footswitches externos ligados nele.
+
+| Ajuste | O que faz |
+|---|---|
+| `Pedal 1`, `Pedal 2` | A faixa calibrada de cada pedal (`0 – 200` de fábrica), com uma barra que acompanha o pedal enquanto você o move. Abre a calibração desse pedal ([Calibrando os pedais de expressão](07-controls.md#calibrando-os-pedais-de-expressão)). |
+| `Pedal 2 jack` | `A pedal` (um pedal de expressão, como vem de fábrica), `1 footswitch` ou `2 footswitches`. Com footswitches, o jack deixa de mover o que o pedal 2 move. |
+| `Footswitch 1` | O que o primeiro footswitch externo faz quando você o solta, quando ele não tem uma ação própria no mapa dos footswitches ([Footswitches externos](07-controls.md#footswitches-externos)): `-` (nada, como vem de fábrica), `CTRL 1` a `CTRL 4` (o que **A** a **D** fazem no modo Stomp), `Tap tempo`, `Looper`, `Drums`, `Rhythm −`, `Rhythm +`, `Tuner`, `Pedal side A/B` (o pedal 1 para o outro lado), `Preset −`, `Preset +`, `Bank −`, `Bank +`, `Preset A` a `Preset D` (essa letra no banco que está tocando), `Next mode`. |
+| `Footswitch 2` | O mesmo para o segundo footswitch (só com `2 footswitches`). |
+| `Actions of every preset` | Quantas ações funcionam em todos os presets (`20` de fábrica). Abre o mapa dos footswitches com `Every preset` abaixo do título: as ações que funcionam sempre que o preset não tem uma ação própria ([Ações de todos os presets](07-controls.md#ações-de-todos-os-presets)). |
 
 ### `Presets`
 
@@ -177,16 +151,6 @@ O que está ligado no jack EXP 2, e o que fazem os footswitches externos ligados
 | `Bank change` | `Wait` (como vem de fábrica): **BANK −** e **BANK +** abrem a seleção de banco, e o preset que está tocando continua até você escolher um com **A**–**D**. `Instant`: eles carregam na hora o preset com a mesma letra no banco anterior ou no próximo. Veja [A seleção de banco](02-playing-live.md#a-seleção-de-banco). |
 | `Auto cab` | `On` (como vem de fábrica) ou `Off`. Com `On`, escolher um amplificador também põe o gabinete que combina com ele nos blocos `Cabinet` que vêm depois. Veja [O gabinete acompanha o amplificador](04-chain.md#o-gabinete-acompanha-o-amplificador). |
 
-### `Controls`
-
-| Ajuste | O que faz |
-|---|---|
-| `Actions of every preset` | Quantas ações funcionam em todos os presets (`20` de fábrica; o cartão do grupo diz `20 in every preset`). Só mostra o valor: toque no cartão para ver as ações. |
-
-Apertar o **knob MENU** neste grupo abre o mapa dos footswitches com `Every preset` abaixo do título: as ações de
-todos os presets, que funcionam sempre que o preset não tem uma ação própria.
-[Ações de todos os presets](07-controls.md#ações-de-todos-os-presets) explica essas ações.
-
 ### `Display`
 
 | Ajuste | O que faz |
@@ -195,27 +159,16 @@ todos os presets, que funcionam sempre que o preset não tem uma ação própria
 | `Screen turns off` | `Never` (como vem de fábrica), ou `After 1 min`, 5, 10, 30 ou 60 minutos: quando nenhum controle é tocado por esse tempo, a tela apaga. O próximo controle a acende de novo; mexer no **MASTER** ou num pedal de expressão também. Veja [Quando a tela apaga](01-getting-around.md#quando-a-tela-apaga). |
 | `Language` | `English`, `Português`, `Español`, `Deutsch` ou `Italiano`: o idioma das telas. Elas mudam na hora. |
 | `Theme` | As cores das telas: `Dark` (como vem de fábrica), `Midnight` (fundo preto-azulado, com azul no que está ativo), `Carbon` (preto e branco, só os blocos têm cor) ou `Light` (cartões brancos sobre fundo claro). Elas mudam na hora. |
-| `Touch mark` | `On` mostra uma marca onde o dedo toca, para testar a tela sensível ao toque. `Off` como vem de fábrica. |
 | `Scenes screen` | Como é a tela inicial do modo Cenas: `Cards` (como vem de fábrica), `Chain` (um pequeno mapa da cadeia acima das quatro cenas, cada bloco aceso enquanto está ligado) ou `Chain + bank` (o mesmo, com **BANK −** e **BANK +** sobre as cenas 3 e 4). Veja [As visualizações da cadeia](02-playing-live.md#as-visualizações-da-cadeia). |
 | `Stomp screen` | Como é a tela inicial do modo Stomp: `Cards` (como vem de fábrica), `Cards + badges` (o mesmo, sob os blocos da cadeia numa linha) ou `Chain` (a cadeia desenhada como na tela da cadeia, com a linha dos pares, acima de **A**, **B** e **C** / **D** com **BANK −** e **BANK +** sobre eles). Veja [As visualizações da tela Stomp](02-playing-live.md#as-visualizações-da-tela-stomp). |
+| `Touch mark` | `On` mostra uma marca onde o dedo toca, para testar a tela sensível ao toque. `Off` como vem de fábrica. |
 | `Start-up animation` | `On` (como vem de fábrica) mostra a animação do logo quando o pedal é ligado, cerca de 3 segundos; qualquer controle a pula. `Off` mostra a tela inicial na hora, com os footswitches e os outros controles funcionando desde o primeiro instante. O som já sai desde o começo nos dois casos. Vale a partir da próxima vez que o pedal for ligado. |
-
-### `Latency`
-
-| Ajuste | O que faz |
-|---|---|
-| `Last test` | O último resultado do teste de latência (`3.27 ms`), ou `Not measured`. Só mostra o valor: toque no cartão para abrir o teste. |
-
-Apertar o **knob MENU** neste grupo abre o teste de latência ([abaixo](#o-teste-de-latência)).
 
 ### `About`
 
 ![Sobre esta pedaleira](../images/12_global_about.png)
 
-O cartão mostra a versão do firmware (`Version v0.4.1`), ou o clock e a temperatura do processador enquanto ele roda
-mais rápido. Aperte o **knob MENU** nele, ou toque nele de novo, para abrir a página `About this pedal`: uma lista de
-linhas, cada uma com o valor à direita. Uma linha com **›** depois do valor faz alguma coisa quando você aperta o
-**knob MENU**.
+O que a pedaleira está rodando, e o que ajuda quando algo está errado.
 
 | Linha | O que mostra |
 |---|---|
@@ -226,19 +179,6 @@ linhas, cada uma com o valor à direita. Uma linha com **›** depois do valor f
 | `Diagnostics` | `Show` põe por cima da tela um quadro de detalhes técnicos, para investigar problemas; `Hide`, **EXIT** ou **GLOBAL** o tiram. |
 | `CPU · RAM · flash` | Os clocks do processador, da memória e da flash, em MHz, como a pedaleira os mede. Só mostra os valores. |
 | `Crash test` | Testa a proteção da pedaleira contra travamentos. Escolha `Fault`, `Hang` ou `Hang, no IRQ` com um knob e aperte o **knob MENU**: a pedaleira trava de propósito, reinicia e diz o que aconteceu (`Pedal restarted`). Os seus ajustes são guardados antes, mas as alterações não salvas do preset se perdem. Com `Choose`, não faz nada. |
-
-| Controle | O que faz |
-|---|---|
-| **knob MENU**: girar | Mover o anel branco para uma linha. |
-| **knob MENU**: apertar | Em `Faster processor`: um passo mais rápido. Em `Diagnostics`: mostrar ou ocultar o quadro. Em `Crash test`: rodar o teste escolhido. |
-| **knobs 1, 2, 3** | Mudar o valor da linha que tem o anel branco (`Faster processor`, `Diagnostics`, `Crash test`). |
-| Tocar em uma linha | Levar o anel branco até ela e fazer o que apertar o **knob MENU** faz. |
-| Arrastar para cima ou para baixo | Rolar a lista. |
-| Arrastar uma linha para o lado | Mudar o valor dela. |
-| **EXIT**, **GLOBAL** ou **‹** | Voltar aos grupos. Enquanto o diagnóstico está à mostra: ocultar o diagnóstico primeiro. |
-| **EFX** | A cadeia (nada enquanto o diagnóstico está à mostra). |
-| **CTRL** | Nada. |
-| Outros botões, footswitches | Como em todas as telas ([O que os botões fazem em cada tela](01-getting-around.md#o-que-os-botões-fazem-em-cada-tela)). |
 
 ### O processador mais rápido
 
@@ -257,7 +197,7 @@ antes:
 1. Uma mensagem numa caixa, `TURBO`, diz o que o clock mais rápido faz. Toque em `OK` ou aperte qualquer botão.
 2. Aparece o teclado de nomes ([O teclado de nomes](03-saving.md#o-teclado-de-nomes)), com o título `Type TURBO` e,
    abaixo dele, o clock que você escolheu (`Turns on 696 MHz`). Digite `TURBO` (em maiúsculas ou não) e toque em
-   `Done`, ou aperte **SAVE**. Você volta aos ajustes, em `About this pedal`, com o clock novo.
+   `Done`, ou aperte **SAVE**. Você volta aos ajustes, em `About`, com o clock novo.
 3. Outra palavra não é aceita: o contador à direita mostra `Type TURBO` e o teclado continua na tela. **EXIT** deixa
    o processador a 600 MHz.
 
@@ -277,8 +217,8 @@ A pedaleira volta sozinha para 600 MHz, e diz por que numa mensagem numa caixa:
 
 #### Como ligar o processador mais rápido
 
-1. Aperte **GLOBAL**, gire o **knob MENU** até `About` e aperte o knob.
-2. Gire o **knob MENU** até `Faster processor` e gire o **knob 1** um passo para a direita (`696 MHz`).
+1. Aperte **GLOBAL**, gire o **knob 1** até `About`.
+2. Gire o **knob MENU** até `Faster processor` e gire o **knob 2** um passo para a direita (`696 MHz`).
 3. Leia a mensagem e toque em `OK`.
 4. Digite `TURBO` e toque em `Done`.
 5. Nas primeiras vezes em que tocar com o clock novo, fique de olho na temperatura em `Processor`.
@@ -289,7 +229,7 @@ A pedaleira volta sozinha para 600 MHz, e diz por que numa mensagem numa caixa:
 
 Um EQ na saída da pedaleira, depois dos efeitos, para todos os presets: use-o para adaptar a pedaleira a uma sala, a
 um PA ou a fones de ouvido sem mexer nos seus presets. Abra-o com `Output EQ` na tela do menu, ou em
-Settings › `Output EQ`, apertando o **knob MENU**.
+Settings › `Audio` › `EQ curve`.
 
 Ele tem nove estágios: `Low cut`, `Low shelf`, `Band 1` a `Band 4`, `High shelf`, `High cut` e `Level`. O gráfico
 mostra a curva do EQ de 20 Hz a 20 kHz (±18 dB), âmbar enquanto o EQ está ligado, com um ponto redondo para cada um
@@ -363,7 +303,7 @@ As funções de footswitch e MIDI `EQ profile 1` a `EQ profile 10`, `EQ profile 
 ![O teste de latência, depois de um teste com um cabo](../images/12_latency.png)
 
 A latência é o pequeno tempo que o som leva para atravessar a pedaleira, da entrada até a saída. Esta tela,
-`Latency test`, mede esse tempo. Abra-a em Settings › `Latency`, apertando o **knob MENU**, ou em
+`Latency test`, mede esse tempo. Abra-a em Settings › `Audio` › `Latency`, ou em
 [`Utilities`](01-getting-around.md#utilities), no menu.
 
 Escolha um teste na linha de cima:
@@ -371,7 +311,7 @@ Escolha um teste na linha de cima:
 - `Out L » input` ou `Out R » input`: com um cabo dessa saída para o jack INPUT, mede a pedaleira inteira, sem os
   efeitos.
 - `Send » return`: o mesmo pelos jacks do FX loop, com um cabo do FX SEND para o FX RETURN.
-- `Out L » aux in`: o mesmo, da saída L para o jack AUX IN. Settings › `Input and output` › `Aux in level` não muda o
+- `Out L » aux in`: o mesmo, da saída L para o jack AUX IN. Settings › `Audio` › `Aux in level` não muda o
   resultado.
 - `Preset only`: o que o preset que está tocando acrescenta por cima. Sem cabo: o sinal de teste passa pelo preset, e
   as saídas ficam mudas. Com delays ou reverbs no preset, vale o primeiro som forte.
@@ -393,7 +333,7 @@ Outros resultados:
 - `· unstable` depois das amostras, com os números em vermelho: as medidas não bateram. Tente de novo.
 - `No signal`: com cabo, `Nothing came back, not even at -10 dBFS: check the cable`; com `Preset only`,
   `The preset let nothing through (gate? volume?)`.
-- `Clipped`: a entrada saturou mesmo no nível mais baixo: `Use the line input (Settings » Input and output)` (não
+- `Clipped`: a entrada saturou mesmo no nível mais baixo: `Use the line input (Settings » Audio)` (não
   aparece para o aux in, que não tem tipo de entrada).
 - `Canceled`: você parou o teste.
 
@@ -413,11 +353,11 @@ Um teste iniciado pelo waveod Studio no computador também aparece aqui.
 
 1. Desligue o amplificador e tire os fones: o teste faz um clique.
 2. Ligue um cabo da saída L no jack INPUT.
-3. Aperte **GLOBAL**, gire o **knob MENU** até `Latency` (página 2) e aperte o knob.
+3. Aperte **GLOBAL**, gire o **knob MENU** até `Latency`, a última linha de `Audio`, e aperte o knob.
 4. Escolha `Out L » input` e aperte o **knob MENU** para começar.
 5. Espere as oito medidas e leia o resultado.
 
-Se aparecer `Clipped`, ajuste Settings › `Input and output` › `Input` para `Line` e tente de novo (depois volte ao que
+Se aparecer `Clipped`, ajuste Settings › `Audio` › `Input` para `Line` e tente de novo (depois volte ao que
 estava).
 
 Enquanto o cabo está ligado, a saída da pedaleira volta para a própria entrada. O teste deixa o preset mudo enquanto

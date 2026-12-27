@@ -189,7 +189,7 @@ Algumas coisas para que isso serve:
   passa pela linha 1 até o jack de envio, e o que volta pelo jack de retorno passa pela linha 2 até as saídas.
 - **Um segundo instrumento ou um playback com efeitos próprios.** Dê a uma linha o começo `Aux in`. Enquanto uma
   linha toca o AUX IN, esse jack deixa de ser misturado direto nas saídas, e o `Level` da própria linha define o
-  volume dele: Settings › `Input and output` › `Aux in level` ([`Input and output`](12-global.md#input-and-output))
+  volume dele: Settings › `Audio` › `Aux in level` ([`Audio`](12-global.md#audio))
   é o volume só do caminho direto, então uma linha toca o jack mesmo com ele em 0.
 - **Um sinal à parte**, para um segundo amplificador ou um gravador: dê a uma linha o fim `FX send`. O **MASTER** muda só as
   saídas L / R, não o envio.

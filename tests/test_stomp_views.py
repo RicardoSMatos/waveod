@@ -35,8 +35,8 @@ IMAGES = os.path.join(ROOT, 'docs', 'manual', 'images')
 SHOTS = os.path.join(ROOT, 'docs', 'manual', 'shots', '02-playing-live.txt')
 SHOTS_CONTROLS = os.path.join(ROOT, 'docs', 'manual', 'shots', '07-controls.txt')
 
-# GLOBAL › page 2 › DISPLAY › its third row of settings: knob 1 is STOMP SCREEN
-NAV = 'wait:3000 press:GLOBAL wait:500 tap:437,22 wait:500 tap:87,170 wait:400 press:MENU wait:400 press:MENU wait:400'
+# Settings › Display › Stomp screen, the sixth row: knob 2 changes it
+NAV = 'wait:3000 press:GLOBAL wait:500 tap:75,224 wait:400 turn:MENU:5 wait:400'
 STOMP = 'hold:EXIT wait:800 cc:29:127 wait:800'
 VIEWS = {0: 'cards', 1: 'cards + badges', 2: 'chain'}
 ROUTES = {
@@ -125,8 +125,8 @@ class Sim:
         return r.returncode, r.stdout, shots
 
     def view(self, v, then='', lang=0):
-        """the stomp tab on view v (GLOBAL's knob 1 turned v times), then `then`"""
-        return self.run('%s turn:K1:%d wait:300 %s %s' % (NAV, v, STOMP, then), lang)
+        """the stomp tab on view v (its setting's knob turned v times), then `then`"""
+        return self.run('%s turn:K2:%d wait:300 %s %s' % (NAV, v, STOMP, then), lang)
 
 
 def manual_line(name, shots=SHOTS):
@@ -163,7 +163,7 @@ def test_as_the_manual(s):
 
 
 def test_global_row(s):
-    code, _, sh = s.run('%s shot:g0 turn:K1:2 wait:300 shot:g2 turn:K1:1 wait:300 shot:g3 turn:K1:-1 wait:300 '
+    code, _, sh = s.run('%s shot:g0 turn:K2:2 wait:300 shot:g2 turn:K2:1 wait:300 shot:g3 turn:K2:-1 wait:300 '
                         'shot:gb' % NAV)
     ok = code == 0 and len(sh) == 4
     check(ok and differs(sh['g0'], sh['g2'], (0, 200, W, H)) > 0, 'GLOBAL: CHAIN shows another value than CARDS')
@@ -194,7 +194,7 @@ def test_touch(s):
 
 
 def test_heap(s):
-    turns = ' '.join('%s turn:K1:1 wait:300 %s mem' % (NAV.replace('wait:3000 ', ''), STOMP) for _ in range(9))
+    turns = ' '.join('%s turn:K2:1 wait:300 %s mem' % (NAV.replace('wait:3000 ', ''), STOMP) for _ in range(9))
     code, out, _ = s.run('wait:3000 cc:29:127 wait:500 mem ' + turns)
     used = [int(m) for m in re.findall(r'ui heap: (\d+) of', out)]
     ok = code == 0 and len(used) == 10

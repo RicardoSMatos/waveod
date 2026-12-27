@@ -95,7 +95,7 @@ To check all six at once, strum the open strings and tune each amber column unti
 
 ### Reference pitch and muting
 
-They are in Settings › `Tuner` ([`Tuner`](12-global.md#tuner)), on the knob cards under the groups:
+They are in Settings › `Tuner` ([`Tuner`](12-global.md#tuner)):
 
 - `A4 reference`: the pitch of A4, from 430 to 450 Hz (440 Hz as the pedal comes). The tuner's bottom line and the
   menu screen's `Tuner` card show it.

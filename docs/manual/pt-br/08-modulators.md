@@ -189,7 +189,7 @@ diz o que o dispara e como:
   Um gatilho em **A**–**D**, **BANK −** ou **BANK +** funciona no modo dos footswitches em que a pedaleira estava
   quando você o criou. Arraste a pílula para o lado para `press` ou `long press` (um toque, quando você pisa no
   footswitch ou quando o segura), e depois `while held` de novo.
-- `Toe switch`, e `External 1` ou `External 2`, os footswitches externos (Settings › `Pedal 2 jack`, veja
+- `Toe switch`, e `External 1` ou `External 2`, os footswitches externos (Settings › `Pedals` › `Pedal 2 jack`, veja
   [Footswitches externos](07-controls.md#footswitches-externos)): um toque, em todos os modos;
 - `MIDI CC 80`: um control change MIDI, em todos os modos. Ele segura o ADSR a partir do valor 64.
 

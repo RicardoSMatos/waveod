@@ -5,5 +5,5 @@ wait:3000 press:MENU wait:500 tap:403,20 wait:500 shot:06_scene_menu
 wait:3000 press:MENU wait:500 tap:403,20 wait:500 tap:190,160 wait:2800 tap:205,115 wait:300 press:EFX turn:K1:10 wait:2800 shot:06_chain tap:403,20 wait:500 shot:06_scene_menu_editing tap:87,224 wait:500 shot:06_copy
 # the same, then the delay's screen (Edit) and the screen its Mix card opens when held (Different in each scene)
 wait:3000 press:MENU wait:500 tap:403,20 wait:500 tap:190,160 wait:2800 tap:205,115 wait:300 press:EFX turn:K1:10 wait:2800 tap:446,162 wait:600 shot:06_edit long:85,240 wait:600 shot:06_per_scene
-# Knobs in scenes set to Manual (Settings, page 2, Presets, knob 3), then the scene menu with scene 2 chosen
-wait:3000 press:GLOBAL wait:500 tap:437,21 wait:400 tap:240,85 wait:400 turn:K3:1 wait:300 press:GLOBAL wait:500 press:MENU wait:500 tap:403,20 wait:500 tap:190,160 wait:300 tap:403,20 wait:500 shot:06_scene_menu_manual
+# Knobs in scenes set to Manual (Settings, Presets, the third row), then the scene menu with scene 2 chosen
+wait:3000 press:GLOBAL wait:500 turn:K1:5 wait:300 turn:MENU:2 wait:400 turn:K2:1 wait:300 press:GLOBAL wait:500 press:MENU wait:500 tap:403,20 wait:500 tap:190,160 wait:300 tap:403,20 wait:500 shot:06_scene_menu_manual

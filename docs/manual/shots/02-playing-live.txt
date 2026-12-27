@@ -3,15 +3,15 @@
 # selection and the preset list
 wait:3000 shot:02_preset
 wait:3000 cc:29:127 wait:500 shot:02_stomp
-# the same with Settings › Display › Stomp screen (knob 1 on the group's third row) on Cards + badges and Chain
-wait:3000 press:GLOBAL wait:500 tap:437,22 wait:500 tap:87,170 wait:400 press:MENU wait:400 press:MENU wait:400 turn:K1:1 wait:300 hold:EXIT wait:800 cc:29:127 wait:800 shot:02_stomp_badges
-wait:3000 press:GLOBAL wait:500 tap:437,22 wait:500 tap:87,170 wait:400 press:MENU wait:400 press:MENU wait:400 turn:K1:2 wait:300 hold:EXIT wait:800 cc:29:127 wait:800 shot:02_stomp_chain
+# the same with Settings › Display › Stomp screen (the group's sixth row) on Cards + badges and Chain
+wait:3000 press:GLOBAL wait:500 turn:K1:6 wait:300 turn:MENU:5 wait:400 turn:K2:1 wait:300 hold:EXIT wait:800 cc:29:127 wait:800 shot:02_stomp_badges
+wait:3000 press:GLOBAL wait:500 turn:K1:6 wait:300 turn:MENU:5 wait:400 turn:K2:2 wait:300 hold:EXIT wait:800 cc:29:127 wait:800 shot:02_stomp_chain
 # Scenes mode: scene 2 gets the delay on, scene 3 the modulation and the delay (each tile held while its scene
 # plays), then scene 2 plays
 wait:3000 cc:31:2 wait:500 press:B wait:400 long:362,117 wait:400 press:C wait:400 long:322,117 wait:400 long:362,117 wait:400 press:B wait:600 shot:02_scenes
-# the same with Settings › Display › Scenes screen (knob 3 on the group's second row) on Chain, then on Chain + bank
-wait:3000 cc:31:2 wait:500 press:B wait:400 long:362,117 wait:400 press:C wait:400 long:322,117 wait:400 long:362,117 wait:400 press:B wait:600 press:GLOBAL wait:500 tap:437,22 wait:500 tap:87,170 wait:400 press:MENU wait:400 turn:K3:1 wait:300 hold:EXIT wait:800 shot:02_scenes_chain
-wait:3000 cc:31:2 wait:500 press:B wait:400 long:362,117 wait:400 press:C wait:400 long:322,117 wait:400 long:362,117 wait:400 press:B wait:600 press:GLOBAL wait:500 tap:437,22 wait:500 tap:87,170 wait:400 press:MENU wait:400 turn:K3:2 wait:300 hold:EXIT wait:800 shot:02_scenes_chain_bank
+# the same with Settings › Display › Scenes screen (the group's fifth row) on Chain, then on Chain + bank
+wait:3000 cc:31:2 wait:500 press:B wait:400 long:362,117 wait:400 press:C wait:400 long:322,117 wait:400 long:362,117 wait:400 press:B wait:600 press:GLOBAL wait:500 turn:K1:6 wait:300 turn:MENU:4 wait:400 turn:K2:1 wait:300 hold:EXIT wait:800 shot:02_scenes_chain
+wait:3000 cc:31:2 wait:500 press:B wait:400 long:362,117 wait:400 press:C wait:400 long:322,117 wait:400 long:362,117 wait:400 press:B wait:600 press:GLOBAL wait:500 turn:K1:6 wait:300 turn:MENU:4 wait:400 turn:K2:2 wait:300 hold:EXIT wait:800 shot:02_scenes_chain_bank
 # the preset list (the preset tapped in the top bar), the white ring turned to 02C
 wait:3000 tap:200,20 wait:500 turn:MENU:6 wait:300 shot:02_presets
 # the bank selection opened with BANK + (Bank change on Wait): bank 02 shown while 01A plays

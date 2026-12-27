@@ -20,7 +20,7 @@ capítulos partem do princípio de que você já sabe isso, e usam as palavras d
 | Footswitches **A**, **B**, **C**, **D** | Carregam presets, ligam e desligam blocos ou chamam cenas, conforme o modo dos footswitches. |
 | **BANK −**, **BANK +** | Passam pelos bancos. Pisados juntos, trocam o modo dos footswitches (como vem de fábrica). |
 | Pedal de expressão | O pedal embutido, o pedal 1. A chave da ponta alterna entre o lado A e o lado B. |
-| Jack EXP 2 | Um segundo pedal de expressão (o pedal 2), ou um ou dois footswitches extras (Settings › `Pedal 2 jack`). |
+| Jack EXP 2 | Um segundo pedal de expressão (o pedal 2), ou um ou dois footswitches extras (Settings › `Pedals` › `Pedal 2 jack`). |
 
 A tela também é sensível ao toque. Quase tudo pode ser feito tanto com os knobs e botões quanto com o dedo.
 
@@ -52,11 +52,11 @@ Nas telas iniciais, na cadeia e no afinador, a barra superior mostra, da esquerd
 6. **O botão de salvar**: âmbar, com um ponto, enquanto o preset tem alterações que você não salvou. Toque nele para
    salvar (também no afinador, onde o botão **SAVE** não faz nada).
 
-![Os ajustes: ‹, o título e uma segunda linha, e as páginas à direita](../images/01_settings.png)
+![Os ajustes: ‹, o título e uma segunda linha](../images/01_settings.png)
 
 As outras telas mostram **‹** e o nome da tela no lugar disso, muitas vezes com uma segunda linha abaixo dele que diz
 do que a tela trata ou o que fazer. **‹** faz o mesmo que **EXIT**. Na ponta direita, algumas telas têm botões
-próprios: os ajustes, as duas páginas deles (`Page 1`, `Page 2`); o mapa dos footswitches, os três modos; os
+próprios: o mapa dos footswitches, os três modos; os
 moduladores, os números de 1 a 4; a tela do bloco e a tela do microfone, a cena. Cada capítulo mostra esses botões.
 
 ### Os medidores
@@ -262,7 +262,7 @@ tem os detalhes.
 | **knob MENU**: apertar | Abrir ou escolher o que está no anel. | Telas iniciais: a cadeia. Tela de um bloco: a próxima linha de knobs (nas linhas do microfone de um gabinete ou de um IR: a tela do microfone). `Home screen knobs`: um passo do knob 1. Tela do microfone: o outro microfone. Seleção de banco: a lista de presets inteira. Lista de presets, enquanto ela pergunta se apaga: apagar. Tela de salvar: salvar. Bateria eletrônica: começar ou parar. EQ geral: ligar ou desligar o estágio selecionado. Looper: apagar o loop parado. Afinador: sair. |
 | **knob MENU**: segurar | O mesmo que apertar. | Remover o que está no anel: um bloco na cadeia, uma ação na tela de um footswitch e nas telas que configuram uma ação, um knob ou um gatilho de um modulador. Num favorito: as ações dele. |
 | **knobs 1, 2, 3** | Girar o valor do cartão acima de cada um. | Lista de presets, seleção de banco: o knob 1 passa um banco (enquanto a lista de presets pergunta se apaga: nada). Tela de salvar: o knob 1 a posição, o knob 2 o banco. Teclado de nomes: o knob 1 uma linha de teclas. Atribuindo um footswitch a um bloco ou a um knob: o knob 1 outro bloco ou knob. `Home screen knobs`: o knob 1 o bloco, o knob 2 o valor dele. Teste de latência: qualquer knob escolhe a rota. Tela de um CC MIDI: o knob 1 o CC. Captura: o knob 1 o slot, o knob 2 `Listen to`, o knob 3 `Device type`. Tela do menu, `Utilities`, afinador, mapa dos footswitches, tela de um footswitch, visão geral dos moduladores: nada. |
-| **EXIT** ou **‹** | Voltar uma tela. | Um painel: fechar o painel. Lista de presets, enquanto ela pergunta se apaga: manter o preset. Tela de salvar: cancelar. Teclado de nomes: voltar sem mudanças. Settings › `About`: voltar aos grupos. Calibração do pedal, durante os passos: cancelar os passos. Tela de um footswitch, editando todos os presets: voltar às ações deste preset. Telas iniciais: nada. |
+| **EXIT** ou **‹** | Voltar uma tela. | Um painel: fechar o painel. Lista de presets, enquanto ela pergunta se apaga: manter o preset. Tela de salvar: cancelar. Teclado de nomes: voltar sem mudanças. Settings, com o diagnóstico à mostra: ocultar o diagnóstico. Calibração do pedal, durante os passos: cancelar os passos. Tela de um footswitch, editando todos os presets: voltar às ações deste preset. Telas iniciais: nada. |
 | Segurar **EXIT** | A tela inicial. | O teclado de nomes do nome de um preset: voltar só até a tela de salvar. |
 | **EFX** | A cadeia. | Veja a próxima tabela. |
 | **CTRL** | Depende da tela. | Veja a próxima tabela. |

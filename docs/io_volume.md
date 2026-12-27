@@ -1,6 +1,6 @@
 # Jack volumes and the MASTER knob's output
 
-Settings › `Input and output` › `Volumes` (`src/ui/screens/scr_volumes.c`) shows the level of each of the pedal's six
+Settings › `Audio` › `Volumes` (`src/ui/screens/scr_volumes.c`) shows the level of each of the pedal's six
 jacks and chooses what the **MASTER** knob turns. The model is `src/model/io_volume.c`; the gains are applied in
 `src/engine/audio_engine.c`.
 
@@ -14,7 +14,7 @@ jacks and chooses what the **MASTER** knob turns. The model is `src/model/io_vol
 | `Out L`, `Out R` | their own volumes | after MASTER, with the output fade, on the way to the converters |
 | `FX send` | its own volume | the same for the send (an FX Loop block's, or rows that end in it) |
 
-`Input` and `Aux in` are the very settings of `Input and output` (and of waveod Studio's In / Out): one control per
+`Input` and `Aux in` are the very settings of `Audio` (and of waveod Studio's In / Out): one control per
 input, so the screen edits those and adds no gain of its own.
 
 A volume v (0..100) is a gain of (v / 100)², the curve the original gives MASTER: 100 is unity, 50 is −12 dB, 0 is

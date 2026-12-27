@@ -100,8 +100,7 @@ Para conferir as seis de uma vez, toque todas as cordas soltas juntas e afine ca
 
 ### Frequência de referência e mudo
 
-Eles ficam em Settings › `Tuner` ([`Tuner`](12-global.md#tuner)), nos cartões dos knobs abaixo dos
-grupos:
+Eles ficam em Settings › `Tuner` ([`Tuner`](12-global.md#tuner)):
 
 - `A4 reference`: a frequência do A4, de 430 a 450 Hz (440 Hz como vem de fábrica). A linha de baixo do afinador e o
   cartão `Tuner` da tela do menu mostram essa frequência.

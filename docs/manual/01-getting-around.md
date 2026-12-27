@@ -20,7 +20,7 @@ chapters assume you know it, and use its words.
 | Footswitches **A**, **B**, **C**, **D** | Load presets, switch blocks or call scenes, depending on the footswitch mode. |
 | **BANK −**, **BANK +** | Step through the banks. Stepped on together they change the footswitch mode (as the pedal comes). |
 | Expression pedal | The built-in pedal, pedal 1. Its toe switch flips it between side A and side B. |
-| EXP 2 jack | A second expression pedal (pedal 2), or one or two extra footswitches (Settings › `Pedal 2 jack`). |
+| EXP 2 jack | A second expression pedal (pedal 2), or one or two extra footswitches (Settings › `Pedals` › `Pedal 2 jack`). |
 
 The screen is a touch screen too. Almost everything can be done with either the knobs and buttons or a finger.
 
@@ -52,11 +52,11 @@ On the home screens, the chain and the tuner, the top bar holds from left to rig
 6. **The save button**: amber, with a dot, while the preset has changes you have not saved. Tap it to save (also on
    the tuner, where the **SAVE** button does nothing).
 
-![The settings: ‹, the title and a second line, and the pages at the right](images/01_settings.png)
+![The settings: ‹, the title and a second line](images/01_settings.png)
 
 The other screens show **‹** and the screen's name instead, often with a second line under it that says what the
 screen is about or what to do. **‹** does the same as **EXIT**. At the right end some screens have buttons of their
-own: the settings their two pages (`Page 1`, `Page 2`), the footswitch map its three modes, the modulators the
+own: the footswitch map its three modes, the modulators the
 numbers 1 to 4, the block's screen and the microphone screen the scene. Each chapter shows them.
 
 ### The meters
@@ -257,7 +257,7 @@ details.
 | **MENU knob**: push | Opens or chooses what the ring is on. | Home screens: the chain. A block's screen: the next row of knobs (on a cabinet's or IR's microphone rows: the microphone screen). `Home screen knobs`: one step of knob 1. Microphone screen: the other microphone. Bank selection: the whole preset list. Preset list, while it asks to delete: delete. Save screen: save. Drums: start or stop. Output EQ: the selected stage on or off. Looper: erase the stopped loop. Tuner: leave. |
 | **MENU knob**: hold | The same as a push. | Removes what the ring is on: a block on the chain, an action on a footswitch's screen and on the screens that set an action up, a modulator's knob or trigger. On a favorite: its actions. |
 | **Knobs 1, 2, 3** | Turn the value on the card above each. | Preset list, bank selection: knob 1 steps a bank (while the preset list asks to delete: nothing). Save screen: knob 1 the place, knob 2 the bank. Name keyboard: knob 1 a row of keys. Assigning a footswitch to a block or a knob: knob 1 another block or knob. `Home screen knobs`: knob 1 the block, knob 2 its value. Latency test: any knob picks the route. A MIDI CC's screen: knob 1 the CC. Capture: knob 1 the slot, knob 2 `Listen to`, knob 3 `Device type`. Menu screen, `Utilities`, tuner, footswitch map, a footswitch's screen, the modulators' overview: nothing. |
-| **EXIT** or **‹** | Back one screen. | A sheet: closes it. Preset list, while it asks to delete: keep the preset. Save screen: cancel. Name keyboard: back without changes. Settings › `About`: back to the groups. Pedal calibration, during its steps: cancels them. A footswitch's screen while editing every preset: back to this preset's actions. Home screens: nothing. |
+| **EXIT** or **‹** | Back one screen. | A sheet: closes it. Preset list, while it asks to delete: keep the preset. Save screen: cancel. Name keyboard: back without changes. Settings, while the diagnostics are shown: hide them. Pedal calibration, during its steps: cancels them. A footswitch's screen while editing every preset: back to this preset's actions. Home screens: nothing. |
 | Hold **EXIT** | The home screen. | The name keyboard of a preset's name: back to the save screen only. |
 | **EFX** | The chain. | See the next table. |
 | **CTRL** | Depends on the screen. | See the next table. |

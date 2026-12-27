@@ -184,7 +184,7 @@ gire o knob e depois faça dele um knob normal de novo: ele fica com o novo valo
 
 ## Knobs nas cenas
 
-Como os knobs viram knobs de cena depende de Settings › `Presets` › `Knobs in scenes`, na segunda página dos ajustes
+Como os knobs viram knobs de cena depende de Settings › `Presets` › `Knobs in scenes`
 ([`Presets`](12-global.md#presets)):
 
 - `Auto` (como vem de fábrica): enquanto o botão da cena está âmbar, qualquer knob que você gira vira um knob de

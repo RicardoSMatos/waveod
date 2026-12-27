@@ -46,7 +46,7 @@
   "fw.sys.diag_flash": "Flash, byte diversi da FF:",
   "fw.sys.diag_span": "%s %06X-%06X %u KB fino a %06X",
   "fw.sys.diag_latency_last": "ultima misura %d.%d campioni (%s)",
-  "fw.sys.diag_latency_none": "non misurata (Impostazioni » Latenza)",
+  "fw.sys.diag_latency_none": "non misurata (Impostazioni » Audio)",
   "fw.sys.diag_usb_audio": "USB: %s · %s · MIDI %s · registra %u (%u corti) · riproduce %u (%u underrun)",
   "fw.sys.diag_usb_bus": "USB %s: reset %u · setup %u (ultimo %08X) · trasferimenti %u · errori %u",
   "fw.sys.diag_midi_in": "MIDI ricevuto: TRS %u · USB %u · clock inviati %u",

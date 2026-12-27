@@ -318,8 +318,8 @@ Two lines under the rows:
 
 With one or two footswitches in the EXP 2 jack ([The EXP 2 jack](#the-exp-2-jack)), open them from the list view:
 `External 1` and `External 2`. Their screens say `In every mode` and have `Press` and `Hold` rows, like **A** to
-**D**. An external footswitch with no `Press` actions does what Settings › `Pedal 2 jack` › `Footswitch 1` (or
-`Footswitch 2`) says, when you lift your foot ([`Pedal 2 jack`](12-global.md#pedal-2-jack)).
+**D**. An external footswitch with no `Press` actions does what Settings › `Pedals` › `Footswitch 1` (or
+`Footswitch 2`) says, when you lift your foot ([`Pedals`](12-global.md#pedals)).
 
 ### A MIDI CC's screen
 
@@ -596,7 +596,7 @@ knob you turned last instead.
 
 ### The EXP 2 jack
 
-Settings › `Pedal 2 jack` › `Pedal 2 jack` ([`Pedal 2 jack`](12-global.md#pedal-2-jack)) says what is plugged in:
+Settings › `Pedals` › `Pedal 2 jack` ([`Pedals`](12-global.md#pedals)) says what is plugged in:
 `A pedal`, `1 footswitch` or `2 footswitches`.
 As footswitches, `External 1` and `External 2` work like **A** to **D**, the same in every mode
 ([External footswitches](#external-footswitches)).
@@ -606,8 +606,8 @@ As footswitches, `External 1` and `External 2` work like **A** to **D**, the sam
 ![The pedal calibration](images/07_cal.png)
 
 If a pedal does not reach its full range, or the toe switch flips by itself, calibrate it. Open the settings
-(**GLOBAL**), select the `Expression pedals` card ([`Expression pedals`](12-global.md#expression-pedals)) and push the
-**MENU knob**, or tap `Pedal 1` or `Pedal 2` there. The `Calibrate` line of a pedal's screen opens it too.
+(**GLOBAL**), select the `Pedals` group ([`Pedals`](12-global.md#pedals)) and push the **MENU knob** on `Pedal 1` or
+`Pedal 2`, or tap it. The `Calibrate` line of a pedal's screen opens it too.
 
 The top bar says `Calibrate pedal 1` and `Pedals move nothing while this is open`. The drawing follows the pedal,
 with its reading (0 to 255). The bar under it shows the pedal's whole travel: the calibrated range, where the pedal is
@@ -751,8 +751,8 @@ the factory they are:
 A preset plays the actions of every preset for a press unless it has its own for that press, or turned it off
 (`Nothing here`).
 
-To see them all, open Settings › `Controls` and push the **MENU knob** (the group's card counts them,
-`20 in every preset`; see [`Controls`](12-global.md#controls)). The footswitch map opens with `Every preset` under its
+To see them all, open Settings › `Pedals` › `Actions of every preset` (the row counts them; see
+[`Pedals`](12-global.md#pedals)). The footswitch map opens with `Every preset` under its
 title, without the preset key, the knobs and the modulators. Its footswitch screens edit the actions of every
 preset, as [Editing every preset](#editing-every-preset) does. They are stored when you leave these screens.
 
@@ -772,5 +772,5 @@ the actions of every preset, choose `Same as every preset`.
 2. Tap the pill and choose `Change it for every preset`.
 3. Change the actions, then tap `Done`. Presets with their own actions for that press keep them.
 
-Or open Settings › `Controls` with the **MENU knob**, then the footswitch: its screen edits the actions of every
+Or open Settings › `Pedals` › `Actions of every preset`, then the footswitch: its screen edits the actions of every
 preset directly, with no pill.

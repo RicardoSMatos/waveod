@@ -21,7 +21,7 @@
   "fw.latency_scr.nothing_back": "Nichts kam zurück, auch nicht bei -10 dBFS: Kabel prüfen",
   "fw.latency_scr.preset_blocked": "Das Preset ließ nichts durch (Gate? Lautstärke?)",
   "fw.latency_scr.clipped": "Übersteuert",
-  "fw.latency_scr.use_line": "Line-Eingang nutzen (Einstellungen » Ein- und Ausgang)",
+  "fw.latency_scr.use_line": "Line-Eingang nutzen (Einstellungen » Audio)",
   "fw.latency_scr.cancelled": "Abgebrochen",
   "fw.latency_scr.buffers": "Puffer %d · %s ms",
   "fw.latency_scr.converters": "Wandler %s · %s ms",

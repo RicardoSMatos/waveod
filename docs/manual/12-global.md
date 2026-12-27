@@ -6,73 +6,67 @@ test.
 
 ## The settings
 
-![The settings, page 1, with USB audio selected](images/12_global.png)
+![The settings: the groups at the left, USB audio's settings at the right](images/12_global.png)
 
-Press **GLOBAL** (or tap `Settings` on the [menu screen](01-getting-around.md#the-menu-screen)). The settings are
-sorted into twelve groups, shown as cards, six on each page: `Page 1` and `Page 2` at the right of the top bar say
-which page you are on. Each card shows the group's name and, under it, what it is set to. The white ring marks the
-selected group.
+Press **GLOBAL** (or tap `Settings` on the [menu screen](01-getting-around.md#the-menu-screen)). The eight groups are
+at the left, the selected one highlighted. Its settings are at the right, one per row, with the value at the end of
+the row. Six rows fit; when a group has more, a thin mark at the right edge shows there is more to scroll to.
 
-The selected group's settings are on the [knob cards](01-getting-around.md#the-knob-cards) at the bottom, three at a
-time, one on each of **Knobs 1, 2, 3**. The line under the title says what pushing the **MENU knob** does there:
+The white ring marks the setting the knobs change, and its value is highlighted; a setting with a range has a bar
+under the value. Turning the **MENU knob** moves the ring from row to row, and past the end of a group into the next
+one, so one knob reaches every setting. The line under the title says what the controls do on that row:
 
-- `Display · 1 of 3 · push MENU for more`: the group has more than three settings; push the **MENU knob** for the
-  next three.
-- `Output EQ · push MENU to open`: the group opens a screen of its own (the pedal calibration, the output EQ, the
-  actions of every preset, the latency test, `About`).
-- `1 of 2 · MENU: more · hold or tap: open`: the group has both (`Tuner`, `Input and output`). Push the **MENU knob** for its
-  next settings; hold it, or tap the group again, to open its screen (the tuner; for `Input and output`, the volumes).
-- `The same for every preset · saved when you leave`: all of the group's settings are on the cards.
-
-A grey knob card only shows a value: the knob under it does nothing, and a tap on it opens what it shows (a pedal's
-calibration, the actions of every preset, the latency test).
+- `Knob 1: group · MENU: setting · knobs 2 and 3: value`: a setting you change here.
+- `EQ curve · push MENU to open`: a row with **›** opens a screen of its own (the volumes, the output EQ, the latency
+  test, the tuner, the pedal calibration, the actions of every preset). Its value is only shown.
 
 ### Going back to the saved value
 
-To undo a change without stepping through every choice, touch the setting's knob card and hold it for 2 seconds. A
-bar fills along the bottom of the card; when it is full the setting goes back to its saved value and the pedal says
+To undo a change without stepping through every choice, touch the setting's row and hold it for 2 seconds. A bar
+fills along the bottom of the row; when it is full the setting goes back to its saved value and the pedal says
 `Saved value restored`. Only that setting changes. Lift your finger before the bar is full and nothing happens.
 
 The saved value is the one the pedal last stored: normally the one the setting had when you came into the settings.
 Leaving the settings stores your changes, and so does opening a screen from them (the tuner, the volumes, the EQ...).
 When there is no bar, the setting is already at its saved value.
 
-This works on the knob cards of the groups. It does not work on grey cards, on the rows of `About` or on the screens
-a group opens.
+This does not work on the rows with **›**, on the rows of `About` or on the screens a row opens.
 
 Changes are heard at once. The pedal stores them when you leave the settings; if that fails it says
 `Could not save the settings`.
 
-![The settings, page 2, with Display selected](images/12_global_page2.png)
+![The settings with Display selected](images/12_global_display.png)
 
 | Control | What it does |
 |---|---|
-| **MENU knob**: turn | Select a group. The page follows. |
-| **MENU knob**: push | Open what the group opens, or show its next three settings (on `Tuner` and `Input and output`, which have both: its next settings). |
-| **MENU knob**: hold | Open what the group opens (the tuner, the volumes). |
-| **Knobs 1, 2, 3** | Change the setting on the card above each. |
-| **EXIT**, **GLOBAL** or **‹** | Back to the screen you came from. |
-| **EFX** | The chain. |
-| Tap a group | Select it. Tap it again: the same as pushing the **MENU knob** (on `Tuner`: open the tuner). |
-| Swipe the groups sideways, or tap `Page 1` / `Page 2` | The other page. |
-| Tap a knob card | Step the setting to its next value (a setting with a range goes one step up). A grey card: open what it shows. |
-| Drag a knob card sideways | Change the setting: to the right raises it, to the left lowers it. |
-| Hold a knob card for 2 seconds | Put the setting back to its saved value ([below](#going-back-to-the-saved-value)). |
+| **MENU knob**: turn | Move the ring to the next setting; past the end of a group, into the next group. |
+| **MENU knob**: push | Step the setting to its next value (a setting with a range goes one step up). On a row with **›**: open its screen. On `Crash test`: run the test chosen. |
+| **Knob 1** | The previous or next group. |
+| **Knobs 2, 3** | Change the setting with the ring. |
+| **EXIT**, **GLOBAL** or **‹** | Back to the screen you came from. While the diagnostics are shown: hide them first. |
+| **EFX** | The chain (nothing while the diagnostics are shown). |
+| Tap a group | Show its settings. |
+| Tap a setting | Move the ring there and do what pushing the **MENU knob** does. |
+| Drag a setting sideways | Change it: to the right raises it, to the left lowers it. |
+| Drag the settings up or down | Scroll them. |
+| Hold a setting for 2 seconds | Put it back to its saved value ([above](#going-back-to-the-saved-value)). |
 | **CTRL** | Nothing. |
 | Other buttons, footswitches | As on every screen ([What the buttons do on each screen](01-getting-around.md#what-the-buttons-do-on-each-screen)). |
 
-The groups, page 1: `Input and output`, `Tuner`, `USB audio`, `Expression pedals`, `Output EQ`, `Pedal 2 jack`.
-Page 2: `MIDI`, `Presets`, `Controls`, `Display`, `Latency`, `About`.
+The groups: `Audio`, `Tuner`, `USB audio`, `MIDI`, `Pedals`, `Presets`, `Display`, `About`.
 
-### `Input and output`
+### `Audio`
 
 | Setting | What it does |
 |---|---|
 | `Input` | `Acoustic`, `Guitar` (as the pedal comes) or `Line`: sets the input for what you plug into it (an acoustic guitar, an electric guitar, or a line-level source such as a keyboard). |
 | `Input level` | The input level before the effects, −20 to +20 dB (`0 dB` as the pedal comes). |
-| `Cab sound on` | Which outputs get the Cab and IR blocks: `Left and right` (as the pedal comes), `Left only`, `Right only` or `Neither`. The other output gets the same sound without them, for example to feed a real guitar amp. See [the Cab block](../cab.md). |
 | `Aux in level` | The volume of the AUX IN jack, 0 to 100 (`50` as the pedal comes). |
-| `Volumes` | What the **MASTER** knob turns. Shown only: hold the **MENU knob**, tap it, or tap the group again, for the jacks' volumes ([below](#volumes)). |
+| `Cab sound on` | Which outputs get the Cab and IR blocks: `Left and right` (as the pedal comes), `Left only`, `Right only` or `Neither`. The other output gets the same sound without them, for example to feed a real guitar amp. See [the Cab block](../cab.md). |
+| `Volumes` | What the **MASTER** knob turns. Opens the jacks' volumes ([below](#volumes)). |
+| `Output EQ` | `On` or `Off` (as the pedal comes): the whole EQ on the pedal's output. |
+| `EQ curve` | Opens the output EQ ([below](#the-output-eq)). |
+| `Latency` | The last result of the latency test (`3.27 ms`), or `Not measured`. Opens the test ([below](#the-latency-test)). |
 
 #### Volumes
 
@@ -113,9 +107,7 @@ the same level, still waiting for the knob.
 | `Sound while tuning` | `Muted` (as the pedal comes) silences the output while the tuner is open; `On` lets the sound through. |
 | `Tuner view` | `Needle` (as the pedal comes) or `Strobe`: how the tuner shows the note. |
 | `Six-string view` | `On` (as the pedal comes) or `Off`: with `Off` the tuner never shows the six strings at once and always reads one note, even when several strings ring ([Strummed: all six strings](09-tuner.md#strummed-all-six-strings)). It takes effect the next time the tuner opens. |
-
-`Six-string view` is the group's fourth setting: push the **MENU knob** to see it. Tapping the group again opens the
-tuner (see [Tuner](09-tuner.md#the-tuner)).
+| `Tuner` | Opens the tuner (see [Tuner](09-tuner.md#the-tuner)). |
 
 ### `USB audio`
 
@@ -127,34 +119,6 @@ tuner (see [Tuner](09-tuner.md#the-tuner)).
 | `Recording 1 / 2` | Whether recording channels 1 and 2 get your dry guitar or the sound with the effects: `Dry / dry`, `Wet / dry`, `Dry / wet` or `Wet / wet` (as the pedal comes). |
 | `Aux in recorded` | `On` (as the pedal comes) mixes the AUX IN jack into the recording too; `Off` leaves it out. |
 
-### `Expression pedals`
-
-| Setting | What it does |
-|---|---|
-| `Pedal 1`, `Pedal 2` | Each pedal's calibrated range (`0 – 200` as the pedal comes), with a bar that follows the pedal as you move it. Shown only: tap a card to calibrate that pedal. |
-
-Pushing the **MENU knob** on this group opens the pedal calibration of pedal 1 (`Calibrate pedal 1`); tap `Pedal 2`
-for the second pedal. [Calibrating the expression pedals](07-controls.md#calibrating-the-expression-pedals) explains
-the calibration.
-
-### `Output EQ`
-
-| Setting | What it does |
-|---|---|
-| `Output EQ` | `On` or `Off` (as the pedal comes): the whole EQ on the pedal's output. |
-
-Pushing the **MENU knob** on this group opens the output EQ ([below](#the-output-eq)).
-
-### `Pedal 2 jack`
-
-What is plugged into the EXP 2 jack, and what external footswitches plugged there do.
-
-| Setting | What it does |
-|---|---|
-| `Pedal 2 jack` | `A pedal` (an expression pedal, as the pedal comes), `1 footswitch` or `2 footswitches`. Set for footswitches, the jack no longer moves what pedal 2 moves. |
-| `Footswitch 1` | What the first external footswitch does when you let it go, when it has no action of its own on the footswitch map ([External footswitches](07-controls.md#external-footswitches)): `-` (nothing, as the pedal comes), `CTRL 1` to `CTRL 4` (what **A** to **D** do in Stomp mode), `Tap tempo`, `Looper`, `Drums`, `Rhythm −`, `Rhythm +`, `Tuner`, `Pedal side A/B` (pedal 1 to its other side), `Preset −`, `Preset +`, `Bank −`, `Bank +`, `Preset A` to `Preset D` (that letter in the bank playing), `Next mode`. |
-| `Footswitch 2` | The same for the second footswitch (only with `2 footswitches`). |
-
 ### `MIDI`
 
 | Setting | What it does |
@@ -163,6 +127,18 @@ What is plugged into the EXP 2 jack, and what external footswitches plugged ther
 | `Jack channel`, `USB channel` | The MIDI channel each port listens on: `Omni` (every channel, as the pedal comes) or 1 to 16. |
 | `Tempo from` | What can set the tempo while you play. `Internal`: tap tempo; the MIDI clock is ignored. `Jack clock` or `USB clock`: only the MIDI clock from that port; tap tempo does nothing. `External clock`: only the MIDI clock, from either port. `Internal and clock` (as the pedal comes): both. When tap tempo is not allowed, a tap shows `Tempo: external MIDI clock`. The tempo you give a preset on the chain is not affected. |
 | `Send clock` | `Off` (as the pedal comes), `Jack`, `USB` or `Jack and USB`: sends MIDI clock at the current tempo. |
+
+### `Pedals`
+
+The expression pedals, what is plugged into the EXP 2 jack, and what external footswitches plugged there do.
+
+| Setting | What it does |
+|---|---|
+| `Pedal 1`, `Pedal 2` | Each pedal's calibrated range (`0 – 200` as the pedal comes), with a bar that follows the pedal as you move it. Opens that pedal's calibration ([Calibrating the expression pedals](07-controls.md#calibrating-the-expression-pedals)). |
+| `Pedal 2 jack` | `A pedal` (an expression pedal, as the pedal comes), `1 footswitch` or `2 footswitches`. Set for footswitches, the jack no longer moves what pedal 2 moves. |
+| `Footswitch 1` | What the first external footswitch does when you let it go, when it has no action of its own on the footswitch map ([External footswitches](07-controls.md#external-footswitches)): `-` (nothing, as the pedal comes), `CTRL 1` to `CTRL 4` (what **A** to **D** do in Stomp mode), `Tap tempo`, `Looper`, `Drums`, `Rhythm −`, `Rhythm +`, `Tuner`, `Pedal side A/B` (pedal 1 to its other side), `Preset −`, `Preset +`, `Bank −`, `Bank +`, `Preset A` to `Preset D` (that letter in the bank playing), `Next mode`. |
+| `Footswitch 2` | The same for the second footswitch (only with `2 footswitches`). |
+| `Actions of every preset` | How many actions work in every preset (`20` as the pedal comes). Opens the footswitch map with `Every preset` under its title: the actions that work wherever the preset has none of its own ([Actions of every preset](07-controls.md#actions-of-every-preset)). |
 
 ### `Presets`
 
@@ -175,16 +151,6 @@ What is plugged into the EXP 2 jack, and what external footswitches plugged ther
 | `Bank change` | `Wait` (as the pedal comes): **BANK −** and **BANK +** open the bank selection, and the preset playing goes on until you choose one with **A**–**D**. `Instant`: they load the preset with the same letter in the previous or next bank at once. See [The bank selection](02-playing-live.md#the-bank-selection). |
 | `Auto cab` | `On` (as the pedal comes) or `Off`. With `On`, choosing an amp also puts the cabinet that goes with it in the `Cabinet` blocks after it. See [The cabinet follows the amp](04-chain.md#the-cabinet-follows-the-amp). |
 
-### `Controls`
-
-| Setting | What it does |
-|---|---|
-| `Actions of every preset` | How many actions work in every preset (`20` as the pedal comes; the group's card says `20 in every preset`). Shown only: tap it to see them. |
-
-Pushing the **MENU knob** on this group opens the footswitch map with `Every preset` under its title: the actions of
-every preset, which work wherever the preset has none of its own.
-[Actions of every preset](07-controls.md#actions-of-every-preset) explains them.
-
 ### `Display`
 
 | Setting | What it does |
@@ -193,26 +159,16 @@ every preset, which work wherever the preset has none of its own.
 | `Screen turns off` | `Never` (as the pedal comes), or `After 1 min`, 5, 10, 30 or 60 minutes: when no control has been touched for that long, the screen goes dark. The next control lights it again; moving **MASTER** or an expression pedal does too. See [When the screen goes dark](01-getting-around.md#when-the-screen-goes-dark). |
 | `Language` | `English`, `Português`, `Español`, `Deutsch` or `Italiano`: the language of the screens. They change at once. |
 | `Theme` | The colours of the screens: `Dark` (as the pedal comes), `Midnight` (a blue-black ground with blue for what is active), `Carbon` (black and white, the only colours the blocks' own) or `Light` (white cards on a light ground). They change at once. |
-| `Touch mark` | `On` shows a mark where your finger touches, to check the touch screen. `Off` as the pedal comes. |
 | `Scenes screen` | How the Scenes home screen looks: `Cards` (as the pedal comes), `Chain` (a small map of the chain above the four scenes, each block lit while it is on) or `Chain + bank` (the same, with **BANK −** and **BANK +** over scenes 3 and 4). See [The chain views](02-playing-live.md#the-chain-views). |
 | `Stomp screen` | How the Stomp home screen looks: `Cards` (as the pedal comes), `Cards + badges` (the same under the chain's blocks on one line) or `Chain` (the chain drawn as on the chain screen, with the pairs' line, above **A**, **B** and **C** / **D** with **BANK −** and **BANK +** over them). See [The Stomp screen's views](02-playing-live.md#the-stomp-screens-views). |
+| `Touch mark` | `On` shows a mark where your finger touches, to check the touch screen. `Off` as the pedal comes. |
 | `Start-up animation` | `On` (as the pedal comes) plays the logo's animation when the pedal is switched on, about 3 seconds; any control skips it. `Off` shows the home screen at once, with the footswitches and the other controls working from the first moment. The sound is there from the start either way. It takes effect the next time the pedal is switched on. |
-
-### `Latency`
-
-| Setting | What it does |
-|---|---|
-| `Last test` | The last result of the latency test (`3.27 ms`), or `Not measured`. Shown only: tap it to open the test. |
-
-Pushing the **MENU knob** on this group opens the latency test ([below](#the-latency-test)).
 
 ### `About`
 
 ![About this pedal](images/12_global_about.png)
 
-The card shows the firmware version (`Version v0.4.1`), or the processor's clock and temperature while it runs
-faster. Push the **MENU knob** on it, or tap it again, for the page `About this pedal`: a list of rows, each with its
-value at the right. A row with **›** after its value does something when you push the **MENU knob**.
+What the pedal is running, and what helps when something is wrong.
 
 | Row | What it shows |
 |---|---|
@@ -223,19 +179,6 @@ value at the right. A row with **›** after its value does something when you p
 | `Diagnostics` | `Show` puts a panel of technical details over the screen, for troubleshooting; `Hide`, **EXIT** or **GLOBAL** takes it away. |
 | `CPU · RAM · flash` | The clocks of the processor, the memory and the flash, in MHz, as the pedal measures them. Shown only. |
 | `Crash test` | Tests the pedal's protection against crashes. Choose `Fault`, `Hang` or `Hang, no IRQ` with a knob, then push the **MENU knob**: the pedal crashes on purpose, restarts and tells you what happened (`Pedal restarted`). Your settings are stored first, but unsaved changes to the preset are lost. With `Choose` it does nothing. |
-
-| Control | What it does |
-|---|---|
-| **MENU knob**: turn | Move the white ring to a row. |
-| **MENU knob**: push | On `Faster processor`: one step faster. On `Diagnostics`: show or hide the panel. On `Crash test`: run the test chosen. |
-| **Knobs 1, 2, 3** | Change the value of the row with the white ring (`Faster processor`, `Diagnostics`, `Crash test`). |
-| Tap a row | Move the white ring there and do what pushing the **MENU knob** does. |
-| Drag up or down | Scroll the list. |
-| Drag a row sideways | Change its value. |
-| **EXIT**, **GLOBAL** or **‹** | Back to the groups. While the diagnostics are shown: hide them first. |
-| **EFX** | The chain (nothing while the diagnostics are shown). |
-| **CTRL** | Nothing. |
-| Other buttons, footswitches | As on every screen ([What the buttons do on each screen](01-getting-around.md#what-the-buttons-do-on-each-screen)). |
 
 ### The faster processor
 
@@ -252,7 +195,7 @@ hotter and may not last as long. 792 and 816 MHz are experimental. So the first 
 1. A message in a box, `TURBO`, says what the faster clock does. Tap `OK` or press any button.
 2. The name keyboard ([The name keyboard](03-saving.md#the-name-keyboard)) shows, titled `Type TURBO`, with the
    clock you chose under it (`Turns on 696 MHz`). Type `TURBO` (capitals or not) and tap `Done`, or press **SAVE**.
-   The settings come back at `About this pedal`, with the new clock.
+   The settings come back at `About`, with the new clock.
 3. Another word is not taken: the counter at the right reads `Type TURBO` and the keyboard stays. **EXIT** leaves
    the processor at 600 MHz.
 
@@ -271,8 +214,8 @@ The pedal goes back to 600 MHz by itself, and tells you why in a message in a bo
 
 #### How to turn on the faster processor
 
-1. Press **GLOBAL**, turn the **MENU knob** to `About` and push it.
-2. Turn the **MENU knob** to `Faster processor` and turn **Knob 1** one step to the right (`696 MHz`).
+1. Press **GLOBAL**, turn **Knob 1** to `About`.
+2. Turn the **MENU knob** to `Faster processor` and turn **Knob 2** one step to the right (`696 MHz`).
 3. Read the message and tap `OK`.
 4. Type `TURBO` and tap `Done`.
 5. Watch `Processor` for the temperature the first times you play at the new clock.
@@ -282,8 +225,8 @@ The pedal goes back to 600 MHz by itself, and tells you why in a message in a bo
 ![The output EQ, band 2 raised, with the spectrum of a test tone](images/12_eq.png)
 
 An EQ on the pedal's output, after the effects, for every preset: use it to suit the pedal to a room, a PA or
-headphones without touching your presets. Open it with `Output EQ` on the menu screen, or Settings › `Output EQ`
-and push the **MENU knob**.
+headphones without touching your presets. Open it with `Output EQ` on the menu screen, or Settings › `Audio` ›
+`EQ curve`.
 
 It has nine stages: `Low cut`, `Low shelf`, `Band 1` to `Band 4`, `High shelf`, `High cut`, and `Level`. The graph
 shows the EQ's curve from 20 Hz to 20 kHz (±18 dB), amber while the EQ is on, with a round handle for each of the
@@ -357,7 +300,7 @@ The footswitch and MIDI functions `EQ profile 1` to `EQ profile 10`, `EQ profile
 ![The latency test, after a test with a cable](images/12_latency.png)
 
 Latency is the short time the sound takes to go through the pedal, from the input to the output. This screen,
-`Latency test`, measures it. Open it with Settings › `Latency` and push the **MENU knob**, or from the menu's
+`Latency test`, measures it. Open it with Settings › `Audio` › `Latency`, or from the menu's
 [`Utilities`](01-getting-around.md#utilities).
 
 Choose a test on the top row:
@@ -365,7 +308,7 @@ Choose a test on the top row:
 - `Out L » input` or `Out R » input`: with a cable from that output to the INPUT jack, it measures the whole pedal,
   without the effects.
 - `Send » return`: the same through the FX loop jacks, with a cable from FX SEND to FX RETURN.
-- `Out L » aux in`: the same from output L to the AUX IN jack. Settings › `Input and output` › `Aux in level` does not
+- `Out L » aux in`: the same from output L to the AUX IN jack. Settings › `Audio` › `Aux in level` does not
   change the result.
 - `Preset only`: what the preset playing adds on top. No cable: the test signal goes through the preset, and the
   outputs are muted. With delays or reverbs in the preset, the first strong sound counts.
@@ -386,7 +329,7 @@ Other results:
 - `· unstable` after the samples, the figures in red: the runs did not agree. Try again.
 - `No signal`: with a cable, `Nothing came back, not even at -10 dBFS: check the cable`; with `Preset only`,
   `The preset let nothing through (gate? volume?)`.
-- `Clipped`: the input was overloaded even at the lowest level: `Use the line input (Settings » Input and output)`
+- `Clipped`: the input was overloaded even at the lowest level: `Use the line input (Settings » Audio)`
   (not shown for the aux in, which has no input type).
 - `Canceled`: you stopped the test.
 
@@ -406,11 +349,11 @@ A test started from waveod Studio on the computer shows here too.
 
 1. Turn off your amp and take off your headphones: the test makes a click.
 2. Connect a cable from output L to the INPUT jack.
-3. Press **GLOBAL**, turn the **MENU knob** to `Latency` (page 2) and push it.
+3. Press **GLOBAL**, turn the **MENU knob** to `Latency`, the last row of `Audio`, and push it.
 4. Choose `Out L » input` and push the **MENU knob** to start.
 5. Wait for the eight runs, then read the result.
 
-If it says `Clipped`, set Settings › `Input and output` › `Input` to `Line` and try again (set it back afterwards).
+If it says `Clipped`, set Settings › `Audio` › `Input` to `Line` and try again (set it back afterwards).
 
 While the cable is plugged in, the pedal's output goes back into its own input. The test mutes the preset while it
 runs, but before and after it the preset can feed back and howl: keep **MASTER** down. With the cable in AUX IN this

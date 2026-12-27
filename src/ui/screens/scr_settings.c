@@ -1,28 +1,23 @@
 /*
- * Settings (GLOBAL), in the rounded style (ui/theme.h): twelve groups as cards of three by two on two pages (Page 1 /
- * Page 2 in the bar), each with its icon, name and what it is set to; the selected group's settings on the knob dock,
- * three at a time (knob N turns card N). The bar's second line says what MENU does there: the next three settings
- * ("Display · 1 of 3 · push MENU for more"), or what the group opens ("Output EQ · push MENU to open"). The Tuner
- * has both, more than three settings and a screen: MENU shows the next settings and a tap on the group opens the
- * tuner ("Tuner · 1 of 2 · MENU for more · tap to open").
+ * Settings (GLOBAL), in the rounded style (ui/theme.h), as two columns: the eight groups at the left, the selected one
+ * in the accent's colour, and its settings at the right, one per row with the name and the value in full, six in view
+ * (the others scroll). The white ring is on the row the knobs change; its value is in the accent's colour, with a bar
+ * for its place in the range (a pedal's row always has the bar: where the pedal is now). A row with > opens a screen
+ * of its own: the jacks' volumes (scr_volumes.c), the output EQ, the latency test, the tuner, the pedals' calibration,
+ * the global links. The bar's second line says what the knobs do there, or on such a row "EQ curve · push MENU to
+ * open".
  *
  * Two kinds of settings: the original's global settings (input, AUX IN, cabinets on the outputs, global EQ, MIDI,
  * USB; record 0, shared with the stock firmware) and waveod's own (tuner, display, touch, the processor's clock).
+ * About, the last group: the version, the processor (temperature, the highest since start-up, clock), the faster clock
+ * (a warning and TURBO typed first), the bootloader's protection, the diagnostics panel, the clocks of the processor,
+ * the memory and the flash, and the crash test.
  *
- * What the groups open: Input and output the jacks' volumes (scr_volumes.c), Tuner the tuner, Expression pedals
- * the calibration, Output EQ the EQ, Controls the global links, Latency the latency test, About a page of its own:
- * the version, the processor (temperature, the highest since start-up, clock), the faster clock (a warning and
- * TURBO typed first), the bootloader's protection, the diagnostics panel, the clocks of the processor, the memory
- * and the flash, and the crash test.
- *
- * Controls: MENU turns = group, knobs 1-3 = its settings, MENU press = what it opens or its next three settings,
- * MENU held = what it opens, EXIT or GLOBAL = back (the diagnostics panel first, About to the groups), EFX = the chain tab (not while the
- * diagnostics panel is shown). Touch: tap a group to select it, tap it
- * again = MENU press (the Tuner: open it); swipe the groups sideways or tap Page 1 / 2 = the other page; tap a setting to step it (a
- * pedal: calibrate it; links, last test: open them), drag it sideways to change it, hold it 2 s = its saved value
- * again (model/setting_restore.h). About: MENU turns = row (the
- * white ring), knobs = its value, MENU press or a tap = step it / show the panel / run the test; drag up / down =
- * scroll, sideways = change.
+ * Controls: MENU turns = row, on into the next group past a group's end; MENU press = step the value, open the row's
+ * screen or run the crash test chosen; knob 1 = group, knobs 2 and 3 = the row's value; EXIT or GLOBAL = back (the
+ * diagnostics panel first), EFX = the chain tab (not while the diagnostics panel is shown). Touch: tap a group = its
+ * settings; tap a row = MENU press on it; drag it sideways = its value, up / down = scroll; hold it 2 s = its saved
+ * value again (model/setting_restore.h).
  * Changes apply at once and are written to the flash when the screen is left.
  */
 #include "engine/latency.h"
@@ -40,7 +35,6 @@
 #include "ui/i18n.h"
 #include "ui/theme.h"
 #include "ui/ui_internal.h"
-#include "ui/widgets/dock.h"
 #include "ui/widgets/fs_keys.h"
 #include "ui/widgets/list_col.h"
 #include "ui/widgets/top_bar.h"
@@ -52,37 +46,40 @@
 #define WAVEOD_VERSION "dev"
 #endif
 
-#define COLS      3
-#define ROWS      2
-#define PER_PAGE  (COLS * ROWS)
-#define GRID_Y    (UI_TOPBAR_H + 2)
-#define GRID_H    (UI_H - UI_DOCK_H - 8 - GRID_Y)
-#define CARD_W    ((UI_W - 2 * UI_GUTTER - (COLS - 1) * UI_GAP) / COLS)
-#define CARD_H    ((GRID_H - (ROWS - 1) * UI_GAP) / ROWS)
-#define RING      2                         /* the cards' border: their ground, white under the cursor */
-#define IN_X      8                         /* the icon from the card's edge */
+#define BODY_Y    (UI_TOPBAR_H + 2)
+#define RAIL_W    130                       /* the groups' card */
+#define RAIL_PAD  3
+#define RAIL_ROW  27
 #define ICON      22
-#define TEXT_X    (IN_X + ICON + 8)
-#define TEXT_W    (CARD_W - TEXT_X - IN_X)
-#define LH_12     14
-#define DRAG_PX   24                        /* finger travel per step */
-#define ABOUT_Y   GRID_Y
-#define ABOUT_ROW 40
-#define ABOUT_VIS 5
-#define ABOUT_PAD 10                        /* a row's texts from its ends */
-#define ABOUT_NAME_W 200
+#define ICON_X    6
+#define RAIL_TX   (ICON_X + ICON + 6)
+#define LIST_X    (UI_GUTTER + RAIL_W + UI_GAP)
+#define LIST_W    (UI_W - UI_GUTTER - LIST_X)
+#define ROW_H     36
+#define VIS       6                         /* settings in view */
+#define ROW_W     (LIST_W - LIST_COL_PAD - LIST_COL_END - 2 * LIST_COL_RING)    /* inside a row's ring */
+#define ROW_IN_H  (ROW_H - 2 * LIST_COL_RING)
+#define ROW_PAD   8                         /* a row's texts from its ends */
+#define TEXT_GAP  10                        /* between a name and its value, at least */
 #define CARET     12
+#define CARET_GAP 5
+#define BAR_W     80
+#define BAR_H     3
+#define BAR_Y     (ROW_IN_H - 6)
+#define DRAG_PX   24                        /* finger travel per step */
 
 enum row {
     R_TUNER, R_A4, R_TUNER_OUT, R_TUNER_VIEW, R_INPUT_LEVEL, R_INPUT_MODE, R_AUX, R_CABS, R_USB_MODE, R_USB_REC, R_USB_WET,
     R_USB_AUX, R_USB_MON, R_MIDI_SOURCE, R_MIDI_TRS, R_MIDI_USB, R_CLOCK_SOURCE, R_CLOCK_OUT, R_EQ, R_EQ_EDIT,
-    R_TEMPO, R_EXP1_CAL, R_EXP2_CAL, R_CALIBRATE, R_EXP2_JACK, R_EXT1, R_EXT2, R_CONTROLS, R_CAB_ENGINE, R_SPILL, R_SCENE_EDIT,
+    R_TEMPO, R_EXP1_CAL, R_EXP2_CAL, R_EXP2_JACK, R_EXT1, R_EXT2, R_CONTROLS, R_CAB_ENGINE, R_SPILL, R_SCENE_EDIT,
     R_SCENE_VIEW, R_BRIGHTNESS, R_CURSOR, R_LANGUAGE, R_THEME, R_LATENCY, R_CPU_TEMP, R_CPU_CLOCK, R_BOOT_LOCK, R_CLOCKS, R_DIAG,
-    R_SAFETY_TEST, R_VERSION, R_BANK_SELECT, R_STANDBY, R_ABOUT, R_TUNER_STRUM, R_AUTO_CAB, R_VOLUMES, R_BOOT_ANIM, R_STOMP_VIEW, R_COUNT
+    R_SAFETY_TEST, R_VERSION, R_BANK_SELECT, R_STANDBY, R_TUNER_STRUM, R_AUTO_CAB, R_VOLUMES, R_BOOT_ANIM, R_STOMP_VIEW, R_COUNT
 };
 
 /* the settings' names (Pedal 1 / 2 and the clocks' line: title()) */
 static const uint16_t titles[R_COUNT] = {
+    [R_TUNER] = MSG_FSKEYS_FN_TUNER,
+    [R_EQ_EDIT] = MSG_SETTINGS_EQ_CURVE,
     [R_A4] = MSG_SETTINGS_A4,
     [R_TUNER_OUT] = MSG_SETTINGS_TUNER_OUT,
     [R_TUNER_VIEW] = MSG_SETTINGS_TUNER_VIEW,
@@ -117,7 +114,7 @@ static const uint16_t titles[R_COUNT] = {
     [R_SCENE_EDIT] = MSG_SETTINGS_SCENE_EDIT,
     [R_SCENE_VIEW] = MSG_SETTINGS_SCENE_VIEW,
     [R_STOMP_VIEW] = MSG_SETTINGS_STOMP_VIEW,
-    [R_LATENCY] = MSG_SETTINGS_LATENCY,
+    [R_LATENCY] = MSG_SETTINGS_CARD_LATENCY,
     [R_CPU_TEMP] = MSG_SETTINGS_CPU_TEMP,
     [R_CPU_CLOCK] = MSG_SETTINGS_CPU_CLOCK,
     [R_BOOT_LOCK] = MSG_SETTINGS_BOOT_LOCK,
@@ -141,35 +138,29 @@ static const char *title(int row, char *buf, unsigned size)
     return T(titles[row]);
 }
 
-/* the groups: name, icon, settings on the dock (-1 ends), what MENU opens (-1 = the next settings) */
-#define CARD_ROWS 8
-static const struct card_def {
+/* the groups: name, icon, settings from the top (-1 ends) */
+#define GROUP_ROWS 8
+enum group { G_AUDIO, G_TUNER, G_USB, G_MIDI, G_PEDALS, G_PRESETS, G_DISPLAY, G_ABOUT, GROUPS };
+static const struct group_def {
     uint16_t name;                          /* enum i18n_msg */
     const lv_image_dsc_t *icon;
-    int8_t rows[CARD_ROWS];
-    int8_t open;
-} cards[] = {
-    { MSG_SETTINGS_CARD_IO, &icon_g_io, { R_INPUT_MODE, R_INPUT_LEVEL, R_CABS, R_AUX, R_VOLUMES, -1 }, R_VOLUMES },
-    { MSG_FSKEYS_FN_TUNER, &icon_g_tuner, { R_A4, R_TUNER_OUT, R_TUNER_VIEW, R_TUNER_STRUM, -1 }, R_TUNER },
-    { MSG_SETTINGS_CARD_USB, &icon_g_usb, { R_USB_MODE, R_USB_REC, R_USB_MON, R_USB_WET, R_USB_AUX, -1 }, -1 },
-    { MSG_SETTINGS_CARD_EXP, &icon_g_exp, { R_EXP1_CAL, R_EXP2_CAL, -1 }, R_CALIBRATE },
-    { MSG_MENU_CARD_EQ, &icon_g_eq, { R_EQ, -1 }, R_EQ_EDIT },
-    { MSG_SETTINGS_CARD_FS, &icon_g_fs, { R_EXP2_JACK, R_EXT1, R_EXT2, -1 }, -1 },
-    { MSG_SETTINGS_CARD_MIDI, &icon_g_midi, { R_MIDI_SOURCE, R_MIDI_TRS, R_MIDI_USB, R_CLOCK_SOURCE, R_CLOCK_OUT, -1 }, -1 },
-    { MSG_SETTINGS_CARD_PRESETS, &icon_g_presets, { R_TEMPO, R_SPILL, R_SCENE_EDIT, R_CAB_ENGINE, R_BANK_SELECT, R_AUTO_CAB, -1 }, -1 },
-    { MSG_SETTINGS_CARD_CONTROLS, &icon_g_controls, { R_CONTROLS, -1 }, R_CONTROLS },
-    { MSG_SETTINGS_CARD_DISPLAY, &icon_g_display, { R_BRIGHTNESS, R_STANDBY, R_LANGUAGE, R_THEME, R_CURSOR, R_SCENE_VIEW,
-        R_STOMP_VIEW, R_BOOT_ANIM }, -1 },
-    { MSG_SETTINGS_CARD_LATENCY, &icon_g_latency, { R_LATENCY, -1 }, R_LATENCY },
-    { MSG_SETTINGS_CARD_SYSTEM, &icon_g_system, { -1 }, R_ABOUT },
+    int8_t rows[GROUP_ROWS];
+} groups[GROUPS] = {
+    [G_AUDIO] = { MSG_SETTINGS_CARD_AUDIO, &icon_g_io, { R_INPUT_MODE, R_INPUT_LEVEL, R_AUX, R_CABS, R_VOLUMES, R_EQ,
+        R_EQ_EDIT, R_LATENCY } },
+    [G_TUNER] = { MSG_FSKEYS_FN_TUNER, &icon_g_tuner, { R_A4, R_TUNER_OUT, R_TUNER_VIEW, R_TUNER_STRUM, R_TUNER, -1 } },
+    [G_USB] = { MSG_SETTINGS_CARD_USB, &icon_g_usb, { R_USB_MODE, R_USB_REC, R_USB_MON, R_USB_WET, R_USB_AUX, -1 } },
+    [G_MIDI] = { MSG_SETTINGS_CARD_MIDI, &icon_g_midi, { R_MIDI_SOURCE, R_MIDI_TRS, R_MIDI_USB, R_CLOCK_SOURCE,
+        R_CLOCK_OUT, -1 } },
+    [G_PEDALS] = { MSG_SETTINGS_CARD_PEDALS, &icon_g_exp, { R_EXP1_CAL, R_EXP2_CAL, R_EXP2_JACK, R_EXT1, R_EXT2,
+        R_CONTROLS, -1 } },
+    [G_PRESETS] = { MSG_SETTINGS_CARD_PRESETS, &icon_g_presets, { R_TEMPO, R_SPILL, R_SCENE_EDIT, R_CAB_ENGINE,
+        R_BANK_SELECT, R_AUTO_CAB, -1 } },
+    [G_DISPLAY] = { MSG_SETTINGS_CARD_DISPLAY, &icon_g_display, { R_BRIGHTNESS, R_STANDBY, R_LANGUAGE, R_THEME,
+        R_SCENE_VIEW, R_STOMP_VIEW, R_CURSOR, R_BOOT_ANIM } },
+    [G_ABOUT] = { MSG_SETTINGS_CARD_SYSTEM, &icon_g_system, { R_VERSION, R_CPU_TEMP, R_CPU_CLOCK, R_BOOT_LOCK, R_DIAG,
+        R_CLOCKS, R_SAFETY_TEST, -1 } },
 };
-#define CARDS ((int)(sizeof cards / sizeof cards[0]))
-#define PAGES ((CARDS + PER_PAGE - 1) / PER_PAGE)
-#define C_ABOUT (CARDS - 1)
-
-/* About this pedal, from the top */
-static const int8_t about_rows[] = { R_VERSION, R_CPU_TEMP, R_CPU_CLOCK, R_BOOT_LOCK, R_DIAG, R_CLOCKS, R_SAFETY_TEST };
-#define ABOUT_ROWS ((int)sizeof about_rows)
 
 static const uint16_t input_modes[3] = { MSG_SETTINGS_IN_ACOUSTIC, MSG_SETTINGS_IN_GUITAR, MSG_SETTINGS_IN_LINE };
 /* the screen's timeout in seconds (globals.standby): never, then up to an hour; the original offers 5 min / 30 min /
@@ -222,25 +213,18 @@ static const uint16_t safety_tests[4] = { MSG_SETTINGS_TEST_CHOOSE, MSG_SETTINGS
 static const uint16_t boot_lock_names[4] = { MSG_SETTINGS_LOCK_NONE, MSG_SETTINGS_LOCK_ON, MSG_SETTINGS_LOCK_FAILED,
                                              MSG_SETTINGS_LOCK_UNSUPPORTED };
 
-struct card_obj {
-    lv_obj_t *box, *icon, *name, *status;
-    uint32_t name_set, status_set;          /* hashes of the texts given (a cut label holds the dots) */
-};
-
 static struct {
-    struct card_obj card[PER_PAGE];
-    struct dock dock;
-    struct list_col about;
-    lv_obj_t *about_value[LIST_COL_MAX], *about_caret[LIST_COL_MAX];
-    uint32_t about_value_set[LIST_COL_MAX];
+    lv_obj_t *group[GROUPS], *icon[GROUPS], *name[GROUPS];
+    struct list_col list;
+    struct row_obj {
+        lv_obj_t *value, *caret, *track, *fill;
+        lv_obj_t *hold;                     /* where the "hold to restore" bar grows */
+        uint32_t value_set;                 /* a hash of the text given (a cut label holds the dots) */
+    } row[VIS];
     int sel;                                /* selected group */
-    int sub;                                /* its settings shown: from sub * 3 */
+    int cur, top;                           /* its row with the ring, the first one in view */
     int drag_start, drag_row;
     int test;                               /* the crash test offered */
-    int in_about, about_sel, about_top;     /* About this pedal: shown, the cursor's row, the first row shown */
-    int keep_about;                         /* left for the TURBO question: come back to About */
-    const lv_font_t *name_font;             /* the groups' names: one size, measured per language */
-    int name_lang;
     int exp_seen[2];                        /* pedal values shown */
     uint32_t lat_seen;
     uint32_t temp_seen;                     /* sysmon's seq shown */
@@ -271,25 +255,18 @@ static void set_hashed(lv_obj_t *l, uint32_t *set, const char *text)
     }
 }
 
-static int card_rows(int c)
+static int group_rows(int g)
 {
     int n = 0;
-    while (n < CARD_ROWS && cards[c].rows[n] >= 0)
+    while (n < GROUP_ROWS && groups[g].rows[n] >= 0)
         n++;
     return n;
 }
 
-static int subs(int c)
+/* the setting on row i of the selected group, -1 = none */
+static int row_at(int i)
 {
-    int n = card_rows(c);
-    return n ? (n + 2) / 3 : 1;
-}
-
-/* the setting on knob k of the selected group, -1 = none */
-static int cell_row(int k)
-{
-    int i = s.sub * 3 + k;
-    return i < card_rows(s.sel) ? cards[s.sel].rows[i] : -1;
+    return i >= 0 && i < group_rows(s.sel) ? groups[s.sel].rows[i] : -1;
 }
 
 /* ---------------------------------------------------------------- values */
@@ -426,7 +403,6 @@ static void change(struct ui_ctx *ui, int row, int d)
     case R_CPU_CLOCK: {                     /* at once (settings_apply); a crash with it on turns it off */
         int to = clamp(st->cpu_clock + d, 0, SETTINGS_CPU_CHOICES - 1);
         if (!st->cpu_clock && to) {         /* the overclock going on: a warning, then TURBO typed (scr_name.c) */
-            s.keep_about = s.in_about;      /* and back to this page */
             ui_name_turbo(to);
             break;
         }
@@ -492,7 +468,7 @@ static void change(struct ui_ctx *ui, int row, int d)
     ui->rev++;
 }
 
-/* a tap on the setting, or MENU on a group that opens something */
+/* a tap on the setting, or MENU on it */
 static void activate(struct ui_ctx *ui, int row)
 {
     switch (row) {
@@ -511,15 +487,10 @@ static void activate(struct ui_ctx *ui, int row)
     case R_VOLUMES:
         ui_go(SCR_VOLUMES);
         break;
-    case R_CALIBRATE:
     case R_EXP1_CAL:
     case R_EXP2_CAL:
         ui->exp_cal = row == R_EXP2_CAL;
         ui_go(SCR_EXP_CAL);
-        break;
-    case R_ABOUT:
-        s.in_about = 1;
-        ui->rev++;
         break;
     case R_SAFETY_TEST:
         if (!s.test)
@@ -539,11 +510,17 @@ static void activate(struct ui_ctx *ui, int row)
     }
 }
 
-/* shown, not set (a tap may open it) */
+/* it opens a screen of its own */
+static int opens(int row)
+{
+    return row == R_TUNER || row == R_EQ_EDIT || row == R_CONTROLS || row == R_LATENCY || row == R_EXP1_CAL ||
+           row == R_EXP2_CAL || row == R_VOLUMES;
+}
+
+/* shown, not set: the knobs leave it alone */
 static int is_info(int row)
 {
-    return row == R_VERSION || row == R_CPU_TEMP || row == R_BOOT_LOCK || row == R_CLOCKS || row == R_CONTROLS ||
-           row == R_LATENCY || row == R_EXP1_CAL || row == R_EXP2_CAL || row == R_VOLUMES;
+    return opens(row) || row == R_VERSION || row == R_CPU_TEMP || row == R_BOOT_LOCK || row == R_CLOCKS;
 }
 
 static void signed_db(char *out, unsigned size, int db)
@@ -589,6 +566,8 @@ static float value_text(const struct ui_ctx *ui, int row, char *out, unsigned si
     const struct settings *st = ui->settings;
     const struct globals *g = ui->globals;
     switch (row) {
+    case R_TUNER:       lv_snprintf(out, size, "%s", T(MSG_SETTINGS_OPEN)); return -1;
+    case R_EQ_EDIT:     lv_snprintf(out, size, "%s", T(MSG_CHAIN_EDIT)); return -1;
     case R_A4:          lv_snprintf(out, size, "%d Hz", st->a4); return (st->a4 - 430) / 20.0f;
     case R_TUNER_OUT:   lv_snprintf(out, size, "%s", T(st->tuner_mute ? MSG_SETTINGS_MUTE : MSG_FSKEYS_ON)); return -1;
     case R_TUNER_VIEW:  lv_snprintf(out, size, "%s", T(st->tuner_strobe ? MSG_SETTINGS_STROBE : MSG_SETTINGS_NEEDLE)); return -1;
@@ -717,71 +696,6 @@ static float value_text(const struct ui_ctx *ui, int row, char *out, unsigned si
     }
 }
 
-/* the line under a group's name: what it is set to */
-static void card_status(const struct ui_ctx *ui, int c, char *out, unsigned size)
-{
-    const struct settings *st = ui->settings;
-    const struct globals *g = ui->globals;
-    char a[48], b[48];
-    switch (c) {
-    case 0:
-        value_text(ui, R_INPUT_MODE, a, sizeof a);
-        value_text(ui, R_INPUT_LEVEL, b, sizeof b);
-        lv_snprintf(out, size, "%s \xC2\xB7 %s", a, b);
-        break;
-    case 1:
-        lv_snprintf(out, size, T(st->tuner_mute ? MSG_SETTINGS_STATUS_TUNER_MUTE : MSG_SETTINGS_STATUS_TUNER_SOUND),
-                    st->a4);
-        break;
-    case 2:
-        value_text(ui, R_USB_MODE, out, size);
-        break;
-    case 3:
-        lv_snprintf(out, size, "%d\xE2\x80\x93%d \xC2\xB7 %d\xE2\x80\x93%d", g->exp_min[0], g->exp_max[0], g->exp_min[1],
-                    g->exp_max[1]);
-        break;
-    case 4:
-        value_text(ui, R_EQ, out, size);
-        break;
-    case 5:
-        value_text(ui, R_EXP2_JACK, out, size);
-        break;
-    case 6:
-        value_text(ui, R_MIDI_SOURCE, out, size);
-        break;
-    case 7:
-        if (g->tempo_mode && g->bpm)
-            lv_snprintf(out, size, T(MSG_SETTINGS_STATUS_TEMPO), g->bpm);
-        else if (st->spill && st->spill < SETTINGS_SPILL_CHOICES)
-            lv_snprintf(out, size, T(MSG_SETTINGS_STATUS_SPILL), settings_spill_ms[st->spill] / 1000);
-        else
-            lv_snprintf(out, size, "%s", T(MSG_SETTINGS_STATUS_NO_SPILL));
-        break;
-    case 8:
-        lv_snprintf(out, size, T(MSG_SETTINGS_STATUS_LINKS), ui->rig->global.count);
-        break;
-    case 9:
-        lv_snprintf(out, size, T(MSG_SETTINGS_STATUS_BRIGHTNESS), st->brightness);
-        break;
-    case 10:
-        latency_text(out, size);
-        break;
-    default: {
-        int t = sysmon_get()->temp;
-        if (st->cpu_clock && st->cpu_clock < SETTINGS_CPU_CHOICES) {   /* overclocked: say so */
-            sysmon_temp_text(t, a, sizeof a);
-            if (t != PLAT_TEMP_NONE)
-                lv_snprintf(out, size, "%d MHz \xC2\xB7 %s", settings_cpu_mhz[st->cpu_clock], a);
-            else
-                lv_snprintf(out, size, "%d MHz", settings_cpu_mhz[st->cpu_clock]);
-        } else {
-            lv_snprintf(out, size, T(MSG_SETTINGS_STATUS_VERSION), WAVEOD_VERSION);
-        }
-        break;
-    }
-    }
-}
-
 /* ---------------------------------------------------------------- hold to restore */
 
 static const uint8_t restorable[R_COUNT] = {
@@ -810,10 +724,10 @@ static void load_saved(const struct ui_ctx *ui, struct saved *was)
     globals_load(&was->g, &ui->rig->src);
 }
 
-/* a press on knob card k: is there something a hold would restore? */
+/* a press on the row k in view: is there something a hold would restore? */
 static int can_restore(struct ui_ctx *ui, int k)
 {
-    int row = cell_row(k);
+    int row = row_at(s.top + k);
     if (row < 0 || !restorable[row])
         return 0;
     struct saved was;
@@ -850,51 +764,41 @@ static void restore(struct ui_ctx *ui, int row)
 
 /* ---------------------------------------------------------------- touch */
 
-static void select_card(struct ui_ctx *ui, int c)
+/* the ring on a row of a group, in view */
+static void select_row(struct ui_ctx *ui, int group, int row)
 {
-    c = (c % CARDS + CARDS) % CARDS;
-    if (c != s.sel) {
-        gesture_hold_cancel();              /* other settings under the finger */
-        s.sel = c;
-        s.sub = 0;
-    }
+    if (group != s.sel || row != s.cur)
+        gesture_hold_cancel();              /* another setting under the finger, maybe */
+    if (group != s.sel)
+        s.top = 0;
+    s.sel = group;
+    s.cur = row;
+    list_col_keep(&s.top, s.cur, VIS, group_rows(s.sel));
     ui->rev++;
 }
 
-/* MENU pushed on the selected group, or the group tapped again (touch). A group with more than three settings and
-   a screen of its own (the tuner, Input and output): MENU shows its next settings, MENU held or the tap opens the
-   screen. */
-static void card_menu(struct ui_ctx *ui, int touch)
+/* MENU turned: row by row, past a group's end into the next one (round after the last) */
+static void step_row(struct ui_ctx *ui, int d)
 {
-    int more = subs(s.sel) > 1, open = cards[s.sel].open;
-    if (open >= 0 && (touch || !more)) {
-        activate(ui, open);
-    } else if (more) {
-        gesture_hold_cancel();
-        s.sub = (s.sub + 1) % subs(s.sel);
-        ui->rev++;
-    }
+    int g = s.sel, r = s.cur;
+    for (; d > 0; d--)
+        if (++r >= group_rows(g)) {
+            g = (g + 1) % GROUPS;
+            r = 0;
+        }
+    for (; d < 0; d++)
+        if (--r < 0) {
+            g = (g + GROUPS - 1) % GROUPS;
+            r = group_rows(g) - 1;
+        }
+    select_row(ui, g, r);
 }
 
-static void on_card(struct ui_ctx *ui, const struct gesture *g)
+/* a tap on a group: its first setting, also when it is the one selected */
+static void on_group(struct ui_ctx *ui, const struct gesture *g)
 {
-    int page = s.sel / PER_PAGE, c = page * PER_PAGE + g->tag;
-    if (g->kind == GESTURE_DRAG_END) {
-        int d = gesture_swipe_x(g);         /* finger to the left = next page */
-        if (d)
-            select_card(ui, ((page - d + PAGES) % PAGES) * PER_PAGE);
-    } else if (g->kind == GESTURE_TAP && c < CARDS) {
-        if (c == s.sel)
-            card_menu(ui, 1);
-        else
-            select_card(ui, c);
-    }
-}
-
-static void on_page(int i)
-{
-    if (i != s.sel / PER_PAGE)
-        select_card(ui_context(), i * PER_PAGE);
+    if (g->kind == GESTURE_TAP)
+        select_row(ui, g->tag, 0);
 }
 
 /* a drag sideways on a setting: a step per DRAG_PX */
@@ -911,39 +815,27 @@ static void drag(struct ui_ctx *ui, const struct gesture *g, int row)
     }
 }
 
-static void on_cell(struct ui_ctx *ui, const struct gesture *g)
+/* the settings' card, between and under the rows: only scrolls */
+static void on_list(struct ui_ctx *ui, const struct gesture *g)
 {
-    int row = cell_row(g->tag);
-    if (row < 0)
-        return;
-    if (g->kind == GESTURE_TAP)
-        activate(ui, row);
-    else if (g->kind == GESTURE_LONG)
-        restore(ui, row);
-    else if (g->kind == GESTURE_DRAG && !g->vertical && !is_info(row))
-        drag(ui, g, row);
+    if (list_col_touch(&s.list, g, &s.top, group_rows(s.sel)) == -2)
+        ui->rev++;
 }
 
-static void on_about(struct ui_ctx *ui, const struct gesture *g)
+static void on_row(struct ui_ctx *ui, const struct gesture *g)
 {
-    if (g->kind == GESTURE_DRAG && !g->vertical) {     /* sideways on a row: its value */
-        int i = g->first ? s.about_top + list_col_row_at(&s.about, g->y - g->dy) : -1;
-        if (g->first && i >= 0 && i < ABOUT_ROWS) {
-            s.about_sel = i;
-            ui->rev++;
-        }
-        int row = about_rows[s.about_sel];
-        if (row == R_CPU_CLOCK || row == R_DIAG || row == R_SAFETY_TEST)
-            drag(ui, g, g->first ? row : s.drag_row);
-        return;
-    }
-    int i = list_col_touch(&s.about, g, &s.about_top, ABOUT_ROWS);
-    if (i == -2) {
-        ui->rev++;
-    } else if (i >= 0) {
-        s.about_sel = i;
-        activate(ui, about_rows[i]);
-        ui->rev++;
+    int i = s.top + g->tag, row = row_at(i);
+    if (g->kind == GESTURE_DRAG && g->vertical) {
+        on_list(ui, g);
+    } else if (g->kind == GESTURE_DRAG) {
+        if (g->first && row >= 0)
+            select_row(ui, s.sel, i);
+        drag(ui, g, g->first ? (row >= 0 && !is_info(row) ? row : -1) : s.drag_row);
+    } else if (g->kind == GESTURE_TAP && row >= 0) {
+        select_row(ui, s.sel, i);
+        activate(ui, row);
+    } else if (g->kind == GESTURE_LONG && row >= 0) {
+        restore(ui, row);
     }
 }
 
@@ -952,44 +844,35 @@ static void on_about(struct ui_ctx *ui, const struct gesture *g)
 static void create(struct ui_ctx *ui, lv_obj_t *root)
 {
     (void)ui;
-    for (int i = 0; i < PER_PAGE; i++) {
-        struct card_obj *o = &s.card[i];
-        int x = UI_GUTTER + (i % COLS) * (CARD_W + UI_GAP), y = GRID_Y + (i / COLS) * (CARD_H + UI_GAP);
-        o->box = theme_box(root, x, y, CARD_W, CARD_H, C_SURFACE);
-        lv_obj_set_style_radius(o->box, R_CARD, 0);
-        lv_obj_set_style_border_width(o->box, RING, 0);
-        lv_obj_set_style_border_color(o->box, rgb(C_SURFACE), 0);
-        gesture_bind(o->box, on_card, i);
-        /* children sit inside the border */
-        o->icon = theme_icon(o->box, &icon_g_io, C_SECOND);
-        lv_obj_set_pos(o->icon, IN_X - RING, (CARD_H - ICON) / 2 - RING);
-        o->name = theme_label(o->box, &font_body_16, C_PRIMARY, 0);
-        lv_label_set_long_mode(o->name, LV_LABEL_LONG_DOT);
-        lv_obj_set_x(o->name, TEXT_X - RING);
-        o->status = theme_label(o->box, &font_label_14, C_SECOND, 0);
-        theme_one_line(o->status, TEXT_W);
-        lv_obj_set_x(o->status, TEXT_X - RING);
-        o->name_set = o->status_set = 0;
+    lv_obj_t *rail = theme_box(root, UI_GUTTER, BODY_Y, RAIL_W, 2 * RAIL_PAD + GROUPS * RAIL_ROW, C_SURFACE);
+    lv_obj_set_style_radius(rail, R_CARD, 0);
+    for (int i = 0; i < GROUPS; i++) {
+        lv_obj_t *box = theme_box(rail, RAIL_PAD, RAIL_PAD + i * RAIL_ROW, RAIL_W - 2 * RAIL_PAD, RAIL_ROW, C_SURFACE);
+        lv_obj_set_style_radius(box, R_TILE, 0);
+        gesture_bind(box, on_group, i);
+        s.group[i] = box;
+        s.icon[i] = theme_icon(box, groups[i].icon, C_SECOND);
+        lv_obj_set_pos(s.icon[i], ICON_X, (RAIL_ROW - ICON) / 2);
+        s.name[i] = theme_label(box, &font_body_16, C_PRIMARY, 0);
+        theme_one_line(s.name[i], RAIL_W - 2 * RAIL_PAD - RAIL_TX - 2);
+        lv_obj_set_pos(s.name[i], RAIL_TX, (RAIL_ROW - lv_font_get_line_height(&font_body_16)) / 2);
+        lv_label_set_text(s.name[i], T(groups[i].name));
     }
-    dock_create(&s.dock, root);
-    for (int i = 0; i < DOCK_CELLS; i++)
-        gesture_bind_restore(s.dock.cell[i].box, on_cell, i, s.dock.cell[i].hold, can_restore);
-
-    list_col_create(&s.about, root, UI_GUTTER, ABOUT_Y, UI_W - 2 * UI_GUTTER, ABOUT_ROW, ABOUT_VIS, on_about);
-    int rw = UI_W - 2 * UI_GUTTER - LIST_COL_PAD - LIST_COL_END;
-    for (int i = 0; i < ABOUT_VIS; i++) {
-        lv_obj_t *box = s.about.rows[i].box;
-        s.about_value[i] = theme_label(box, &font_body_16, C_SECOND, 0);
-        lv_obj_align(s.about_value[i], LV_ALIGN_RIGHT_MID, -ABOUT_PAD, 0);
-        s.about_caret[i] = theme_icon(box, &icon_next_12, C_SECOND);
-        lv_obj_align(s.about_caret[i], LV_ALIGN_RIGHT_MID, -ABOUT_PAD + LIST_COL_RING, 0);
-        s.about_value_set[i] = 0;
-        if (i < ABOUT_VIS - 1)              /* the lines between the rows */
-            theme_box(s.about.card, LIST_COL_PAD + ABOUT_PAD, LIST_COL_PAD + (i + 1) * ABOUT_ROW, rw - ABOUT_PAD, 1,
-                      C_RAISED);
+    list_col_create(&s.list, root, LIST_X, BODY_Y, LIST_W, ROW_H, VIS, on_list);
+    for (int i = 0; i < VIS; i++) {
+        struct row_obj *r = &s.row[i];
+        lv_obj_t *box = s.list.rows[i].box;
+        r->value = theme_label(box, &font_body_16, C_SECOND, 0);
+        lv_label_set_long_mode(r->value, LV_LABEL_LONG_DOT);
+        r->value_set = 0;
+        r->caret = theme_icon(box, &icon_next_12, C_SECOND);
+        lv_obj_set_pos(r->caret, ROW_W - ROW_PAD - CARET, (ROW_IN_H - CARET) / 2);
+        r->track = theme_box(box, 0, BAR_Y, BAR_W, BAR_H, C_RAISED);
+        r->fill = theme_box(r->track, 0, 0, 0, BAR_H, C_ACCENT);
+        r->hold = theme_box(box, ROW_PAD, ROW_IN_H - 2, ROW_W - 2 * ROW_PAD, 2, C_BG);
+        lv_obj_set_style_bg_opa(r->hold, LV_OPA_TRANSP, 0);
+        gesture_bind_restore(box, on_row, i, r->hold, can_restore);
     }
-    show(s.about.card, 0);
-    s.name_lang = -1;
 }
 
 static void enter(struct ui_ctx *ui)
@@ -1004,8 +887,6 @@ static void leave(struct ui_ctx *ui)
     gesture_hold_cancel();                  /* not on a screen no longer shown */
     if (diag_shown())
         diag_toggle();
-    s.in_about = s.keep_about;              /* About again only after the TURBO question */
-    s.keep_about = 0;
     int err = settings_save(ui->settings, &ui->rig->src);
     err |= globals_save(ui->globals, &ui->rig->src);
     if (err)
@@ -1020,7 +901,7 @@ static void tick(struct ui_ctx *ui)
     int moved = r.seq != s.lat_seen || sysmon_get()->seq != s.temp_seen;
     s.lat_seen = r.seq;
     s.temp_seen = sysmon_get()->seq;
-    if (s.sel == 3 && !s.in_about)
+    if (s.sel == G_PEDALS)
         for (int n = 0; n < 2; n++) {
             int v = expression_value(ui->pedals, n);
             moved |= v != s.exp_seen[n];
@@ -1030,190 +911,111 @@ static void tick(struct ui_ctx *ui)
         ui->rev++;
 }
 
-/* The groups' names in one size: 20 px when every one fits its card on at most two lines without a word cut, else
-   16 (two lines, then "..."); measured when the language changes. */
-static void measure_names(struct ui_ctx *ui)
+/* a value's colour: the accent on the row the knobs change; the processor's red from 85 C, the bootloader's
+   protection in green, a failed one in red */
+static uint32_t value_color(int row, int ring)
 {
-    int lang = ui->settings->language;
-    if (lang == s.name_lang)
+    if (row == R_CPU_TEMP) {
+        int t = sysmon_get()->temp;
+        return t != PLAT_TEMP_NONE && t >= 850 ? C_CLIP : C_SECOND;
+    }
+    if (row == R_BOOT_LOCK) {
+        int lock = flash_lock_state();
+        return lock == FLASH_LOCK_ON ? C_TUNED : lock == FLASH_LOCK_FAILED ? C_CLIP : C_SECOND;
+    }
+    return ring && !is_info(row) ? C_ACCENT : C_SECOND;
+}
+
+/* row i in view: the name takes what it needs, the value the rest (a name too long for both leaves it half) */
+static void refresh_row(struct ui_ctx *ui, int i)
+{
+    int k = s.top + i, row = row_at(k), ring = k == s.cur;
+    show(s.list.rows[i].box, row >= 0);
+    if (row < 0)
         return;
-    s.name_lang = lang;
-    int lh = lv_font_get_line_height(&font_value_20), fit = 1;
-    for (int c = 0; c < CARDS && fit; c++) {
-        const char *t = T(cards[c].name);
-        lv_point_t size;
-        lv_text_get_size(&size, t, &font_value_20, 0, 0, TEXT_W, LV_TEXT_FLAG_NONE);
-        fit = size.y <= 2 * lh;
-        for (const char *w = t; *w && fit;) {      /* each word whole on its line ("Ausgangs-" may end one) */
-            const char *e = w;
-            while (*e && *e != ' ' && *e != '-')
-                e++;
-            if (*e == '-')
-                e++;
-            fit = lv_text_get_width(w, (uint32_t)(e - w), &font_value_20, 0) <= TEXT_W;
-            w = *e == ' ' ? e + 1 : e;
-        }
+    struct row_obj *r = &s.row[i];
+    char value[96], buf[32];
+    float frac = value_text(ui, row, value, sizeof value);
+    const char *name = title(row, buf, sizeof buf);
+    const lv_font_t *f = &font_body_16;
+    int lh = lv_font_get_line_height(f), caret = opens(row);
+    int right = ROW_W - ROW_PAD - (caret ? CARET + CARET_GAP : 0), room = right - ROW_PAD - TEXT_GAP;
+    int nw = lv_text_get_width(name, (uint32_t)strlen(name), f, 0) + 1;
+    int vw = lv_text_get_width(value, (uint32_t)strlen(value), f, 0) + 1;
+    if (nw + vw > room) {
+        if (vw > room - nw)
+            vw = room - nw > room / 2 ? room - nw : vw < room / 2 ? vw : room / 2;
+        nw = room - vw;
     }
-    s.name_font = fit ? &font_value_20 : &font_body_16;
-}
-
-/* a group's name (one or two lines) and its line under it, centred on the card */
-static void card_texts(struct card_obj *o, const char *name, const char *status)
-{
-    const lv_font_t *f = s.name_font;
-    int lh = lv_font_get_line_height(f);
-    lv_point_t size;
-    lv_text_get_size(&size, name, f, 0, 0, TEXT_W, LV_TEXT_FLAG_NONE);
-    int lines = size.y > lh ? 2 : 1, top = (CARD_H - 2 * RING - lines * lh - LH_12) / 2;
-    if (lv_obj_get_style_text_font(o->name, 0) != f) {
-        lv_obj_set_style_text_font(o->name, f, 0);
-        o->name_set = 0;
-    }
-    lv_obj_set_size(o->name, TEXT_W, lines * lh);
-    lv_obj_set_y(o->name, top);
-    set_hashed(o->name, &o->name_set, name);
-    lv_obj_set_y(o->status, top + lines * lh);
-    set_hashed(o->status, &o->status_set, status);
-}
-
-static void refresh_grid(struct ui_ctx *ui)
-{
-    measure_names(ui);
-    int page = s.sel / PER_PAGE;
-    for (int i = 0; i < PER_PAGE; i++) {
-        struct card_obj *o = &s.card[i];
-        int c = page * PER_PAGE + i;
-        show(o->box, c < CARDS);
-        if (c >= CARDS)
-            continue;
-        char status[64];
-        card_status(ui, c, status, sizeof status);
-        theme_set_border(o->box, c == s.sel ? C_PRIMARY : C_SURFACE);   /* the cursor: the ring only */
-        theme_set_icon(o->icon, cards[c].icon, C_SECOND);
-        card_texts(o, T(cards[c].name), status);
-    }
-    for (int k = 0; k < DOCK_CELLS; k++) {
-        int row = cell_row(k);
-        if (row < 0) {
-            dock_empty(&s.dock, k);
-            continue;
-        }
-        char value[64], name[32];
-        float frac = value_text(ui, row, value, sizeof value);
-        dock_set_fit(&s.dock, k, title(row, name, sizeof name), value, frac, C_ACCENT, is_info(row));
-    }
-}
-
-static void refresh_about(struct ui_ctx *ui)
-{
-    list_col_keep(&s.about_top, s.about_sel, ABOUT_VIS, ABOUT_ROWS);
-    list_col_thumb(&s.about, s.about_top, ABOUT_ROWS);
-    for (int i = 0; i < ABOUT_VIS; i++) {
-        int k = s.about_top + i, row = about_rows[k];
-        char value[96], name[32];
-        value_text(ui, row, value, sizeof value);
-        /* a row that does something: the caret (the crash test once one is chosen) */
-        int caret = row == R_CPU_CLOCK || row == R_DIAG || (row == R_SAFETY_TEST && s.test);
-        uint32_t vc = C_SECOND;
-        if (row == R_CPU_TEMP) {            /* red from 85 C */
-            int t = sysmon_get()->temp;
-            if (t != PLAT_TEMP_NONE && t >= 850)
-                vc = C_CLIP;
-        } else if (row == R_BOOT_LOCK) {    /* protected in green, a failed lock in red */
-            int lock = flash_lock_state();
-            vc = lock == FLASH_LOCK_ON ? C_TUNED : lock == FLASH_LOCK_FAILED ? C_CLIP : C_SECOND;
-        }
-        list_col_paint(&s.about, i, 0, k == s.about_sel);
-        list_col_name(&s.about, i, &font_body_16, ABOUT_PAD - LIST_COL_RING, ABOUT_NAME_W, title(row, name, sizeof name));
-        show(s.about_caret[i], caret);
-        lv_obj_set_x(s.about_value[i], caret ? -ABOUT_PAD - CARET - 6 + LIST_COL_RING : -ABOUT_PAD + LIST_COL_RING);
-        set_hashed(s.about_value[i], &s.about_value_set[i], value);
-        theme_set_color(s.about_value[i], vc);
+    list_col_paint(&s.list, i, 0, ring);
+    list_col_name(&s.list, i, f, ROW_PAD, nw, name);
+    lv_obj_set_size(r->value, vw, lh);
+    lv_obj_set_pos(r->value, right - vw, (ROW_IN_H - lh) / 2);
+    set_hashed(r->value, &r->value_set, value);
+    theme_set_color(r->value, value_color(row, ring));
+    show(r->caret, caret);
+    int pedal = row == R_EXP1_CAL || row == R_EXP2_CAL, bar = frac >= 0 && (ring || pedal);
+    show(r->track, bar);
+    if (bar) {
+        lv_obj_set_x(r->track, right - BAR_W);
+        lv_obj_set_width(r->fill, (int)((frac > 1 ? 1 : frac) * BAR_W + 0.5f));
+        theme_set_bg(r->fill, ring ? C_ACCENT : C_QUIET);
     }
 }
 
 static void refresh(struct ui_ctx *ui)
 {
-    if (s.in_about) {
-        top_bar_sub_note(T(MSG_SETTINGS_ABOUT_TITLE), T(MSG_MENU_CARD_SETTINGS));
-    } else {
-        /* the second line: what MENU does here */
-        char note[96];
-        int n = subs(s.sel);
-        if (cards[s.sel].open >= 0 && n > 1)    /* without the group's name: no room for it (the group is ringed) */
-            lv_snprintf(note, sizeof note, T(MSG_SETTINGS_NOTE_MORE_OPEN), s.sub + 1, n);
-        else if (cards[s.sel].open >= 0)
-            lv_snprintf(note, sizeof note, T(MSG_SETTINGS_NOTE_OPEN), T(cards[s.sel].name));
-        else if (n > 1)
-            lv_snprintf(note, sizeof note, T(MSG_SETTINGS_NOTE_MORE), T(cards[s.sel].name), s.sub + 1, n);
-        else
-            lv_snprintf(note, sizeof note, "%s", T(MSG_SETTINGS_NOTE_GENERAL));
-        top_bar_sub_note(T(MSG_MENU_CARD_SETTINGS), note);
-        static char pages[PAGES][24];
-        const char *texts[PAGES];
-        for (int p = 0; p < PAGES; p++) {
-            lv_snprintf(pages[p], sizeof pages[p], T(MSG_SETTINGS_PAGE), p + 1);
-            texts[p] = pages[p];
-        }
-        top_bar_segments(texts, PAGES, s.sel / PER_PAGE, on_page);
-    }
-    for (int i = 0; i < PER_PAGE; i++)
-        if (s.in_about)
-            show(s.card[i].box, 0);
-    for (int k = 0; k < DOCK_CELLS; k++)
-        show(s.dock.cell[k].box, !s.in_about);
-    show(s.about.card, s.in_about);
-    if (s.in_about)
-        refresh_about(ui);
+    int row = row_at(s.cur);
+    char note[96], buf[32];
+    if (opens(row))
+        lv_snprintf(note, sizeof note, T(MSG_SETTINGS_NOTE_OPEN), title(row, buf, sizeof buf));
     else
-        refresh_grid(ui);
+        lv_snprintf(note, sizeof note, "%s", T(MSG_SETTINGS_NOTE_KNOBS));
+    top_bar_sub_note(T(MSG_MENU_CARD_SETTINGS), note);
+    for (int i = 0; i < GROUPS; i++) {
+        int on = i == s.sel;
+        theme_set_bg(s.group[i], on ? C_ACCENT_BG : C_SURFACE);
+        theme_set_icon(s.icon[i], groups[i].icon, on ? C_ACCENT : C_SECOND);
+        theme_set_color(s.name[i], on ? C_ACCENT : C_PRIMARY);
+    }
+    list_col_clamp(&s.top, VIS, group_rows(s.sel));
+    list_col_thumb(&s.list, s.top, group_rows(s.sel));
+    for (int i = 0; i < VIS; i++)
+        refresh_row(ui, i);
 }
 
 static int input(struct ui_ctx *ui, const struct input_event *ev)
 {
     int d = ui_turned(ev, ENC_MENU);
     if (d) {
-        if (s.in_about) {
-            s.about_sel = clamp(s.about_sel + d, 0, ABOUT_ROWS - 1);
-            ui->rev++;
-        } else {
-            select_card(ui, s.sel + d);
-        }
+        step_row(ui, d);
         return 1;
     }
-    for (int k = ENC_KNOB1; k <= ENC_KNOB3; k++) {
+    d = ui_turned(ev, ENC_KNOB1);
+    if (d) {
+        select_row(ui, ((s.sel + d) % GROUPS + GROUPS) % GROUPS, 0);
+        return 1;
+    }
+    for (int k = ENC_KNOB1 + 1; k <= ENC_KNOB3; k++) {
         d = ui_turned(ev, k);
         if (!d)
             continue;
-        int row = s.in_about ? about_rows[s.about_sel] : cell_row(k - ENC_KNOB1);
+        int row = row_at(s.cur);
+        select_row(ui, s.sel, s.cur);       /* scrolled away by the finger: in view again */
         if (row >= 0 && !is_info(row))
             change(ui, row, d);
         return 1;
     }
     if (ui_pressed(ev, BTN_MENU)) {
-        if (s.in_about)
-            activate(ui, about_rows[s.about_sel]);
-        else
-            ui_menu_down();                 /* a group acts on the release; held = open its screen */
-        return 1;
-    }
-    if (!s.in_about && ui_menu_held(ev)) {
-        if (cards[s.sel].open >= 0)
-            activate(ui, cards[s.sel].open);
-        else
-            card_menu(ui, 0);
-        return 1;
-    }
-    if (!s.in_about && ui_menu_click(ev)) {
-        card_menu(ui, 0);
+        int row = row_at(s.cur);
+        select_row(ui, s.sel, s.cur);
+        if (row >= 0)
+            activate(ui, row);
         return 1;
     }
     if (ui_pressed(ev, BTN_EXIT) || ui_pressed(ev, BTN_GLOBAL)) {
         if (diag_shown()) {
             diag_toggle();
-            ui->rev++;
-        } else if (s.in_about) {
-            s.in_about = 0;
             ui->rev++;
         } else {
             ui_back();

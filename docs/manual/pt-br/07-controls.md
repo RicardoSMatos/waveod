@@ -321,8 +321,8 @@ Abaixo dessas linhas, mais duas:
 
 Com um ou dois footswitches no jack EXP 2 ([O jack EXP 2](#o-jack-exp-2)), abra-os pela visualização em lista:
 `External 1` e `External 2`. As telas deles dizem `In every mode` e têm as linhas `Press` e `Hold`, como **A** a
-**D**. Um footswitch externo sem ações de `Press` faz o que Settings › `Pedal 2 jack` › `Footswitch 1` (ou
-`Footswitch 2`) diz, quando você tira o pé ([`Pedal 2 jack`](12-global.md#pedal-2-jack)).
+**D**. Um footswitch externo sem ações de `Press` faz o que Settings › `Pedals` › `Footswitch 1` (ou
+`Footswitch 2`) diz, quando você tira o pé ([`Pedals`](12-global.md#pedals)).
 
 ### A tela de um CC MIDI
 
@@ -602,7 +602,7 @@ vez disso, o que move o knob que você girou por último.
 
 ### O jack EXP 2
 
-Settings › `Pedal 2 jack` › `Pedal 2 jack` ([`Pedal 2 jack`](12-global.md#pedal-2-jack)) diz o que está conectado:
+Settings › `Pedals` › `Pedal 2 jack` ([`Pedals`](12-global.md#pedals)) diz o que está conectado:
 `A pedal`, `1 footswitch` ou `2 footswitches`.
 Como footswitches, `External 1` e `External 2` funcionam como **A** a **D**, iguais em todos os modos
 ([Footswitches externos](#footswitches-externos)).
@@ -612,8 +612,8 @@ Como footswitches, `External 1` e `External 2` funcionam como **A** a **D**, igu
 ![A calibração do pedal](../images/07_cal.png)
 
 Se um pedal não alcança a faixa inteira, ou se a chave da ponta alterna sozinha, calibre o pedal. Abra os ajustes
-(**GLOBAL**), selecione o cartão `Expression pedals` ([`Expression pedals`](12-global.md#expression-pedals)) e aperte
-o **knob MENU**, ou toque em `Pedal 1` ou `Pedal 2` ali. A linha `Calibrate` da tela de um pedal também abre a
+(**GLOBAL**), selecione o grupo `Pedals` ([`Pedals`](12-global.md#pedals)) e aperte o **knob MENU** em `Pedal 1` ou
+`Pedal 2`, ou toque nele. A linha `Calibrate` da tela de um pedal também abre a
 calibração.
 
 A barra superior diz `Calibrate pedal 1` e `Pedals move nothing while this is open`. O desenho acompanha o pedal, com
@@ -764,8 +764,8 @@ fábrica, elas são:
 Um preset usa as ações de todos os presets para uma pisada, a não ser que tenha ações próprias para aquela pisada ou
 que a tenha desligado (`Nothing here`).
 
-Para ver todas, abra Settings › `Controls` e aperte o **knob MENU** (o cartão do grupo mostra quantas são,
-`20 in every preset`; veja [`Controls`](12-global.md#controls)). O mapa dos footswitches abre com `Every preset`
+Para ver todas, abra Settings › `Pedals` › `Actions of every preset` (a linha mostra quantas são; veja
+[`Pedals`](12-global.md#pedals)). O mapa dos footswitches abre com `Every preset`
 abaixo do título, sem a tecla do preset, os knobs e os moduladores. As telas dos footswitches dele editam as ações de
 todos os presets, como [Editando todos os presets](#editando-todos-os-presets) faz. Elas são guardadas quando você sai
 dessas telas.
@@ -786,5 +786,5 @@ voltar às ações de todos os presets, escolha `Same as every preset`.
 2. Toque na pílula e escolha `Change it for every preset`.
 3. Mude as ações e toque em `Done`. Os presets com ações próprias para aquela pisada continuam com elas.
 
-Ou abra Settings › `Controls` com o **knob MENU** e depois o footswitch: a tela dele edita as ações de todos os
+Ou abra Settings › `Pedals` › `Actions of every preset` e depois o footswitch: a tela dele edita as ações de todos os
 presets diretamente, sem pílula.

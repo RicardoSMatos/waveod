@@ -179,7 +179,7 @@ and then make it a normal knob again: it keeps its new value in every scene
 
 ## Knobs in scenes
 
-How knobs become scene knobs depends on Settings › `Presets` › `Knobs in scenes`, on the settings' second page
+How knobs become scene knobs depends on Settings › `Presets` › `Knobs in scenes`
 ([`Presets`](12-global.md#presets)):
 
 - `Auto` (as the pedal comes): while the scene button is amber, any knob you turn becomes a scene knob: on the chain,

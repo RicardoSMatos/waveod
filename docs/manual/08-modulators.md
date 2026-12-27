@@ -182,7 +182,7 @@ what starts it and how:
   on **A**–**D**, **BANK −** or **BANK +** works in the footswitch mode the pedal was in when you made it. Drag the
   pill sideways for `press` or `long press` (a tap, when you step on it or when you hold it), then `while held`
   again.
-- `Toe switch`, and `External 1` or `External 2`, the external footswitches (Settings › `Pedal 2 jack`, see
+- `Toe switch`, and `External 1` or `External 2`, the external footswitches (Settings › `Pedals` › `Pedal 2 jack`, see
   [External footswitches](07-controls.md#external-footswitches)): a tap, in every mode;
 - `MIDI CC 80`: a MIDI control change, in every mode. It holds the ADSR from value 64 up.
 

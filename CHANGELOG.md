@@ -4,6 +4,14 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 ## Unreleased
 
+- Settings has a new layout: the groups in a column at the left and the selected one's settings in a list beside it,
+  one per row with its name and value in full, in place of large group cards on two pages with three settings at a
+  time. Nothing has to be pushed to see the rest: the **MENU knob** walks through every setting, on into the next
+  group; **Knob 1** changes the group, **Knobs 2** and **3** the value. A row with **›** opens a screen of its own.
+  Twelve groups became eight: `Output EQ` and `Latency` are in `Audio` (it was `Input and output`), `Pedal 2 jack`
+  and `Controls` in `Pedals` (it was `Expression pedals`), and `About` is a group like the others. See
+  [Global settings](docs/manual/12-global.md).
+
 - Scenes home, `Chain + bank` view: a footswitch with a second function shows it (**F2**, its name and colour) while
   it plays it, and the card says what holding the footswitch does.
 
