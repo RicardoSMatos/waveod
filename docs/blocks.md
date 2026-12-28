@@ -622,6 +622,34 @@ cmake --preset fw -DWAVEOD_EDITORS="C:/my/block/my_editor.c"
   SDRAM. Of a block's source it includes, make what it does not use `static`, or it stays in the image.
 - A firmware built this way has the editor's code in it: it is a build of your own, not a release.
 
+### The pedal's editors in waveod Studio (a trial)
+
+An editor knows nothing of what draws it, so the Studio can run the pedal's own: the editor's source, unchanged, is
+built as a WebAssembly module and the Studio's page stands where the firmware does.
+
+```
+python tools/wvui_wasm.py build src/ui/editors/delay_editor.c          one editor, into out/wvui
+python tools/wvui_wasm.py studio                                       those the Studio carries, into its sources
+```
+
+- **The module** is the editor's source with `src/sdk/wvui_wasm.c` in the firmware's place, `sdk/wvfx_rt.c` and the
+  firmware's own maths (`board/qme200/libm.c`: the same results, bit for bit), built by the host compiler (zig cc;
+  the Arm toolchain has no wasm32). The table's functions are the module's imports, except `format`, which is in
+  the module; what the page calls (`wv_start`, `wv_create`, `wv_refresh`, `wv_input`, `wv_draw`, `wv_touch` ...) is
+  at the end of `wvui_wasm.c`. `--entry` builds a source written as an editor from outside the tree (its
+  `WVUI_ENTRY`): the module then says its block's id and its pill's word itself.
+- **The page** (`studio/ui/src/lib/wvui.ts`) is the table: the editor's things and drawings go to a canvas in the
+  pedal's pixels scaled to the canvas's width (lines and letters drawn at that size, not a picture stretched), a
+  colour's role is the Studio's theme's, a finger is the mouse (a drag from 4 pixels of the pedal's, 8 with a
+  finger). The dock's three cards are the page's own (`components/BlockEditor.svelte`): the wheel or a drag turns
+  one, the arrows are MENU's turn.
+- **Which blocks:** `lib/editors.ts`, by the block's id and its number of parameters as on the pedal. The Delay's,
+  the Spatial Reverb's and the Poly Synth's; the button with the pedal's word is in the block's panel.
+- **Not there:** `status` gives nothing (the Studio does not hear the block: an editor that draws the block as it
+  runs has nothing to draw), what moves a parameter (a pedal, a scene) on the dock's cards, EFX, the Studio's
+  languages for the sheet's own words. Mic's and Pro EQ's editors take more than the table from the firmware and
+  do not build this way.
+
 ## Memory
 
 The firmware's ITCM was nearly full (5.6 KB left) when these blocks and the modulators came in. The code the audio
