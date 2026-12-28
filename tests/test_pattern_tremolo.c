@@ -6,7 +6,8 @@
  *     pattern is as long as its steps whatever the Swing, an odd number of steps and one step too;
  *   - Sync: a step is the beat's division;
  *   - Ping Pong: a step turns down one side, the other passes;
- *   - Retrigger: a pick sends the pattern to its first step, once; a note that rings does not; off, nothing does;
+ *   - Retrigger: a pick sends the pattern to its first step, once, and so does a strum; a note that rings does not;
+ *     off, nothing does;
  *   - the status says the step that plays; the Output; knobs that are no numbers do no harm.
  */
 #define WVFX_ABI 2                              /* 25 parameters */
@@ -283,6 +284,22 @@ void test_pattern_tremolo(void)
         else
             CHECK(s.restarts == 0, "Retrigger off: no restart (%u)", (unsigned)s.restarts);
     }
+    /* a strum is one restart: three strings 50 ms apart, each louder than what rings; a pick 300 ms on is another */
+    defaults();
+    knob[PTR_RETRIGGER] = 1.0f;
+    start();
+    for (int f = 0; f < 44100; f += FRAMES) {
+        for (int i = 0; i < FRAMES; i++)
+            io[2 * i] = io[2 * i + 1] = pick(f + i, 8000, 110.0f, 0.1f, 1500.0f) + pick(f + i, 8000 + 2205, 165.0f, 0.3f, 1500.0f) +
+                                        pick(f + i, 8000 + 4410, 220.0f, 0.9f, 1500.0f) +
+                                        (f + i >= 8000 + 17640 ? 3.0f * pick(f + i, 8000 + 17640, 330.0f, 0.9f, 1500.0f) : 0.0f);
+        block(io, FRAMES, 1);
+        pattern_tremolo_block.status(&st, &s, sizeof s);
+        if (f < 8000 + 17640 - FRAMES)
+            CHECK(s.restarts <= 1, "a strum: one restart (%u at frame %d)", (unsigned)s.restarts, f);
+    }
+    CHECK(s.restarts == 2, "the strum, then a pick 400 ms after its start: two restarts (%u)", (unsigned)s.restarts);
+
     /* a low note that rings and beats is no pick; one played quietly under the floor neither */
     defaults();
     knob[PTR_RETRIGGER] = 1.0f;

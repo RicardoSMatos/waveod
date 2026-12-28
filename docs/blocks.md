@@ -478,11 +478,15 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
   100 % does nothing, as without it.
 - **Retrigger:** a hard pick sends the pattern back to its first step. It listens to the input: its peak, falling
   in 30 ms, against the same smoothed over 25 ms; a pick is a peak twice what was there (6 dB) and over −40 dBFS,
-  and the next one counts once the two have met again, some 40 ms later. Measured on six takes of each kind from a public set of labelled DI
-  takes (another guitar): 99 % of single notes four seconds apart and 98 % of the notes of scales, with under
-  one restart a minute that is no note; in dense playing over ringing strings 37 % of the note starts (those that
-  stand out) and 8 restarts a minute that match no label. The restart, and a knob that moves the step that plays,
-  get the 1.5 ms fade.
+  and the next one counts once the two have met again and 200 ms have passed. The 200 ms are for strums: their
+  strings come one after the other, each a pick of its own, and without them a strummed chord restarted the
+  pattern two to four times on the way (so two picks less than 200 ms apart are one restart). Measured on six
+  takes of each kind from a public set of labelled DI takes (another guitar): 99 % of single notes four seconds
+  apart and 98 % of the notes of scales, with under one restart a minute that is no note; in dense playing over
+  ringing strings 35 % of the note starts (those that stand out) and 4 restarts a minute that match no label. On
+  takes of this project's own guitars, far quieter (peaks at −21 to −27 dBFS): one restart for each of 6 single
+  notes and of 13 notes played with the bar; 14 strummed chords 14 restarts, 7 long chords 7, 14 chords on
+  another guitar 16. The restart, and a knob that moves the step that plays, get the 1.5 ms fade.
 - **Nothing to pay at rest:** bypassed, the output is the input to the bit and the pattern waits at its first
   step; on, with nothing to turn down (Depth 0, or every step at 100 %) and Output at 0 dB, to the bit too.
 - **Scenes:** each step is a parameter like any other, so a pattern drawn while the scenes are in play takes one
@@ -493,7 +497,7 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
   Depth; blocks of 17 frames against blocks of 64, sample for sample; the header's sum against the block over the
   second time around, for 1, 2, 5, 8 and 16 steps, Swing 0 / 67 / 100, Smooth 0 / 40 / 100, each side with Ping
   Pong; the step the status says against the sum over 20 times around; Sync and a tempo that changes; Retrigger on
-  two picks, off, on a low note that beats for four seconds (its own pick only), and that a restart from a silent
+  two picks, a strum, off, on a low note that beats for four seconds (its own pick only), and that a restart from a silent
   step does not click; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
   ARM emulator, the module in the firmware's library: the output's peaks follow the default pattern step by step.
 

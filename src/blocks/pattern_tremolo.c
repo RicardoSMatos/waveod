@@ -20,9 +20,10 @@
  *
  * Retrigger listens to the input (the louder side): a peak follower that falls in 30 ms against the same thing
  * smoothed over 25 ms. A pick is a peak RETRIG_RATIO over what was there, above RETRIG_FLOOR; the next one counts
- * once the two have met again (some 40 ms later), so one pick is one restart. It is for picks that stand out: on a
- * public set of labelled DI takes it finds 98-99 % of the notes of single lines with under one false restart a
- * minute, and about a third of the note starts of dense playing over ringing strings (the hard ones).
+ * once the two have met again, and not before RETRIG_HOLD_MS: the strings of a strum come one after the other, each
+ * a pick of its own, and a strum is to be one restart (so two picks less than 200 ms apart are one too). It is for
+ * picks that stand out: on a public set of labelled DI takes it finds 98-99 % of the notes of single lines with
+ * under one false restart a minute, and about a third of the note starts of dense playing over ringing strings.
  *
  * Bypassed, the output is the input bit for bit (the change takes one block) and the pattern waits at its first
  * step. On, with nothing to turn down (Depth 0, or every step at 100 %) and Output at 0 dB, it is bit for bit too.
@@ -38,6 +39,9 @@
 #define RETRIG_REARM   1.25f                    /* armed again once the peak is this near the smoothed one */
 #define RETRIG_FAST_MS 30.0f
 #define RETRIG_SLOW_MS 25.0f
+#ifndef RETRIG_HOLD_MS
+#define RETRIG_HOLD_MS 200.0f                  /* after a restart, the time no other one comes: a strum is one */
+#endif
 
 #define STEP(n, def) { "Step " #n, 0.0f, 100.0f, 1.0f, def, PTR_STEP1 + (n) - 1, 0, 0, 0, 0, "%.0f%%" }
 
@@ -82,6 +86,7 @@ struct state {
     uint8_t k;                                  /* that step */
     uint8_t step;                               /* the one that plays (the one before k, while a late one waits) */
     uint8_t armed, running;
+    uint32_t hold, hold_frames;                 /* frames left of the time after a restart, and that time */
     struct fade g[2];                           /* left, right */
     float og, ot;                               /* where the last block's level and its dry part ended */
     float fast, slow;
@@ -164,6 +169,7 @@ static void rest(struct state *s)
     }
     s->fast = s->slow = 0.0f;
     s->armed = 1;
+    s->hold = 0;
     s->running = 0;
 }
 
@@ -177,6 +183,7 @@ static int init(void *state, void *buffer, const struct wvfx_env *env, const flo
     s->rate = rate;
     s->fast_c = wvfx_exp2(-1.44269504f / (0.001f * RETRIG_FAST_MS * rate));
     s->slow_c = 1.0f - wvfx_exp2(-1.44269504f / (0.001f * RETRIG_SLOW_MS * rate));
+    s->hold_frames = (uint32_t)(0.001f * RETRIG_HOLD_MS * rate);
     changed(s, knobs, 500);
     design(s, knobs, 500, rate);
     rest(s);
@@ -212,9 +219,12 @@ static void process(void *state, const struct wvfx_io *io)
         if (a > fast)
             fast = a;
         int restart = 0;
-        if (s->armed) {
+        if (s->hold) {
+            s->hold--;
+        } else if (s->armed) {
             if (fast > RETRIG_FLOOR && fast > RETRIG_RATIO * slow) {
                 s->armed = 0;
+                s->hold = s->hold_frames;
                 restart = s->retrigger;
             }
         } else if (fast < RETRIG_REARM * slow) {
