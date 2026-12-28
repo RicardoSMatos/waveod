@@ -147,6 +147,7 @@ export type MsgKey =
   | 'py.flash_status_short'
   | 'py.clocks_short'
   | 'py.levels_short'
+  | 'py.status_short'
   | 'py.meters_short'
   | 'py.lock_test_short'
   | 'py.get_failed'
@@ -2140,6 +2141,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.flash_status_short": "short answer to the flash status request (protocol 13?)",
     "py.clocks_short": "short answer to the clocks request (protocol 20?)",
     "py.levels_short": "short answer to the levels request (protocol 29?)",
+    "py.status_short": "short answer to the block status request (protocol 32?)",
     "py.meters_short": "short answer to the meters request (protocol 21?)",
     "py.lock_test_short": "short answer to the lock test",
     "py.get_failed": "the pedal did not return preset {n}",
@@ -4132,6 +4134,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.flash_status_short": "resposta curta ao pedido do estado da flash (protocolo 13?)",
     "py.clocks_short": "resposta curta ao pedido dos clocks (protocolo 20?)",
     "py.levels_short": "resposta curta ao pedido dos níveis (protocolo 29?)",
+    "py.status_short": "resposta curta ao pedido do status do bloco (protocolo 32?)",
     "py.meters_short": "resposta curta ao pedido dos medidores (protocolo 21?)",
     "py.lock_test_short": "resposta curta ao teste da trava",
     "py.get_failed": "o pedal não devolveu o preset {n}",
@@ -6124,6 +6127,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.flash_status_short": "respuesta corta a la solicitud del estado de la flash (¿protocolo 13?)",
     "py.clocks_short": "respuesta corta a la solicitud de los relojes (¿protocolo 20?)",
     "py.levels_short": "respuesta corta a la petición de los niveles (¿protocolo 29?)",
+    "py.status_short": "respuesta corta a la petición del estado del bloque (¿protocolo 32?)",
     "py.meters_short": "respuesta corta a la petición de los medidores (¿protocolo 21?)",
     "py.lock_test_short": "respuesta corta a la prueba del bloqueo",
     "py.get_failed": "el pedal no devolvió el preset {n}",
@@ -8116,6 +8120,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.flash_status_short": "kurze Antwort auf die Flash-Status-Anfrage (Protokoll 13?)",
     "py.clocks_short": "kurze Antwort auf die Takt-Anfrage (Protokoll 20?)",
     "py.levels_short": "kurze Antwort auf die Anfrage der Pegel (Protokoll 29?)",
+    "py.status_short": "kurze Antwort auf die Anfrage des Blockstatus (Protokoll 32?)",
     "py.meters_short": "kurze Antwort auf die Anfrage der Pegelanzeigen (Protokoll 21?)",
     "py.lock_test_short": "kurze Antwort auf den Sperrtest",
     "py.get_failed": "das Pedal hat Preset {n} nicht geliefert",
@@ -10108,6 +10113,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "py.flash_status_short": "risposta troppo corta alla richiesta dello stato della flash (protocollo 13?)",
     "py.clocks_short": "risposta troppo corta alla richiesta dei clock (protocollo 20?)",
     "py.levels_short": "risposta breve alla richiesta dei livelli (protocollo 29?)",
+    "py.status_short": "risposta breve alla richiesta dello stato del blocco (protocollo 32?)",
     "py.meters_short": "risposta breve alla richiesta degli indicatori (protocollo 21?)",
     "py.lock_test_short": "risposta troppo corta al test del blocco",
     "py.get_failed": "il pedale non ha restituito il preset {n}",

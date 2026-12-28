@@ -358,6 +358,7 @@ def main():
     sound_editing(p)
     preset_meter(p, w)
     levels(p, w)
+    block_status(p, w)
     print('%d failed' % failed)
     return 1 if failed else 0
 
@@ -519,6 +520,57 @@ def levels(p, w):
     p.controls()
     p.load(0)
     w.play(2.5)                             # the last request's lease runs out: nothing left measuring
+
+def block_status(p, w):
+    """protocol 32 (src/editor/wv_status_msgs.c): what a block shows of itself as it runs, for the Studio's copy of
+    the block's editor. Gate SC (the firmware's own, with a status: blocks/gate_sc_status.h) put in a slot of the
+    edited preset, the emulator's tone on the input (220 Hz at -12 dBFS); the preset loaded again at the end."""
+    if p.info()['protocol'] < 32:
+        check(False, 'protocol 32: a block\'s status')
+        return
+    GATE = 0x57000001
+    p.load(0)
+    w.play(0.3)
+    rig = p.rig()
+    blk = next(b for b in rig['blocks'] if b['cell'] >= 0)
+    slot, free = blk['slot'], next(s for s in range(12) if s not in [b['slot'] for b in rig['blocks']])
+    s = p.block_status(slot, 72)
+    check(s['id'] == blk['id'] and s['loads'] == rig['loads'] and s['data'] == b'',
+          'status: %s has none (the answer says whose it is: %#010x, load %d)' % (blk['name'], s['id'], s['loads']))
+    s = p.block_status(free, 72)
+    check(s['id'] == 0 and s['data'] == b'', 'status: an empty slot (%d)' % free)
+    s = p.block_status(99, 72)
+    check(s['slot'] == 99 and s['id'] == 0 and s['data'] == b'', 'status: a slot there is not')
+    gate = next(it for it in p.catalog(0) if it['id'] == GATE)
+    p.edit(PR.EDIT_REPLACE, slot, 0, gate['index'])
+    w.play(0.5)
+    s = p.block_status(slot, 72)
+    d = s['data']
+    head = struct.unpack_from('<BBHI', d) if len(d) == 72 else None
+    check(s['id'] == GATE and s['loads'] == rig['loads'] and head and head[:3] == (1, 32, 512),
+          'status: Gate SC in slot %d gives its 72 bytes: %s' % (slot, head))
+    if not head:
+        p.load(0)
+        return
+    check(all(v == 0x80 | 12 for v in d[8 + 24:8 + 32]) and not any(d[40 + 24:40 + 32]),
+          'status: the tone at -12 dB, the gate open, nothing turned down: %s' % list(d[8 + 28:8 + 32]))
+    w.play(1.0)                                 # 689 blocks of 64 frames, a point every 512
+    after = struct.unpack_from('<I', p.block_status(slot, 72)['data'], 4)[0]
+    check(85 <= after - head[3] <= 87, 'status: a second of audio, %d points more' % (after - head[3]))
+    whole = p.block_status(slot, 72)['data']
+    check(p.block_status(slot, 10)['data'] == whole[:10] and p.block_status(slot, 5000)['data'] == whole,
+          'status: no more than asked for, no more than there is')
+    p.edit(PR.EDIT_PARAM, slot, 0, 0, 0.0)      # Threshold at 0 dB: the tone is under it
+    w.play(1.0)
+    d = p.block_status(slot, 72)['data']
+    check(all(v == 12 for v in d[8 + 24:8 + 32]) and all(v >= 180 for v in d[40 + 24:40 + 32]),     # 90 dB and falling
+          'status: Threshold over the tone, the gate closed, 90 dB down or more: %s %s' % (list(d[8 + 28:8 + 32]),
+                                                                              list(d[40 + 28:40 + 32])))
+    p.load(0)
+    w.play(0.3)
+    s = p.block_status(slot, 72)
+    check(s['id'] == blk['id'] and s['loads'] == rig['loads'] + 1 and s['data'] == b'',
+          'status: the preset loaded again, the answer is another load\'s and %s\'s' % blk['name'])
 
 def sound_editing(p):
     """protocol 24: the scenes' blocks and values in the rig, EDIT_SCENE_FILL, the modulated parameters in the meters,

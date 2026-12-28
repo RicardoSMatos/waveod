@@ -637,6 +637,26 @@ class Api:
         finally:
             self._lock.release()
 
+    def block_status(self, slot, size):
+        """what the block in `slot` shows of itself as it runs (protocol.block_status; `data` as a list of the
+        bytes), or None: no pedal, one older than protocol 32, or another call has it (the block's editor asks many
+        times a second while it shows, like the meters: never queued)"""
+        if self._pedal is None or self._updating or (self._info or {}).get('protocol', 0) < P.STATUS_PROTOCOL:
+            return None
+        if not self._lock.acquire(blocking=False):
+            return None
+        try:
+            pedal = self._pedal
+            if pedal is None:
+                return None
+            s = pedal.block_status(int(slot), int(size))
+            s['data'] = list(s['data'])
+            return s
+        except Exception:                           # noqa: BLE001 - the link's own watch tells when it is gone
+            return None
+        finally:
+            self._lock.release()
+
     def levels(self):
         """what each block does to the level (protocol.levels), or None: no pedal, one older than protocol 29, or
         another call has it (the levels view asks a few times a second, like the meters: never queued)"""

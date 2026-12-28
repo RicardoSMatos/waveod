@@ -111,6 +111,7 @@
   "studio.py.flash_status_short": "risposta troppo corta alla richiesta dello stato della flash (protocollo 13?)",
   "studio.py.clocks_short": "risposta troppo corta alla richiesta dei clock (protocollo 20?)",
   "studio.py.levels_short": "risposta breve alla richiesta dei livelli (protocollo 29?)",
+  "studio.py.status_short": "risposta breve alla richiesta dello stato del blocco (protocollo 32?)",
   "studio.py.meters_short": "risposta breve alla richiesta degli indicatori (protocollo 21?)",
   "studio.py.lock_test_short": "risposta troppo corta al test del blocco",
   "studio.py.get_failed": "il pedale non ha restituito il preset {n}",

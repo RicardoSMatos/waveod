@@ -111,6 +111,7 @@
   "studio.py.flash_status_short": "short answer to the flash status request (protocol 13?)",
   "studio.py.clocks_short": "short answer to the clocks request (protocol 20?)",
   "studio.py.levels_short": "short answer to the levels request (protocol 29?)",
+  "studio.py.status_short": "short answer to the block status request (protocol 32?)",
   "studio.py.meters_short": "short answer to the meters request (protocol 21?)",
   "studio.py.lock_test_short": "short answer to the lock test",
   "studio.py.get_failed": "the pedal did not return preset {n}",

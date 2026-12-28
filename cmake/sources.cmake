@@ -40,6 +40,7 @@ set(WAVEOD_APP_SOURCES
     editor/wv_fav_msgs.c
     editor/wv_fw_msgs.c
     editor/wv_levels_msgs.c
+    editor/wv_status_msgs.c
     editor/wv_capture_msgs.c
     editor/global_msgs.c
     editor/link.c

@@ -46,6 +46,8 @@ ERASE = 0x1F000029                                                  # protocol 2
 LIVE = 0x1F00002A                                                   # protocol 23: links + modulators played unstored
 EQ_PROFILES = 0x1F00002B                                            # protocol 25: the global EQ's profiles
 LEVELS = 0x1F00002E                                                 # protocol 29: what each block does to the level
+STATUS = 0x1F00002F                                                 # protocol 32: what a block shows of itself as it runs
+STATUS_PROTOCOL = 32
 EQ_PROFILE_COUNT = 10
 FAV_NEW = 0xFFFFFFFF
 FAV_INLINE = 0xFFFFFFFF                             # FAV_APPLY with the record in the request (protocol 19)
@@ -277,6 +279,19 @@ class Pedal:
                 preset, = struct.unpack_from('<f', r, at)
         return dict(in_peak=i, out_peak=o, preset_rms=preset, worst_ms=w, period_ms=per,
                     temp_c=None if temp != temp else round(temp, 1), core_mhz=round(mhz), pools=pools, mods=mods)
+
+    def block_status(self, slot, size, timeout=0.5):
+        """what the block in `slot` shows of itself as it runs (protocol 32; sdk/wvfx.h WVFX_STATUS), for its editor:
+        up to `size` bytes (the pedal gives at most 256) as `data`, empty when the block gives none; `id` (the
+        block in the slot, 0 none) and `loads` (the rig's, as rig() gives it) say whose they are. What the bytes
+        are is between the block and its editor."""
+        r = self.request(STATUS, struct.pack('<II', slot, size), timeout=timeout)
+        if len(r) < 16:
+            raise PedalError(tr('py.status_short'))
+        at, ident, loads, n = struct.unpack_from('<4I', r)
+        if at != slot or len(r) < 16 + n:
+            raise PedalError(tr('py.status_short'))
+        return dict(slot=at, id=ident, loads=loads, data=bytes(r[16:16 + n]))
 
     def levels(self, timeout=0.5):
         """what each block of the edited preset does to the level (protocol 29; the pedal's Levels screen,
