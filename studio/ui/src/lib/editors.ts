@@ -3,8 +3,9 @@
  * (python tools/wvui_wasm.py studio) and run by lib/wvui.ts. A block has it by its id and its number of parameters,
  * as on the pedal (src/ui/block_ui.c); `name` is the word on the pedal's button that opens it.
  *
- * An editor that draws its block as it runs (Studio Comp's and Gate SC's traces, Poly Synth's Play) reads that from
- * the pedal (lib/status.ts; protocol 32): with an older firmware, or none, it shows the block's settings alone.
+ * An editor that draws its block as it runs (Studio Comp's and Gate SC's traces, Poly Synth's Play, the step of
+ * Pattern Tremolo that plays) reads that from the pedal (lib/status.ts; protocol 32): with an older firmware, or
+ * none, it shows the block's settings alone.
  */
 import type { Block } from './types';
 import delay from '../assets/editors/delay.wasm?url';
@@ -12,6 +13,7 @@ import room from '../assets/editors/spatial_reverb.wasm?url';
 import synth from '../assets/editors/poly_synth.wasm?url';
 import comp from '../assets/editors/studio_comp.wasm?url';
 import gate from '../assets/editors/gate_sc.wasm?url';
+import steps from '../assets/editors/pattern_tremolo.wasm?url';
 
 export interface BlockEditor {
   ids: number[];
@@ -21,7 +23,7 @@ export interface BlockEditor {
 }
 
 const id = (menu: number, n: number) => (0x57000000 | (menu << 16) | n) >>> 0;     // src/sdk/wvfx.h WVFX_ID
-const DYN = 0, FX = 1, DLY = 9, RVB = 10;
+const DYN = 0, FX = 1, MOD = 8, DLY = 9, RVB = 10;
 
 const EDITORS: BlockEditor[] = [
   { ids: [id(DLY, 1)], params: 10, name: 'Echoes', url: delay },
@@ -29,6 +31,7 @@ const EDITORS: BlockEditor[] = [
   { ids: [id(FX, 12), 0x57017e02], params: 15, name: 'Synth', url: synth },
   { ids: [id(DYN, 4)], params: 12, name: 'Comp', url: comp },
   { ids: [id(DYN, 1)], params: 6, name: 'Gate', url: gate },
+  { ids: [id(MOD, 7)], params: 25, name: 'Steps', url: steps },
 ];
 
 export function editorFor(blk: Block | null): BlockEditor | null {

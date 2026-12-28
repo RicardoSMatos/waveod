@@ -34,6 +34,10 @@ extern const struct wvui_editor spatial_reverb_editor;
 #define GRAPHIC_EQ_EDITOR_PARAMS 8
 extern const struct wvui_editor graphic_eq_editor;
 
+/* Pattern Tremolo (pattern_tremolo_editor.c): the block's parameters are those of blocks/pattern_tremolo.h */
+#define PATTERN_TREMOLO_EDITOR_PARAMS 25
+extern const struct wvui_editor pattern_tremolo_editor;
+
 /* Delay (delay_editor.c): the block's parameters are those of blocks/delay_echoes.h */
 #define DELAY_EDITOR_PARAMS 10
 extern const struct wvui_editor delay_editor;

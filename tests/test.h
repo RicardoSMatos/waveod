@@ -83,6 +83,7 @@ void test_gate_sc(void);
 void test_wvui(void);
 void test_spatial_reverb(void);
 void test_graphic_eq(void);
+void test_pattern_tremolo(void);
 void test_delay_echoes(void);
 void test_mods_rig(void);
 void test_cabir_rig(void);

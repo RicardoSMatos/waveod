@@ -455,6 +455,48 @@ draws its curve with.
   own. By the emulator's estimate about 500 M7 cycles a block at 0, 7,900 with one band and 21,700 with all of
   them on one channel in two, 36,500 while every slider moves; 40,100 with all of them on two different channels, 55,400 while every slider moves there.
 
+## Pattern Tremolo (MOD › Tremolo)
+
+A step sequencer on the volume (`blocks/pattern_tremolo.c`), a module of the library, with an editor of its own
+where the pattern is drawn (below): 1 to 16 steps, each with its level, played in a loop. Stereo, no latency. The
+pattern's sums are `blocks/pattern_tremolo.h`, which the editor draws its line with. It has 25 parameters, so it is
+an ABI 2 module (a waveod of editor protocol 31 or later).
+
+- **Rate, Sync:** the Rate is steps a second (0.5 to 40); with Sync on a step is one of the tempo's divisions, 1/1
+  to 1/16. The steps are counted in a 32-bit phase, a frame at a time: a step starts on its frame whatever the
+  block's size. The block follows the tempo it is told, not a clock's bar: it does not know where the bar starts
+  (Retrigger is how a player puts it there).
+- **Depth:** a step's gain is `1 − Depth (1 − level)`. At 100 % a step at 0 is silence; at 0 nothing moves.
+- **Swing:** the off-beat steps (the 2nd, 4th...) start late, by half a step at 100 % (67 % is the triplet feel),
+  and the step before each lasts that much longer: the pattern stays as long as its steps, with an odd number of
+  them too (the last one is then a plain step).
+- **Smooth:** a step's gain is reached from the one before by a fade without corners that starts with the step:
+  64 frames (1.5 ms) at 0, so that a cut does not click, and the shortest step's whole length at 100 %, which
+  makes alternate steps a rounded wave.
+- **Ping Pong:** a step turns down one side only, the 1st, 3rd... the left and the 2nd, 4th... the right, while
+  the other side passes. A pattern of low steps then throws the sound from side to side; one with every step at
+  100 % does nothing, as without it.
+- **Retrigger:** a hard pick sends the pattern back to its first step. It listens to the input: its peak, falling
+  in 30 ms, against the same smoothed over 25 ms; a pick is a peak twice what was there (6 dB) and over −40 dBFS,
+  and the next one counts once the two have met again, some 40 ms later. Measured on six takes of each kind from a public set of labelled DI
+  takes (another guitar): 99 % of single notes four seconds apart and 98 % of the notes of scales, with under
+  one restart a minute that is no note; in dense playing over ringing strings 37 % of the note starts (those that
+  stand out) and 8 restarts a minute that match no label. The restart, and a knob that moves the step that plays,
+  get the 1.5 ms fade.
+- **Nothing to pay at rest:** bypassed, the output is the input to the bit and the pattern waits at its first
+  step; on, with nothing to turn down (Depth 0, or every step at 100 %) and Output at 0 dB, to the bit too.
+- **Scenes:** each step is a parameter like any other, so a pattern drawn while the scenes are in play takes one
+  scene parameter per step moved, of the 32 a preset has.
+- **Its status** (`WVFX_STATUS`) is the step that plays, whether the block is on, and how many times Retrigger
+  restarted it: the editor's playhead.
+- **Checked** (`tests/test_pattern_tremolo.c`): the three cases that pass to the bit; each step's gain and the
+  Depth; blocks of 17 frames against blocks of 64, sample for sample; the header's sum against the block over the
+  second time around, for 1, 2, 5, 8 and 16 steps, Swing 0 / 67 / 100, Smooth 0 / 40 / 100, each side with Ping
+  Pong; the step the status says against the sum over 20 times around; Sync and a tempo that changes; Retrigger on
+  two picks, off, on a low note that beats for four seconds (its own pick only), and that a restart from a silent
+  step does not click; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
+  ARM emulator, the module in the firmware's library: the output's peaks follow the default pattern step by step.
+
 ## A block's own editor (`src/sdk/wvui.h`)
 
 A block shows its parameters on the edit screen, three to a row. A block can also have a screen of its own, an
@@ -553,6 +595,18 @@ editor: the edit screen then has a pill for it.
   a tap or a finger landing never sets a value, since a slider is up to 30 dB of gain. A tap brings a slider's
   three to the dock. It is one drawing with one touch function, in boxes, a curve and words: nothing was added to
   the table for it.
+- **Pattern Tremolo's** (`ui/editors/pattern_tremolo_editor.c`), for the library's module by its id, the first
+  editor of a block with more than 15 parameters: the pattern as bars side by side, as many as Steps and across
+  the whole card. A bar's height is its step's level and its width the time the step lasts, so Swing is seen (the
+  off-beat bars narrower, the ones before them wider); over the bars a line is the gain the pattern makes over one
+  time around, the block's own sum, which shows what Depth leaves over a low bar and how Smooth rounds the steps.
+  The step that plays is lit, from the block's status at the editor's `live`: the playhead, 20 looks a second, so
+  past some 10 steps a second it skips steps. Under the bars their numbers, or L and R with Ping Pong on. A drag
+  draws: each bar the finger passes takes the finger's height, the bars between two places of the finger the
+  heights between them (one `set` per bar that changed). A tap picks a step for the dock, whose first row is the
+  editor's own: Step (knob 1 chooses it, a card of the editor's with `dock`) / its Level (`dock_param_as`) /
+  Steps; the other rows are Rate / Sync / Swing, Depth / Smooth / Output and Ping Pong / Retrigger. Nothing was
+  added to the table for it.
 - **Delay's** (`ui/editors/delay_editor.c`), for the Delay block (docs/delay.md) by its id: its repeats along a
   line of time, as a note played once on both sides would come back. The note is a grey bar at the left, as loud
   as the Mix leaves it; each repeat is a bar where it comes back, as tall as it is loud (dB, from +6 down to -54).
@@ -645,15 +699,17 @@ python tools/wvui_wasm.py studio                                       those the
   finger). The dock's three cards are the page's own (`components/BlockEditor.svelte`): the wheel or a drag turns
   one, the arrows are MENU's turn.
 - **Which blocks:** `lib/editors.ts`, by the block's id and its number of parameters as on the pedal. The Delay's,
-  the Spatial Reverb's, the Poly Synth's, the Studio Comp's and the Gate SC's; the button with the pedal's word is
-  in the block's panel.
+  the Spatial Reverb's, the Poly Synth's, the Studio Comp's, the Gate SC's and the Pattern Tremolo's; the button
+  with the pedal's word is in the block's panel.
 - **The block as it runs** (the table's `status`) comes from the pedal: editor protocol 32, `0x1F00002F`
   (`editor/wv_status_msgs.c`) answers a slot with the bytes its block gives, the block's id and the rig's count of
   loads. The page (`lib/status.ts`) asks only while an editor asks its table (at its `live`, 20 times a second) and
   beside the other calls, like the meters; it hands the editor the bytes last read, none when they are another
   block's or another preset's, or older than a second. Studio Comp and Gate SC keep their last 371 ms with a
   count of the points made, so their traces are whole however the turns fall, a little behind the sound (the turn's
-  wait and the USB's). With a firmware before protocol 32, or no pedal, such an editor shows the settings alone.
+  wait and the USB's). Pattern Tremolo gives the step that plays at the moment it is asked, so the Studio's
+  playhead is a turn behind the sound and shows fewer of the steps than the pedal's when they are fast. With a
+  firmware before protocol 32, or no pedal, such an editor shows the settings alone.
 - **Not there:** what moves a parameter (a pedal, a scene) on the dock's cards, EFX, the Studio's languages for
   the sheet's own words. Mic's and Pro EQ's editors take more than the table from the firmware and do not build
   this way.

@@ -87,6 +87,7 @@ int main(int argc, char **argv)
     test_wvui();
     test_spatial_reverb();
     test_graphic_eq();
+    test_pattern_tremolo();
     test_delay_echoes();
     test_io_volume();
     test_eq_profile();

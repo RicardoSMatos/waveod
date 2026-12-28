@@ -109,6 +109,15 @@ static int sliders_first(const struct rig *r, int slot)
     return rig_slot_item(r, slot, &item) == 0 && item.id == SLIDERS_ID && item.nparams == GRAPHIC_EQ_EDITOR_PARAMS ? 0 : -1;
 }
 
+/* Pattern Tremolo (blocks/pattern_tremolo.c), a module of the library too */
+#define STEPS_ID WVFX_ID(WVFX_MOD, 7)
+
+static int steps_first(const struct rig *r, int slot)
+{
+    struct catalog_item item;
+    return rig_slot_item(r, slot, &item) == 0 && item.id == STEPS_ID && item.nparams == PATTERN_TREMOLO_EDITOR_PARAMS ? 0 : -1;
+}
+
 /* Delay (blocks/delay.c), a module of the library */
 #define ECHOES_ID WVFX_ID(WVFX_DLY, 1)
 
@@ -142,6 +151,7 @@ static const struct block_editor editors[] = {
     { comp_first, &studio_comp_editor, STUDIO_COMP_EDITOR_PARAMS, MSG_EDIT_COMP, 0 },
     { room_first, &spatial_reverb_editor, SPATIAL_REVERB_EDITOR_PARAMS, MSG_EDIT_ROOM, 0 },
     { sliders_first, &graphic_eq_editor, GRAPHIC_EQ_EDITOR_PARAMS, MSG_EDIT_SLIDERS, 0 },
+    { steps_first, &pattern_tremolo_editor, PATTERN_TREMOLO_EDITOR_PARAMS, MSG_EDIT_STEPS, 0 },
     { echoes_first, &delay_editor, DELAY_EDITOR_PARAMS, MSG_EDIT_ECHOES, 0 },
     { curve_first, &pro_eq_editor, PRO_EQ_EDITOR_PARAMS, MSG_EDIT_CURVE, 0 },
     { gate_first, &gate_sc_editor, GATE_SC_EDITOR_PARAMS, MSG_EDIT_GATE, 0 },

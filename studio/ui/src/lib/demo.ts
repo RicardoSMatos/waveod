@@ -226,16 +226,23 @@ export class DemoBackend implements Backend {
              mods: this.modsNow() };
   }
 
-  /** a block's status in a demonstration, for the two blocks whose editors draw one (Studio Comp, Gate SC:
+  /** a block's status in a demonstration. Pattern Tremolo: the step the clock says. For the two blocks whose
+   *  editors draw a trace (Studio Comp, Gate SC:
    *  src/blocks/studio_comp_status.h, gate_sc_status.h): a made-up guitar, a note every 1.4 s that dies away, cut
    *  into the block's points (86 a second) and put through the block's own curve at its settings. Not the block's
    *  sound: only something for the editor to draw. */
   async blockStatus(slot: number, size: number): Promise<BlockStatus | null> {
     const r = this.cur(), b = r.blocks.find((x) => x.slot === slot);
     const none = { slot, id: b ? b.id >>> 0 : 0, loads: r.loads, data: [] as number[] };
-    const COMP = 0x57000004, GATE = 0x57000001, POINTS = 32;
-    if (!b || !b.on || ((b.id >>> 0) !== COMP && (b.id >>> 0) !== GATE)) return none;
+    const COMP = 0x57000004, GATE = 0x57000001, STEPS = 0x57080007, POINTS = 32;
+    if (!b || !b.on || ![COMP, GATE, STEPS].includes(b.id >>> 0)) return none;
     const v = (k: number, or: number) => r.params[slot]?.find((p) => p.k === k)?.value ?? or;
+    if ((b.id >>> 0) === STEPS) {                        // Pattern Tremolo (pattern_tremolo.h): the step by the clock
+      const BEATS = [4, 2, 3, 4 / 3, 1, 1.5, 2 / 3, 0.5, 0.75, 1 / 3, 0.25];
+      const sec = v(1, 0) >= 0.5 ? (60 / (r.tempo || 120)) * BEATS[Math.min(10, Math.max(0, Math.round(v(0, 4))))] : 1 / Math.max(0.5, v(0, 8));
+      const n = Math.min(16, Math.max(1, Math.round(v(6, 8))));
+      return { ...none, data: [1, Math.floor(Date.now() / 1000 / sec) % n, n, 1, 0, 0, 0, 0].slice(0, size) };
+    }
     const count = Math.floor((Date.now() / 1000) * (44100 / 512)) >>> 0;
     const level = (n: number) => {                       // dB of point n: the same whenever it is asked
       const s = (n * 512) / 44100, note = s % 1.4, loud = -8 - 6 * (0.5 + 0.5 * Math.sin(Math.floor(s / 1.4) * 2.4));
