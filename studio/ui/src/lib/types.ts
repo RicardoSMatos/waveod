@@ -201,6 +201,8 @@ export interface FxModule {
   state: number;        // bytes per instance
   buffer: number;
   size: number;         // bytes of the module
+  problem?: string;     // why this Studio cannot read it ('' = it can); state and buffer are then unknown
+  abi?: number | null;  // its version of the module interface, null when that could not be read
   params: FxParam[];
 }
 export interface FxLibrary { capacity: number; used: number; modules: FxModule[] }

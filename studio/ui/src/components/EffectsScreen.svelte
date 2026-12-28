@@ -13,6 +13,7 @@
   import { effects, fxValue, kb } from '../lib/fx.svelte';
   import { t, tn } from '../lib/i18n.svelte';
   import { studio } from '../lib/store.svelte';
+  import type { FxModule } from '../lib/types';
   import { wvlib } from '../lib/wvlib.svelte';
 
   $effect(() => { untrack(() => void effects.enter()); });
@@ -29,6 +30,9 @@
   });
   const usedPct = $derived(lib && lib.capacity ? (100 * lib.used) / lib.capacity : 0);
   const good = $derived((effects.picks ?? []).filter((p) => !p.error));
+  /** why a module on the pedal cannot be read here: made for another version of the interface, or broken */
+  const problemOf = (x: FxModule) =>
+    typeof x.abi === 'number' ? t('fx.other_abi', { abi: x.abi }) : t('fx.unreadable', { error: x.problem ?? '' });
   const range = (unit: string, a: number, b: number) => `${fxValue(unit, a)} … ${fxValue(unit, b)}`;
 </script>
 
@@ -85,6 +89,7 @@
             <button class:picked={x.id === effects.picked} style:--c={mi.color} onclick={() => (effects.picked = x.id)}
                     aria-current={x.id === effects.picked ? 'true' : undefined}>
               <span class="nm">{x.name}</span>
+              {#if x.problem}<span class="warn" title={problemOf(x)}><Icon name="info" size={15} stroke={2} /></span>{/if}
               <span class="sz">{kb(x.size)}</span>
             </button>
           {/each}
@@ -102,13 +107,14 @@
             </div>
             <button class="danger" onclick={() => effects.remove(m)}><Icon name="trash" size={16} stroke={2} /> {t('common.remove')}</button>
           </div>
+          {#if m.problem}<p class="problem">{problemOf(m)}</p>{/if}
           <dl class="facts">
             <div><dt>{t('fx.fact_id')}</dt><dd>{m.hex}</dd></div>
             <div><dt>{t('fx.fact_module')}</dt><dd>{kb(m.size)}</dd></div>
-            <div><dt>{t('fx.fact_memory')}</dt><dd>{m.buffer ? t('fx.memory_buffer', { state: kb(m.state), buffer: kb(m.buffer) }) : kb(m.state)}</dd></div>
+            <div><dt>{t('fx.fact_memory')}</dt><dd>{m.problem ? '–' : m.buffer ? t('fx.memory_buffer', { state: kb(m.state), buffer: kb(m.buffer) }) : kb(m.state)}</dd></div>
             <div><dt>{t('fx.fact_knobs')}</dt><dd>{m.params.length}</dd></div>
           </dl>
-          <p class="where">{t('fx.where', { menu: mi.name })}</p>
+          {#if !m.problem}<p class="where">{t('fx.where', { menu: mi.name })}</p>{/if}
           {#if m.params.length}
             <div class="table"><table>
               <thead><tr><th>{t('fx.col_param')}</th><th>{t('fx.col_range')}</th><th>{t('fx.col_default')}</th><th>{t('fx.col_values')}</th></tr></thead>
@@ -217,6 +223,8 @@
   .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; }
   .facts dt { font-size: 13px; color: var(--quiet); }
   .facts dd { margin: 2px 0 0; font: 600 17px var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .warn { display: grid; flex: none; color: var(--error); }
+  .problem { margin: 0 0 18px; padding: 12px 16px; border-radius: 12px; background: var(--error-bg); font-size: 15px; line-height: 1.45; }
   .where { margin: 0 0 18px; font-size: 15px; color: var(--second); }
   .table { padding: 4px 20px 8px; border-radius: 12px; background: var(--surface); }
   table { width: 100%; border-collapse: collapse; }

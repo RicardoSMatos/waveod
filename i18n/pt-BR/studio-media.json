@@ -14,6 +14,8 @@
   "studio.fx.fact_knobs": "Knobs",
   "studio.fx.memory_buffer": "{state} + {buffer} de buffer",
   "studio.fx.where": "No pedal e na cadeia: {menu} › depois dos efeitos originais.",
+  "studio.fx.other_abi": "Este módulo foi feito para outra versão do formato de módulos do waveod (ABI {abi}), que este waveod Studio não conhece. Atualize o waveod Studio para usá-lo. Instalar ou remover outros módulos não o altera.",
+  "studio.fx.unreadable": "O waveod Studio não consegue ler este módulo: {error}. Instalar ou remover outros módulos não o altera.",
   "studio.fx.col_param": "Parâmetro",
   "studio.fx.col_range": "Faixa",
   "studio.fx.col_default": "Padrão",

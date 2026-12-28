@@ -1,11 +1,13 @@
 #include "engine/blocks.h"
 #include "engine/cabir.h"
+#include "fw/preset_format.h"
 #include "blocks/clone/clone_long.h"
 #include "nam/capture.h"
 
 _Static_assert(WVFX_VOL == MENU_VOL && WVFX_CAB == MENU_CAB && WVFX_IR == MENU_IR && WVFX_DLY == MENU_DLY,
                "sdk/wvfx.h menus follow fw/library.h");
-_Static_assert(WVFX_KNOBS == 15 && WVFX_MAX_PARAMS == LIB_MAX_PARAMS, "sdk/wvfx.h knobs follow the presets");
+_Static_assert(WVFX_KNOBS_2 == PRESET_KNOBS && WVFX_KNOBS_2 == LIB_MAX_PARAMS, "sdk/wvfx.h knobs follow the presets");
+_Static_assert(WVFX_KNOBS_1 == PRESET_KNOBS_V1, "ABI 1 has the original's knob words");
 
 extern const struct wvfx_desc cabir_block;          /* engine/cabir_block.c */
 extern const struct wvfx_desc stereo_util_block;    /* blocks/stereo_util.c */

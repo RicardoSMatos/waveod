@@ -11,8 +11,8 @@
  *             the right parameters if a model's knobs move
  *
  * flags: FAV_DEFAULT = the model's own values: choosing the model starts from them instead of its defaults.
- * A reader skips the tags it does not know. FAV_KNOBS is 32 although a preset slot keeps PRESET_KNOBS words today:
- * a favorite keeps what it is given and gives back what a slot takes.
+ * A reader skips the tags it does not know. FAV_KNOBS is as many words as a preset slot keeps
+ * (PRESET_KNOBS); a favorite has the ones its slot stored (15 unless the effect uses more).
  */
 #pragma once
 

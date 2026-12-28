@@ -14,10 +14,23 @@
 #include <stdint.h>
 
 #define WVFX_MAGIC      0x58465657u             /* "WVFX" */
+/* The version of this interface a block is built for. 1: up to 15 parameters, on knob words 0..14; every waveod runs
+   it. 2: up to 32, on words 0..31; the same structs, for the firmwares that keep 32 words (editor protocol 31), which
+   older ones refuse. A block does not choose: tools/wvfx.py build compiles one that needs 2 with -DWVFX_ABI=2. (A
+   built-in that needs it defines WVFX_ABI 2 before this include.) */
+#ifndef WVFX_ABI
 #define WVFX_ABI        1
+#endif
+#define WVFX_ABI_LAST   2                       /* the newest one this header knows */
 #define WVFX_MAX_FRAMES 64
-#define WVFX_KNOBS      15                      /* knob words of a slot */
-#define WVFX_MAX_PARAMS 15
+#define WVFX_KNOBS_1    15                      /* knob words, and parameters, of ABI 1 */
+#define WVFX_KNOBS_2    32                      /* ... of ABI 2 */
+#if WVFX_ABI >= 2
+#define WVFX_KNOBS      WVFX_KNOBS_2            /* knob words a block may read */
+#else
+#define WVFX_KNOBS      WVFX_KNOBS_1
+#endif
+#define WVFX_MAX_PARAMS WVFX_KNOBS
 
 /* an id: 'W', the menu, a number */
 #define WVFX_ID(menu, n) (0x57000000u | ((uint32_t)(menu) << 16) | ((uint32_t)(n) & 0xffffu))
@@ -42,7 +55,8 @@ struct wvfx_param {
     float min, max, step, def;
     uint8_t knob;                               /* knob word 0..WVFX_KNOBS-1 */
     uint8_t format;                             /* a display format (above), unless options / unit say more */
-    uint8_t sync;                               /* the original's f2: 0x1N = tempo-synced, N its switch; 0x2N = switch */
+    uint8_t sync;                               /* the original's f2: 0x1N = tempo-synced, N its switch; 0x2N = switch
+                                                   (N 0..15: the first 16 parameters) */
     uint8_t pad;
     const char *options;                        /* named values, "Off\0On\0" (value 0, 1, ...), or 0 */
     const char *unit;                           /* a template with one %.Nf, "%.1f dB", or 0 */
@@ -50,7 +64,7 @@ struct wvfx_param {
 
 /* What init gets. */
 struct wvfx_env {
-    uint32_t abi;
+    uint32_t abi;                               /* the block's own: what it was built for is what it gets */
     float rate;                                 /* 44100 */
     uint16_t max_frames;                        /* largest block process will get */
     uint8_t slot;                               /* 0..11 */

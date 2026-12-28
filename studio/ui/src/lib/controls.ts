@@ -34,7 +34,7 @@ export const CF_ALT = 4;
  *  KM_SET(mode) = a preset sets it (else the global table's counts) */
 export const KM_SET = (mode: number) => mode << 4;
 export const SCENE_NEXT = 0xfe, SCENE_PREV = 0xfd;
-export const SCENE_COUNT = 4, CONTROL_MAX = 48, LABEL_LEN = 8, KNOBS = 15;
+export const SCENE_COUNT = 4, CONTROL_MAX = 48, LABEL_LEN = 8, KNOBS = 32;
 
 // the texts are the shared catalog's (i18n/): getters and functions, so a page shows them in the language now
 const KEY_NAMES: (string | MsgKey)[] = ['A', 'B', 'C', 'D', 'BANK −', 'BANK +', 'A + B', 'B + C', 'C + D', 'shared.key.banks',

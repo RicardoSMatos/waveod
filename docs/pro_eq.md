@@ -22,8 +22,8 @@ global EQ's for the same settings to 1e-4 (`tests/test_pro_eq.c`, every stage on
 
 ## Knobs
 
-A preset slot holds 15 knob words and the global EQ has 31 parameters (each stage's switch, frequency, Q and gain,
-and the level). So:
+The global EQ has 31 parameters (each stage's switch, frequency, Q and gain, and the level) and a preset slot held 15
+knob words when this block was made (32 since, docs/blocks.md). It stays within the 15, so every waveod runs it:
 
 - the Q is fixed at the global EQ's default, 0.71, for every stage;
 - the switches are the knobs' ends: Low Cut is off at its minimum and High Cut at its maximum (they read `Off`,

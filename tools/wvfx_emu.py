@@ -20,7 +20,7 @@ from unicorn.arm_const import UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_R0, UC_AR
     UC_ARM_REG_R3, UC_ARM_REG_C1_C0_2, UC_ARM_REG_FPEXC, UC_CPU_ARM_MAX
 
 FRAMES = 64
-KNOBS = 15
+KNOBS = 32                                      # the words a slot has (a caller may give fewer: the rest are 0)
 BASE = {'ER_IROM': 0x00058000, 'ER_SROM': 0x81301000, 'ER_IRAM': 0x20204000, 'ER_SRAM': 0x81321000}
 STATE, IOBUF, STACK_TOP, RETURN_STUB = 0x20210000, 0x20260000, 0x20007000, 0x0007fff0
 REGIONS = ['ER_IROM', 'ER_SROM', 'ER_IRAM', 'ER_SRAM']
@@ -113,11 +113,14 @@ class Runner:
                 uc.hook_del(h)
         return n[0], uc.reg_read(UC_ARM_REG_R0)
 
+    def write_knobs(self, knobs):
+        self.uc.mem_write(self.knobs, struct.pack('<%df' % KNOBS, *(list(knobs) + [0.0] * KNOBS)[:KNOBS]))
+
     def start(self, knobs):
         uc = self.uc
         uc.mem_write(STATE, b'\0' * max(self.state_size, 4))
         uc.mem_write(self.buffer, b'\0' * max(self.buffer_size, 4))
-        uc.mem_write(self.knobs, struct.pack('<15f', *knobs))
+        self.write_knobs(knobs)
         data, at = b'', 0
         if os.environ.get('WVFX_DATA'):                     # the item's data (a Clone capture, an IR): env.data
             data, at = open(os.environ['WVFX_DATA'], 'rb').read(), 0x81E00000     # past ER_SROM and the buffer
@@ -129,7 +132,7 @@ class Runner:
 
     def block(self, samples, knobs, enabled=True, count=False):
         uc = self.uc
-        uc.mem_write(self.knobs, struct.pack('<15f', *knobs))
+        self.write_knobs(knobs)
         uc.mem_write(self.io, struct.pack('<128f', *samples))
         uc.mem_write(self.aux, struct.pack('<128f', *samples))
         uc.mem_write(self.iostruct, struct.pack('<6IHBB', self.io, self.aux, self.send, self.ret, self.knobs, 500,

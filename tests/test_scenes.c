@@ -132,6 +132,7 @@ static void test_largest(void)
     for (int i = 0; i < PRESET_SLOTS; i++) {
         p.slot[i].menu = 3;
         p.slot[i].id = 0x100 + (uint32_t)i;
+        p.slot[i].kn = PRESET_KNOBS;
         p.order[i] = (int8_t)i;
     }
     p.count = PRESET_SLOTS;

@@ -14,6 +14,8 @@
   "studio.fx.fact_knobs": "Perillas",
   "studio.fx.memory_buffer": "{state} + {buffer} de buffer",
   "studio.fx.where": "En el pedal y en la cadena: {menu} › después de los efectos originales.",
+  "studio.fx.other_abi": "Este módulo se hizo para otra versión del formato de módulos de waveod (ABI {abi}), que este waveod Studio no conoce. Actualiza waveod Studio para usarlo. Instalar o quitar otros módulos no lo modifica.",
+  "studio.fx.unreadable": "waveod Studio no puede leer este módulo: {error}. Instalar o quitar otros módulos no lo modifica.",
   "studio.fx.col_param": "Parámetro",
   "studio.fx.col_range": "Rango",
   "studio.fx.col_default": "Predeterminado",

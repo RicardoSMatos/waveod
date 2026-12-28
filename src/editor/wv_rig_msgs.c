@@ -20,9 +20,12 @@
  *                                                  24, the scenes: u8 3, u16 blocks on per scene (4, bit = slot),
  *                                                  u8 scene parameters, per one {u8 slot, u8 knob position, f32
  *                                                  value per scene (4)}
- *   0x1F000016 block   {u32 slot}               -> {u32 slot, i32 error, u8 parameters, per parameter (library
+ *   0x1F000016 block   {u32 slot, u32 first (protocol 31; 0)}
+ *                                               -> {u32 slot, i32 error, u8 parameters, per parameter (library
  *                                                  order) {u8 knob, u8 flags, f32 min, max, step, default, value,
- *                                                  text name, text value, u8 options, options x text}}
+ *                                                  text name, text value, u8 options, options x text}}, then
+ *                                                  (protocol 31) u8 the first parameter to ask for next (0: that
+ *                                                  is all)
  *   0x1F000017 catalog {u32 menu, u32 first}    -> {u32 menu, u32 count, u32 first, u8 n, per item {u16 index, u32
  *                                                  id, u8 kind, text name, text type}}; as many as fit
  *   0x1F000018 edit    {u32 op, u32 a, b, c, f32 v} -> {u32 op, i32 result, u32 gen}, for EDIT_PARAM then the
@@ -262,7 +265,7 @@ static void rig_state(const struct msg *m)
     reply(m->cmd, buf, at);
 }
 
-/* parameter k of slot: 0 = written */
+/* parameter k of slot: 0 = written, -1 = none, -2 = no room for it in this answer */
 static int param(struct rig *r, int slot, int k)
 {
     struct rig_param p;
@@ -270,7 +273,7 @@ static int param(struct rig *r, int slot, int k)
         return -1;
     int list = p.synced ? 11 : param_list_size(&p.def);
     if (!fits(2 + 20 + 2 + 24 + 25 + 1 + (unsigned)list * 24))
-        return -1;
+        return -2;
     b8(p.def.idx);
     b8((p.synced ? P_SYNCED : 0) | (rig_scene_param(r, slot, k) ? P_SCENE : 0) | (list ? P_LIST : 0));
     bf32(p.def.min);
@@ -301,9 +304,17 @@ static void block(const struct msg *m)
     unsigned count_at = at;
     b8(0);
     int n = rig_param_count(r, slot);
-    for (int k = 0; k < n; k++)
-        if (param(r, slot, k) == 0)
+    int first = msg_word(m, 3) < (uint32_t)n ? (int)msg_word(m, 3) : n, next = 0;
+    for (int k = first; k < n; k++) {
+        int err = param(r, slot, k);
+        if (err == -2) {
+            next = k > first ? k : 0;
+            break;
+        }
+        if (err == 0)
             buf[count_at]++;
+    }
+    b8((uint32_t)next);
     reply(m->cmd, buf, at);
 }
 

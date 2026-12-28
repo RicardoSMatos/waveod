@@ -34,10 +34,11 @@ struct wvfx_desc {
 ```
 
 - **Parameters** (`struct wvfx_param`):
-  - name, min, max, step, default, and the knob word it lives in (0..14, as in a preset slot);
+  - name, min, max, step, default, and the knob word it lives in (0..31, as in a preset slot; more than 15 below);
   - a display format: 0 = the number; 0x01..0xC3 = the original's codes, e.g. 0x75 for "Center / R30 / L30";
     0xF0 / 0xF1 = signed / degrees; 0xF2 / 0xF3 = "Off" at the maximum / minimum, Hz otherwise (a high / low cut);
-  - the original's tempo-sync flag (`f2`);
+  - the original's tempo-sync flag (`f2`; it has four bits for the parameter it points at, so that one is among the
+    first 16);
   - and what the original's records cannot say: `options` (named values, `"Off\0On\0"`) and `unit` (a template,
     `"%.1f dB"`).
 - **Memory**: for every instance the host allocates `state_size` bytes in the state pool (fast OCRAM) and
@@ -71,6 +72,28 @@ struct wvfx_desc {
   the original's module, its own parameters after the entry's (`WVFX_INHERIT`). The slot keeps the entry's id,
   name and knobs, so a preset plays on either firmware; the block is not listed again (`blocks_replacement`).
   FX Loop, SND and RTN so far (below).
+
+## More than 15 parameters
+
+A slot of the original's has 15 knob words. waveod's have 32 (`PRESET_KNOBS`), and a block may use them all:
+
+- **Two versions of the interface** (`WVFX_ABI`), the structures the same: 1 = up to 15 parameters, on words 0..14,
+  which every waveod runs; 2 = up to 32, on words 0..31, which needs a firmware of editor protocol 31. `tools/wvfx.py
+  build` picks it: 1 when that is enough, else it builds the block as 2 and says so. A block has nothing to
+  declare (`WVFX_KNOBS` is the number of words it may read); only a built-in, which that tool does not build, defines
+  `WVFX_ABI` 2 before the include when it needs it.
+- **In a preset** (`fw/wv_preset.c`) each block is stored with the number of words it has: 15 as ever, more only for
+  an effect with a parameter past them, so the presets without one are the same bytes as before.
+- **A preset stored with fewer words than the effect has parameters** (by an older firmware, or before the effect got
+  them) starts the others at their defaults, not at 0. So a block may grow past 15 parameters in a new version.
+- **On an older firmware** the module is refused when it loads (the block passes the signal) and a preset that uses it
+  opens with the first 15 words of each block; scene parameters and links to the others are dropped. Saved there, it
+  loses them. waveod Studio does not install such a module there: it says that the firmware needs an update.
+- **The original's own editor protocol and record** keep the 15 words they have: the others are not in them.
+
+The most a preset takes, twelve blocks of 32 words and everything else full, is 3888 bytes (`WVP_MAX`), within one
+record of the store (4048). `tests/wide_block.c` is a block of 32 parameters for `tools/check_params32.py FW.bin`, which
+installs and plays it in the emulator.
 
 ## Where the effects come from (`fw/catalog.c`)
 
@@ -150,6 +173,10 @@ python tools/wvfx.py show out/wvlib.bin
   `python tools/bench.py my_block.c --watch`. Nothing is written to the flash; the module runs from RAM.
 - **The Studio:** the Effects tab installs `.elf` files and removes modules. It reads the pedal's library,
   changes it and writes it whole (`studio/waveod_studio/wvlib.py`, also used by `tools/wvfx.py`).
+  It installs modules of the `WVFX_ABI`s it knows (1 and 2), and those of 2 only on a firmware that runs them. A module
+  already on the pedal that it cannot read (another ABI, a damaged one) is listed with the reason and can be removed;
+  its library entry is written back byte for byte when other modules change. waveod Studio 0.6.0 and earlier know ABI 1
+  only and refuse the whole library when it holds another.
 - **Emulator only:** `WAVEOD_EMU_WVLIB=LIB.bin python -m waveod_studio --emu FW.bin` starts the emulated pedal
   with a library in its flash.
 
@@ -351,7 +378,7 @@ A module: the guitar as a monophonic synthesizer.
 - **Voice:** two PolyBLEP oscillators, glide, Snap to semitones, and a 4-pole ZDF ladder whose cutoff
   follows the note and an envelope.
 - **Level:** the guitar's envelope (Follow) or the note's peak (Hold).
-- **Size:** 15 knobs, 18 KB of state, no buffer.
+- **Size:** 15 parameters, 18 KB of state, no buffer.
 
 See docs/synth.md.
 
@@ -359,7 +386,7 @@ See docs/synth.md.
 
 A module: the global EQ as a block, for any place in the chain. The same eight stages (low cut, low shelf, four
 bands, high shelf, high cut) and level, the same designs and filter; the Q fixed at 0.71 and the switches at the
-knobs' ends, since a slot has 15 knob words. See docs/pro_eq.md.
+knobs' ends, to stay within 15 parameters. See docs/pro_eq.md.
 
 ## Graphic EQ (EQ › EQ)
 

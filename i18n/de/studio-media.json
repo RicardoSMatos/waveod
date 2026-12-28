@@ -14,6 +14,8 @@
   "studio.fx.fact_knobs": "Regler",
   "studio.fx.memory_buffer": "{state} + {buffer} Puffer",
   "studio.fx.where": "Am Pedal und in der Kette: {menu} › nach den Originaleffekten.",
+  "studio.fx.other_abi": "Dieses Modul wurde für eine andere Version des waveod-Modulformats (ABI {abi}) erstellt, die dieses waveod Studio nicht kennt. Aktualisiere waveod Studio, um es zu verwenden. Beim Installieren oder Entfernen anderer Module bleibt es unverändert.",
+  "studio.fx.unreadable": "waveod Studio kann dieses Modul nicht lesen: {error}. Beim Installieren oder Entfernen anderer Module bleibt es unverändert.",
   "studio.fx.col_param": "Parameter",
   "studio.fx.col_range": "Bereich",
   "studio.fx.col_default": "Standard",

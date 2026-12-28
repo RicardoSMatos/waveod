@@ -39,7 +39,7 @@ from the repository): "the filter bank's" below is that block, measured in the s
     tier brought down under them would fold them back).
   - A drawbar pulled or pushed in while a tone plays leaves no step larger than the sound's own.
 - **Latency:** the organ comes 6 ms (above 2.2 kHz) to 35 ms (below 270 Hz) after the signal: Poly Shift's Medium
-  response. A slot has 15 knobs and the organ uses them all, so the response is fixed. The signal passes without
+  response. The organ uses all the 15 parameters that a block of ABI 1 has (docs/blocks.md), so the response is fixed. The signal passes without
   delay.
 
 ## The block

@@ -285,7 +285,8 @@ int preset_decode(const uint8_t *rec, struct preset *out)
         d->index = rds16(s + 2);
         d->id = rd32(s + 4);
         for (int k = 0; k < PRESET_KNOBS; k++)
-            d->knobs[k] = rdf32(s + 8 + 4 * k);
+            d->knobs[k] = k < PRESET_KNOBS_V1 ? rdf32(s + 8 + 4 * k) : 0.0f;
+        d->kn = PRESET_KNOBS_V1;
     }
     decode_assign(rec, out);
     if (!out->route.stored)
@@ -329,7 +330,7 @@ void preset_encode(const struct preset *p, int index, uint8_t out[PRESET_RECORD_
         put16(s + 2, (uint16_t)(d->menu >= 0 && d->index == -2 ? 0 : d->index));  /* -2: waveod's, not installed
                                                                                  (fw/catalog.h CATALOG_MISSING) */
         memcpy(s + 4, &d->id, 4);
-        memcpy(s + 8, d->knobs, 4 * PRESET_KNOBS);
+        memcpy(s + 8, d->knobs, 4 * PRESET_KNOBS_V1);  /* the words past them have no place here */
     }
     encode_assign(p, out);
 }

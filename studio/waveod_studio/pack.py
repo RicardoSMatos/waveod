@@ -210,6 +210,8 @@ def export(pedal, index, path, progress=None, library=None):
                 m = lib.find(id_)
                 if m is None:
                     item['kind'] = 'firmware'           # the update file's effect library has it
+                elif m.problem:                         # not readable here: a pack with it would not open
+                    item.update(kind='missing', name=m.name)
                 else:
                     item.update(kind='module', name=m.name, category=m.category, file='modules/%08x.elf' % id_,
                                 size=len(m.elf), crc32=zlib.crc32(m.elf))
@@ -562,9 +564,13 @@ def apply(pedal, pk, index, choices=None, progress=None, library=None):
     lib = None
     if mods:
         lib = wvlib.Library(list(t['library'].modules) if t['library'] is not None else [])     # the cached one kept
+        protocol = pedal.info()['protocol']
         for it in mods:
             m = next(x for x in pk.manifest['modules'] if x['id'] == it['src'])
-            lib.add(pk.data(m))
+            try:
+                wvlib.check_protocol(lib.add(pk.data(m)), protocol)
+            except wvlib.LibraryError as e:         # nothing is written yet
+                raise PackError(str(e)) from None
         pedal.write_library(lib.pack())
         for _ in mods:
             step()

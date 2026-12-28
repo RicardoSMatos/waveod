@@ -252,8 +252,8 @@ Measured on the DI takes, the first version against now:
 | Mix | 0..100 % | 100 |
 | Level | -20..+20 dB | 0 |
 
-Fifteen knobs is the SDK's limit (`WVFX_MAX_PARAMS`, and the presets' 15 knob words), which is why Snap
-shares the Mode switch and the Gate took Sub's place. Raising the limit for every block is planned separately. Cutoff can be
+Fifteen knobs was the SDK's limit when this block was made, which is why Snap shares the Mode switch and the Gate took
+Sub's place. A block may have 32 now (docs/blocks.md, on a firmware that runs them). Cutoff can be
 moved by an expression pedal or a modulator like any knob (docs/controls.md), which makes a synth wah.
 
 ## Verification

@@ -133,13 +133,14 @@ static uint32_t preset_reply(uint8_t *buf, uint32_t cmd, uint32_t index, const u
     return o.n;
 }
 
-/* position of parameter k of a slot in its knob array (FUN_0002048C; 0 beyond the effect's parameters) */
+/* position of parameter k of a slot in its knob array (FUN_0002048C; 0 beyond the effect's parameters); -1 on a
+   word past the original's 15, which its protocol and its editor have no place for */
 static int knob_pos(int slot, int k)
 {
     struct rig_param p;
     if (slot < 0 || slot >= PRESET_SLOTS || rig_param(srv.rig, slot, k, &p) != 0)
         return 0;
-    return p.def.idx < PRESET_KNOBS ? p.def.idx : 0;
+    return p.def.idx < PRESET_KNOBS_V1 ? p.def.idx : p.def.idx < PRESET_KNOBS ? -1 : 0;
 }
 
 /* ---------------------------------------------------------------- import (FUN_0002E110, flag 0x12) */
@@ -420,8 +421,13 @@ static void sub_algr(const struct msg *m, uint32_t sub)
         const uint8_t *rec = edit_record();
         o32(&o, sub);
         for (int s = 0; s < 12; s++)            /* in parameter order, unlike the preset reply */
-            for (int k = 0; k < 15; k++)
-                on(&o, slot_rec(rec, s) + 8 + 4 * knob_pos(s, k), 4);
+            for (int k = 0; k < PRESET_KNOBS_V1; k++) {
+                int at = knob_pos(s, k);
+                if (at < 0)
+                    oz(&o, 4);
+                else
+                    on(&o, slot_rec(rec, s) + 8 + 4 * at, 4);
+            }
         for (int s = 0; s < 12; s++)
             o8(&o, slot_rec(rec, s)[0]);
         o16(&o, rig_tempo(r));
@@ -438,6 +444,8 @@ static void sub_algr(const struct msg *m, uint32_t sub)
         } else if (m->flag == FLAG_REQUEST && slot < PRESET_SLOTS) {
             int pos = knob_pos((int)slot, (int)k);
             uint32_t v;
+            if (pos < 0)
+                return;
             memcpy(&v, &r->preset.slot[slot].knobs[pos], 4);
             notify_words(CMD_PRESET_SUB, 4, SUB_KNOB, slot, (uint32_t)pos, k < 15 ? v : 0u);
         }
@@ -655,6 +663,8 @@ void preset_rig_event(struct rig *r, enum rig_event ev, int a, int b)
     case RIG_EV_PARAM: {
         int pos = knob_pos(a, b);
         uint32_t v;
+        if (pos < 0)
+            break;
         memcpy(&v, &r->preset.slot[a].knobs[pos], 4);
         notify_words(CMD_PRESET_SUB, 4, SUB_KNOB, (uint32_t)a, (uint32_t)pos, v);
         break;
@@ -709,14 +719,17 @@ void preset_rig_event(struct rig *r, enum rig_event ev, int a, int b)
         struct out o = { buf, 0 };
         o32(&o, a < 2 ? SUB_EXP1 : SUB_EXP2);
         const struct exp_target *x = r->preset.exp[a];
+        int pos[3];                         /* -1: no target, or one the original cannot name */
         for (int t = 0; t < 3; t++)
-            o8(&o, x[t].slot >= 0 && x[t].param >= 0 ? (uint8_t)x[t].slot : 0xff);
+            pos[t] = x[t].slot >= 0 && x[t].param >= 0 ? knob_pos(x[t].slot, x[t].param) : -1;
         for (int t = 0; t < 3; t++)
-            o8(&o, x[t].slot >= 0 && x[t].param >= 0 ? (uint8_t)knob_pos(x[t].slot, x[t].param) : 0xff);
+            o8(&o, pos[t] >= 0 ? (uint8_t)x[t].slot : 0xff);
+        for (int t = 0; t < 3; t++)
+            o8(&o, pos[t] >= 0 ? (uint8_t)pos[t] : 0xff);
         for (int t = 0; t < 3; t++) {
             uint32_t v = 0;
-            if (x[t].slot >= 0 && x[t].slot < PRESET_SLOTS && x[t].param >= 0)
-                memcpy(&v, &r->preset.slot[x[t].slot].knobs[knob_pos(x[t].slot, x[t].param)], 4);
+            if (pos[t] >= 0 && x[t].slot < PRESET_SLOTS)
+                memcpy(&v, &r->preset.slot[x[t].slot].knobs[pos[t]], 4);
             o32(&o, v);
         }
         notify(CMD_PRESET_SUB, buf, o.n);

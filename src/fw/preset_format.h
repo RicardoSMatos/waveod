@@ -22,7 +22,8 @@
 
 #define PRESET_COUNT        240
 #define PRESET_SLOTS        12
-#define PRESET_KNOBS        15
+#define PRESET_KNOBS        32      /* knob words of a slot */
+#define PRESET_KNOBS_V1     15      /* ... of the original's record and editor protocol, the least a stored slot has */
 #define PRESET_RECORD_SIZE  0x48C
 #define PRESET_NAME_LEN     17
 
@@ -332,7 +333,15 @@ struct preset_slot {
     int16_t index;              /* index in the menu when saved (re-resolved by id on load) */
     uint32_t id;
     float knobs[PRESET_KNOBS];
+    uint8_t kn;                 /* words that are stored: PRESET_KNOBS_V1, or more when the effect uses more (0 reads as
+                                   PRESET_KNOBS_V1). A word past them was never set: rig_resolve gives it the
+                                   effect's default */
 };
+
+static inline int preset_slot_words(const struct preset_slot *s)
+{
+    return s->kn < PRESET_KNOBS_V1 ? PRESET_KNOBS_V1 : s->kn > PRESET_KNOBS ? PRESET_KNOBS : s->kn;
+}
 
 struct preset {
     char name[PRESET_NAME_LEN + 1];

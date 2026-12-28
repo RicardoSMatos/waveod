@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 #define LIB_MAX_MENUS   16
-#define LIB_MAX_PARAMS  15
+#define LIB_MAX_PARAMS  32
 
 enum lib_menu {
     MENU_DYN, MENU_FX, MENU_WAH, MENU_DRV, MENU_AMP, MENU_CAB, MENU_IR, MENU_EQ,

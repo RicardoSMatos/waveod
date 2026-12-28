@@ -199,8 +199,9 @@ int wvp_encode(const struct preset *p, uint8_t *out, unsigned max)
         put8(&w, s->menu);
         put16(&w, s->index);
         put32(&w, s->id);
-        put8(&w, PRESET_KNOBS);
-        for (int k = 0; k < PRESET_KNOBS; k++)
+        int words = preset_slot_words(s);       /* 15 unless the effect uses more: the same bytes as before */
+        put8(&w, words);
+        for (int k = 0; k < words; k++)
             putf(&w, s->knobs[k]);
         close_chunk(&w, b);
     }
@@ -598,8 +599,10 @@ int wvp_decode(const uint8_t *in, unsigned len, struct preset *out)
             s->index = rds16(b + 3);
             s->id = rd32(b + 5);
             unsigned k = b[9];
-            for (unsigned i = 0; i < k && i < PRESET_KNOBS && 10 + 4 * i + 4 <= n; i++)
+            for (unsigned i = 0; i < k && i < PRESET_KNOBS && 10 + 4 * i + 4 <= n; i++) {
                 s->knobs[i] = rdf32(b + 10 + 4 * i);
+                s->kn = (uint8_t)(i + 1);
+            }
             break;
         }
         case T_QK:

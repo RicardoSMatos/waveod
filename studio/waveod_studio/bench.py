@@ -17,8 +17,9 @@ FLAG_COLD, FLAG_BYPASS = 1, 2
 ELF_CHUNK = 4096
 ELF_MAX = 0x10000                                   # src/engine/bench.h BENCH_ELF_MAX
 MAX_BLOCKS = 2000                                   # BENCH_MAX_BLOCKS
-KNOBS = 15
-HEAD = 68 + 4 * KNOBS
+KNOBS = 32                                          # a slot's knob words; asked with 15 when the others are not told
+KNOBS_SHORT = 15                                    # (the only form before protocol 31)
+HEAD = 68                                           # the answer up to its knob words
 FS, FRAMES = 44100, 64
 NAN = float('nan')
 STATUS = Texts({0: 'py.bench_ok', -1: 'py.bench_bad_elf', -2: 'py.bench_no_memory', -3: 'py.bench_bad_reloc',
@@ -113,20 +114,24 @@ def send_elf(pedal, data):
 def measure(pedal, source, menu, index=0, elf=None, knobs=None, blocks=1000, skip=50, cold=False, bypass=False,
             level=0.25, seed=1, bpm=120, timeout=None):
     """one bench: the item `index` of `menu` (SOURCE_CATALOG) or the ELF given (SOURCE_ELF), `skip` blocks of the
-    test signal unmeasured, then `blocks` measured. knobs: KNOBS words, NaN = the item's default."""
+    test signal unmeasured, then `blocks` measured. knobs: up to KNOBS words, NaN = the item's default."""
     if elf is not None:
         send_elf(pedal, elf)
     k = list(knobs) if knobs is not None else [NAN] * KNOBS
     k = (k + [NAN] * KNOBS)[:KNOBS]
+    if all(x != x for x in k[KNOBS_SHORT:]):
+        k = k[:KNOBS_SHORT]
     blocks = max(1, min(MAX_BLOCKS, int(blocks)))
     flags = (FLAG_COLD if cold else 0) | (FLAG_BYPASS if bypass else 0)
     req = struct.pack('<IiiIIIfII', source, menu, index, blocks, int(skip), flags, level, seed, bpm) + \
-        struct.pack('<%df' % KNOBS, *k)
+        struct.pack('<%df' % len(k), *k)
     r = pedal.request(BENCH, req, timeout=timeout or (blocks + skip) * 0.004 + 30.0)   # answered when it is done
     (status, load, overhead, n, mn, med, p99, mx, mean, crc, peak, c0, c1, c2, c3, hz, _) = \
         struct.unpack_from('<iIIIIIIIfIfIIIIII', r)
-    got_knobs = list(struct.unpack_from('<%df' % KNOBS, r, 68))
-    cycles = list(struct.unpack_from('<%dI' % n, r, HEAD)) if n and len(r) >= HEAD + 4 * n else []
+    words = len(k) if len(r) >= HEAD + 4 * (len(k) + n) else KNOBS_SHORT    # an older firmware answers with 15
+    got_knobs = list(struct.unpack_from('<%df' % words, r, HEAD))
+    at = HEAD + 4 * words
+    cycles = list(struct.unpack_from('<%dI' % n, r, at)) if n and len(r) >= at + 4 * n else []
     return dict(status=status, status_text=STATUS.get(status, str(status)), load=load, overhead=overhead, blocks=n,
                 min=mn, median=med, p99=p99, max=mx, mean=mean, crc='%08x' % crc, peak=peak,
                 pools=dict(zip(POOLS, (c0, c1, c2, c3))), core_hz=hz, budget=block_cycles(hz), knobs=got_knobs,

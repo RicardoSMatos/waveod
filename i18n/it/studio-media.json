@@ -14,6 +14,8 @@
   "studio.fx.fact_knobs": "Manopole",
   "studio.fx.memory_buffer": "{state} + {buffer} di buffer",
   "studio.fx.where": "Sul pedale e nella catena: {menu} › dopo gli effetti originali.",
+  "studio.fx.other_abi": "Questo modulo è stato creato per un'altra versione del formato dei moduli di waveod (ABI {abi}), che questo waveod Studio non conosce. Aggiorna waveod Studio per usarlo. Installare o rimuovere altri moduli non lo modifica.",
+  "studio.fx.unreadable": "waveod Studio non riesce a leggere questo modulo: {error}. Installare o rimuovere altri moduli non lo modifica.",
   "studio.fx.col_param": "Parametro",
   "studio.fx.col_range": "Intervallo",
   "studio.fx.col_default": "Predefinito",

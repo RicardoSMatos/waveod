@@ -10,7 +10,7 @@ import struct
 from waveod_studio.i18n import tr
 
 NAME, STYLE, MAIN, SLOT, QK, EXP, CTRL, FS, ROUTE, SCENES, CONTROLS, MODS = range(1, 13)
-SLOTS, KNOBS, NAME_LEN, STYLE_LEN = 12, 15, 17, 10
+SLOTS, KNOBS, NAME_LEN, STYLE_LEN = 12, 15, 17, 10  # KNOBS: the words of a SLOT chunk, up to 32 when its effect uses more
 SCENE_COUNT = 4
 ROUTE_MODES = ('série', 'paralelo', 'dual L/R')
 # modulators (chunk 12; the control table's keys MOD 1-4 follow them)

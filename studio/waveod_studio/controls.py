@@ -35,7 +35,7 @@ WHEN_ALT = 0x80                             # in the chunk: a second function's 
 SCENE_NEXT, SCENE_PREV = 0xFE, 0xFD
 SCENE_COUNT = 4
 CONTROL_MAX, LABEL_LEN = 48, 8
-SLOTS, KNOBS = 12, 15
+SLOTS, KNOBS = 12, 32
 TAG = 11
 
 KEY_NAMES = ('A', 'B', 'C', 'D', 'BANK −', 'BANK +', 'A + B', 'B + C', 'C + D', 'BANK − E +', 'PRESET ATIVO',
@@ -375,10 +375,11 @@ class Block:
 
 
 def parse_describe(r):
-    """describe's answer -> (index, origin, Table, [Block]) (protocol.Pedal.describe)"""
+    """describe's answer -> (index, origin, Table, [Block], the chain position to ask from next or 0)
+    (protocol.Pedal.describe)"""
     index, origin = struct.unpack_from('<Ii', r)
     if origin < 0:
-        return index, origin, None, []
+        return index, origin, None, [], 0
     at = 8
     tag, n = struct.unpack_from('<BH', r, at)
     if tag != TAG:
@@ -402,7 +403,7 @@ def parse_describe(r):
             at += 12
             params.append(Param(k, knob, pname, lo, hi, step))
         blocks.append(Block(slot, menu, name, params))
-    return index, origin, table, blocks
+    return index, origin, table, blocks, r[at] if at < len(r) else 0        # (no such byte before protocol 31)
 
 
 # ---------------------------------------------------------------------- editing (model/control.c)

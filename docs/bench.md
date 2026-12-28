@@ -70,8 +70,11 @@ mean nothing there, its CRCs do.
 | cmd | request | answer |
 |---|---|---|
 | 0x1F00001B bench elf | {u32 offset, u32 total <= 64 KB, u32 n <= 4096, bytes}, in order from 0 | {u32 offset, i32 error} |
-| 0x1F00001C bench | {u32 source (0 catalog, 1 the ELF sent), i32 menu, i32 index, u32 blocks (1..2000), u32 skip, u32 flags (1 cold, 2 bypassed), f32 level, u32 seed, u32 bpm, f32 knobs[15] (NaN: the item's default, then 0)} | {i32 status, u32 load cycles, u32 overhead, u32 blocks, u32 min, median, p99, max, f32 mean, u32 CRC, f32 peak, u32 pool bytes[4], u32 core Hz, u32 0, f32 knobs[15], u32 cycles[blocks]} |
+| 0x1F00001C bench | {u32 source (0 catalog, 1 the ELF sent), i32 menu, i32 index, u32 blocks (1..2000), u32 skip, u32 flags (1 cold, 2 bypassed), f32 level, u32 seed, u32 bpm, f32 knobs[15 or 32] (NaN: the item's default, then 0)} | {i32 status, u32 load cycles, u32 overhead, u32 blocks, u32 min, median, p99, max, f32 mean, u32 CRC, f32 peak, u32 pool bytes[4], u32 core Hz, u32 0, f32 knobs[as in the request], u32 cycles[blocks]} |
 | 0x1F00001D profile | {u32 reset} | {u32 core Hz, f32 block ms, f32 worst ms, u32 audio blocks, u32 n, per used slot in chain order {u8 slot, i8 menu, u16 0, u32 id, u32 blocks, u32 mean, u32 max, u32 last}, u32 blocks, u32 m, u32 mean cycles[m] (engine_section)} |
+
+Protocol 31 takes 32 knob words as well as 15, told by the request's length, and answers with as many. The Studio sends 15
+unless a word past them is given.
 
 status: 0, or `enum module_error` of the load (-1 bad ELF, -2 the pools are full, -3 relocation, -4 header,
 -5 init refused), -10 a bad request, -11 no complete ELF.

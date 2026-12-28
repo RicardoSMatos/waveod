@@ -37,6 +37,7 @@ void test_lanes(void);
 void test_level_view(void);
 void test_favorites(void);
 void test_favorites_rig(void);
+void test_params32_rig(void);
 int route_apply(const char *in_path, const char *out_path);
 void test_looper(void);
 void test_drums(void);

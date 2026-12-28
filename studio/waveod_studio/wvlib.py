@@ -9,6 +9,13 @@
 The image is the container of the original's effect library with "WVLB" and a CRC-32 of everything after the
 header; each entry has the block's name, menu and parameters (read from the module's descriptor when it is
 added) and the module ELF.
+
+A module is built for a version of the interface (WVFX_ABI, waveod/src/sdk/wvfx.h): 1, up to 15 parameters, which every
+waveod runs; 2, up to 32, which needs editor protocol 31 (check_protocol).
+
+A module on the pedal that this Studio cannot read (made for a WVFX_ABI it does not know, by a newer Studio) does not
+hide the others: parse() lists it by what its entry says, with `problem` set, and pack() writes its entry back as it
+was. Only describe() and add() refuse it, so it can be kept or removed but not installed from here.
 """
 import struct
 import zlib
@@ -17,6 +24,8 @@ from waveod_studio.i18n import tr
 
 MAGIC = b'WVLB'
 WVFX_MAGIC, WVFX_ABI = 0x58465657, 1
+ABI_KNOBS = {1: 15, 2: 32}                      # per interface version: knob words of a slot, and most parameters
+ABI_PROTOCOL = {1: 5, 2: 31}                    # ... the first editor protocol whose firmware runs it
 MENUS = 16
 NO_STRING = 0xFFFF
 P_OPTIONS, P_UNIT = 0x40, 0x80                  # parameter record f1: its first field names the options / unit
@@ -29,8 +38,19 @@ class LibraryError(ValueError):
     pass
 
 
+class AbiError(LibraryError):
+    """a block made for another version of the module interface (.abi)"""
+
+    def __init__(self, abi):
+        super().__init__(tr('py.lib_abi', abi=abi))
+        self.abi = abi
+
+
 class Module:
-    """one block: id, menu, name, category, flags, params [dict], state / buffer (bytes per instance), elf"""
+    """one block: id, menu, name, category, flags, params [dict], state / buffer (bytes per instance), elf. One of the
+    pedal's that describe() refuses has why in `problem`, its `abi` when that is the reason (else None), and its
+    library entry's bytes in `raw`; its state and buffer are not known (0)"""
+    abi, problem, raw = WVFX_ABI, '', None
 
     def __init__(self, **kw):
         self.__dict__.update(kw)
@@ -50,6 +70,21 @@ def _elf_sections(elf):
     return names, secs
 
 
+def needed_abi(elf):
+    """the interface version a module has to be built for, by its parameters (tools/wvfx.py build): the one it was
+    built for when that is enough"""
+    m = _describe(elf, check=False)
+    n = max([len(m.params)] + [p['knob'] + 1 for p in m.params])
+    return max(m.abi, next((a for a in sorted(ABI_KNOBS) if n <= ABI_KNOBS[a]), max(ABI_KNOBS)))
+
+
+def check_protocol(m, protocol):
+    """LibraryError when a pedal of that editor protocol cannot run module `m` (None: not known, taken as it is)"""
+    need = ABI_PROTOCOL.get(m.abi, 0)
+    if protocol is not None and protocol < need:
+        raise LibraryError(tr('py.lib_fw_old', name=m.name, have=protocol, need=need))
+
+
 def describe(elf):
     """the block's descriptor read from a module ELF (tools/wvfx.py build): a Module. Its pointers are offsets in
     their region, each with a relocation naming the region. A file cut short (a broken download, a bad pick) is
@@ -62,7 +97,7 @@ def describe(elf):
         raise LibraryError(tr('py.lib_not_block')) from None
 
 
-def _describe(elf):
+def _describe(elf, check=True):
     elf = bytes(elf)
     if elf[:4] != b'\x7fELF':
         raise LibraryError(tr('py.lib_not_elf'))
@@ -108,9 +143,15 @@ def _describe(elf):
 
     if 0 not in regions or word(4) != WVFX_MAGIC:
         raise LibraryError(tr('py.lib_not_block'))
+    abi = word(8)
+    if abi not in ABI_KNOBS:                        # the header's first: another version may move what follows
+        raise AbiError(abi)
     da = pointer(12)
-    if word(da) != WVFX_MAGIC or word(da + 4) != WVFX_ABI:
-        raise LibraryError(tr('py.lib_abi', abi=word(da + 4)))
+    if word(da) != WVFX_MAGIC:
+        raise LibraryError(tr('py.lib_not_block'))
+    if word(da + 4) != abi and (check or word(da + 4) not in ABI_KNOBS):
+        raise AbiError(word(da + 4))
+    abi = max(abi, word(da + 4))
     d = regions[da >> 28]
     o = (da & 0x0fffffff) + 12
     menu, nparams, flags = d[o], d[o + 1], d[o + 2]
@@ -123,7 +164,10 @@ def _describe(elf):
         params.append(dict(name=string(pointer(p)), min=mn, max=mx, step=step, default=df, knob=rd[ro + 20],
                            format=rd[ro + 21], sync=rd[ro + 22], options=packed(pointer(p + 24)),
                            unit=string(pointer(p + 28))))
-    return Module(id=word(da + 8), menu=menu, flags=flags, name=string(pointer(da + 16)),
+    most = ABI_KNOBS[abi]
+    if check and (nparams > most or any(p['knob'] >= most for p in params)):
+        raise LibraryError(tr('py.lib_params', abi=abi, max=most))
+    return Module(abi=abi, id=word(da + 8), menu=menu, flags=flags, name=string(pointer(da + 16)),
                   category=string(pointer(da + 20)) or '', params=params, state=word(da + 28),
                   buffer=word(da + 32), elf=elf)
 
@@ -162,6 +206,13 @@ class Library:
     def pack(self):
         blobs, by_menu = [], [[] for _ in range(MENUS)]
         for m in self.modules:
+            if m.raw is not None:                   # not ours to write again: as the pedal had it
+                blob = bytearray(m.raw)
+                while len(blob) % 8:
+                    blob.append(0xFF)
+                by_menu[m.menu].append(len(blobs))
+                blobs.append(blob)
+                continue
             strings = bytearray()
 
             def s(text):
@@ -229,6 +280,13 @@ class Library:
             for i in range(n):
                 off, = struct.unpack_from('<I', img, lst + 4 + 4 * i)
                 size, hdr, id_, _, nparams, _, flags, _, name_at, cat_at = struct.unpack_from('<IIIiBBBBHH', img, off)
+                elf = img[off + hdr:off + size]
+                try:
+                    own, unread = describe(elf), {}
+                except LibraryError as e:           # one module this Studio cannot read: the others still count
+                    own = Module(state=0, buffer=0, abi=None)
+                    unread = dict(problem=str(e), raw=img[off:off + size])
+                    own.abi = getattr(e, 'abi', None)
                 strings = off + 24 + 24 * nparams
 
                 def s(at):
@@ -245,8 +303,7 @@ class Library:
                         unit = s(extra)
                     params.append(dict(name=s(nm), min=mn, max=mx, step=step, default=df, knob=knob,
                                        format=0 if fmt == 0xFF else fmt, sync=sync, options=options, unit=unit))
-                elf = img[off + hdr:off + size]
-                own = describe(elf)
                 lib.modules.append(Module(id=id_, menu=menu, flags=flags, name=s(name_at), category=s(cat_at) or '',
-                                          params=params, state=own.state, buffer=own.buffer, elf=elf))
+                                          params=params, state=own.state, buffer=own.buffer, abi=own.abi, elf=elf,
+                                          **unread))
         return lib

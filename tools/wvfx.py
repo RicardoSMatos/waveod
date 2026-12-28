@@ -196,21 +196,32 @@ def build(a):
     out = a.o or os.path.join(ROOT, 'out', 'fx', stem + '.elf')
     tmp = os.path.join(os.path.dirname(os.path.abspath(out)), 'build', stem)
     os.makedirs(tmp, exist_ok=True)
-    objs = []
-    for src, extra in ((a.source, ['-D' + d for d in a.define or []]), (os.path.join(SDK, 'wvfx_module.c'), ['-DWVFX_DESC=' + (a.desc or stem + '_block')]),
-                       (os.path.join(SDK, 'wvfx_rt.c'), ['-fno-builtin'])):
-        o = os.path.join(tmp, os.path.splitext(os.path.basename(src))[0] + '.o')
-        run([wvbuild.atfe('clang'), '-c', src, '-o', o] + CFLAGS + extra + os.environ.get('WVFX_CFLAGS', '').split())
-        objs.append(o)
-    linked = os.path.join(tmp, 'linked.elf')
-    run([wvbuild.atfe('ld.lld'), '-T', os.path.join(SDK, 'wvfx.ld'), '--emit-relocs', '--gc-sections', '-static',
-         '-o', linked] + objs)
-    data, sizes, nrel = convert(open(linked, 'rb').read())
+
+    def compiled(abi):
+        objs = []
+        for src, extra in ((a.source, ['-D' + d for d in a.define or []]), (os.path.join(SDK, 'wvfx_module.c'), ['-DWVFX_DESC=' + (a.desc or stem + '_block')]),
+                           (os.path.join(SDK, 'wvfx_rt.c'), ['-fno-builtin'])):
+            o = os.path.join(tmp, os.path.splitext(os.path.basename(src))[0] + '.o')
+            run([wvbuild.atfe('clang'), '-c', src, '-o', o] + CFLAGS + extra +
+                (['-DWVFX_ABI=%d' % abi] if abi > 1 else []) + os.environ.get('WVFX_CFLAGS', '').split())
+            objs.append(o)
+        linked = os.path.join(tmp, 'linked.elf')
+        run([wvbuild.atfe('ld.lld'), '-T', os.path.join(SDK, 'wvfx.ld'), '--emit-relocs', '--gc-sections', '-static',
+             '-o', linked] + objs)
+        return convert(open(linked, 'rb').read())
+    # the oldest version of the interface that holds its parameters: every firmware runs a block of version 1
+    data, sizes, nrel = compiled(1)
+    abi = wvlib.needed_abi(data)
+    if abi > 1:
+        data, sizes, nrel = compiled(abi)
     open(out, 'wb').write(data)
     d = describe(data)
     print('%s: %d bytes, %s, %d relocations; %s (%#010x, menu %d, %d parameters, state %d, buffer %d)' % (
         out, len(data), ', '.join('%s %d' % (k, v) for k, v in sizes.items()), nrel, d['name'], d['id'], d['menu'],
         len(d['params']), d['state'], d['buffer']))
+    if abi > 1:
+        print('abi %d (more than %d parameters or knob words): needs a waveod of editor protocol %d or later' % (
+            abi, wvlib.ABI_KNOBS[abi - 1], wvlib.ABI_PROTOCOL[abi]))
 
 
 # ---------------------------------------------------------------- a new block's source
@@ -365,8 +376,11 @@ def show(a):
         sys.exit('%s: %s' % (a.lib, e))
     print('%s: %d modules' % (a.lib, len(library)))
     for m in library:
-        own = wvlib.describe(m.elf)
-        note = '' if (own.id, own.name) == (m.id, m.name) else '  (the module: %#010x %s)' % (own.id, own.name)
+        if m.problem:                               # another ABI, or damaged: only its entry is known
+            note = '  (%s)' % m.problem
+        else:
+            own = wvlib.describe(m.elf)
+            note = '' if (own.id, own.name) == (m.id, m.name) else '  (the module: %#010x %s)' % (own.id, own.name)
         print('  %-4s %#010x  %-20s %d parameters, module %d bytes%s' % (wvlib.MENU_TAGS[m.menu], m.id, m.name,
                                                                       len(m.params), len(m.elf), note))
 

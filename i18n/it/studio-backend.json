@@ -248,6 +248,8 @@
   "studio.py.lib_reloc": "puntatore a {addr} senza rilocazione",
   "studio.py.lib_not_block": "non è un blocco waveod (manca l'intestazione \"WVFX\")",
   "studio.py.lib_abi": "descrittore di un'altra versione (abi {abi})",
+  "studio.py.lib_fw_old": "{name} richiede un waveod più recente sul pedale (protocollo {need}, questo ha il {have}): aggiorna prima il firmware",
+  "studio.py.lib_params": "il blocco usa più parametri o parole di knob di quanti ne permetta la sua versione (abi {abi}: fino a {max})",
   "studio.py.lib_bad_id": "l'id {id} non è un id waveod per il menu {menu}",
   "studio.py.lib_not_lib": "non è una libreria waveod",
   "studio.py.lib_crc": "libreria danneggiata (CRC)",

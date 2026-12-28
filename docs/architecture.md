@@ -113,6 +113,10 @@ Protocol 24 is for editing the sound from the Studio:
   the protocol number stays.
 - The Studio's Compare (`studio/waveod_studio/compare.py`) needs nothing new: it reads both presets (get and describe,
   the edited one included) and pairs their blocks by effect in signal order.
+- Protocol 31: a block may have 32 parameters ([blocks.md](blocks.md#more-than-15-parameters)), so describe and
+  `0x1F000016` no longer always fit in one answer. The request takes a second word, where to start (a chain position,
+  a parameter), and the answer ends with one byte, where to go on from (0 = that is all). An older Studio asks without
+  the word, gets the first part and does not read the byte.
 
 **Reading the flash from a PC** (for analysis): in the same group,
 `0x1F000000` {u32 offset, u32 length ≤ 0x2000} answers {offset, length, the bytes} from anywhere in the 8 MB
@@ -155,7 +159,7 @@ the factory IRs and presets, never the bootloader, and only while the flash chip
 - **Favorites** (`fw/wv_favorite.c`, `model/favorites.c`, `rig_favorite_of` / `rig_favorite_apply` in
   `model/rig.c`): up to 128 blocks saved by name, one record each in the same store (type `WVS_MAP`, keys 64-191, so
   older firmware keeps them). The format is chunks like the presets': NAME, MODEL (menu, index, id), KNOBS (up to 32
-  words, more than a slot's 15 today) and NAMES (the parameter on each knob word). Applying finds the model by its
+  words, as many as the slot stores) and NAMES (the parameter on each knob word). Applying finds the model by its
   id, puts it into a block or an empty cell, then sets each parameter from the word saved under its name (the same
   place first), so values survive a model whose knobs moved; they go to the preset, not to scene parameters. A
   favorite marked FAV_DEFAULT (one per model) is where `rig_place` / `rig_replace` / `rig_insert` start a model from

@@ -40,7 +40,7 @@ static void load_block(struct chain_slot *s, int i, const struct wvfx_desc *d, c
         s->status = MODULE_NO_MEMORY;
         return;
     }
-    struct wvfx_env env = { WVFX_ABI, (float)AUDIO_RATE, AUDIO_FRAMES, (uint8_t)i, 0, 0, 0 };
+    struct wvfx_env env = { d->abi, (float)AUDIO_RATE, AUDIO_FRAMES, (uint8_t)i, 0, 0, 0 };
     if (catalog_is_special(s->menu)) {
         uint32_t off = catalog_data(cat, s->menu, s->index), size = s->menu == MENU_CLONE ? CLONE_BYTES : IR_BYTES;
         env.data = off ? flash_ptr(off, size) : 0;
@@ -107,7 +107,7 @@ static void load_module(struct chain *c, int i, const uint8_t *elf, uint32_t elf
     if (s->mod.desc) {                      /* a block of waveod's built as a module */
 #ifndef WAVEOD_HOST                         /* the simulator cannot run its ARM code: it stays silent there */
         const struct wvfx_desc *d = (const struct wvfx_desc *)(uintptr_t)s->mod.desc;
-        if (d->magic != WVFX_MAGIC || d->abi != WVFX_ABI || !d->init || !d->process ||
+        if (d->magic != WVFX_MAGIC || d->abi < 1 || d->abi > WVFX_ABI_LAST || !d->init || !d->process ||
             !pool_ptr((uint32_t)(uintptr_t)d->process & ~1u, 2) || !pool_ptr((uint32_t)(uintptr_t)d->init & ~1u, 2)) {
             s->status = MODULE_BAD_HEADER;
             return;

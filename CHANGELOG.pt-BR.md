@@ -4,6 +4,17 @@ As versões do waveod (versionamento semântico). A versão em inglês, CHANGELO
 
 ## Unreleased
 
+- Um módulo de efeito pode ter até 32 parâmetros (eram 15). O waveod Studio mostra, edita e mede todos, e eles
+  funcionam com cenas, pedais, MIDI, moduladores e favoritos como os outros. Os presets que você já tem abrem e soam
+  como antes, e os módulos que você já tem funcionam como estão.
+  Um módulo com mais de 15 parâmetros precisa deste firmware e deste waveod Studio: em um firmware mais antigo, o
+  Studio pede a atualização em vez de instalar, e um preset que o usa, aberto e salvo ali, perde os valores depois do
+  15º. Veja [Effect blocks](docs/blocks.md#more-than-15-parameters) (em inglês).
+
+- waveod Studio, Efeitos: um módulo do pedal feito para uma versão mais nova do formato de módulos não esconde mais os
+  outros. Ele aparece na lista com o motivo, pode ser removido e fica como está quando outros módulos são instalados ou
+  removidos.
+
 - Os ajustes têm um layout novo: os grupos numa coluna à esquerda e os ajustes do grupo selecionado numa lista ao lado,
   um por linha, com o nome e o valor inteiros, no lugar dos cartões grandes em duas páginas com três ajustes de cada
   vez. Não é preciso apertar nada para ver o resto: o **knob MENU** percorre todos os ajustes e passa para o grupo

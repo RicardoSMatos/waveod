@@ -100,6 +100,7 @@ int main(int argc, char **argv)
         test_wvpresets();
         test_scenes();
         test_favorites_rig();
+        test_params32_rig();
         test_controls();
         test_autocab();
         test_latency();

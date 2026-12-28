@@ -5,10 +5,11 @@
  *                                                           in order from 0, into RAM (never the flash)
  *   0x1F00001C bench    {u32 source (0 the catalog, 1 the ELF sent), i32 menu, i32 index, u32 blocks (1..2000),
  *                        u32 skip, u32 flags (1 cold cache, 2 bypassed), f32 level, u32 seed, u32 bpm,
- *                        f32 knobs[15] (NaN: the catalog item's default)}
+ *                        f32 knobs[15] (NaN: the catalog item's default); protocol 31: or f32 knobs[32]}
  *                    -> {i32 status, u32 load cycles, u32 overhead, u32 blocks, u32 min, median, p99, max,
  *                        f32 mean, u32 CRC, f32 peak, u32 pool bytes[4] (code, constants, state, buffers),
- *                        u32 core Hz, u32 0, f32 knobs[15] (what the slot got), u32 cycles[blocks]}
+ *                        u32 core Hz, u32 0, f32 knobs[15] (what the slot got; as many as were asked with),
+ *                        u32 cycles[blocks]}
  *   0x1F00001D profile  {u32 reset}                     -> {u32 core Hz, f32 block ms, f32 worst ms, u32 audio
  *                                                          blocks, u32 n, per used slot in chain order {u8 slot,
  *                                                          i8 menu, u16 0, u32 id, u32 blocks, u32 mean, u32 max,
@@ -35,8 +36,8 @@
 #include <string.h>
 #include "platform/sdram_code.h"           /* main-loop code: SDRAM, not ITCM */
 
-#define BENCH_HEAD (68 + 4 * PRESET_KNOBS)
-static uint8_t out[BENCH_HEAD + 4 * BENCH_MAX_BLOCKS] SDRAM_BSS;
+#define BENCH_HEAD(knobs) (68u + 4u * (unsigned)(knobs))
+static uint8_t out[BENCH_HEAD(PRESET_KNOBS) + 4 * BENCH_MAX_BLOCKS] SDRAM_BSS;
 
 static void w32(unsigned at, uint32_t v)
 {
@@ -74,10 +75,12 @@ static void elf_write(const struct msg *m)
 static void run(const struct msg *m)
 {
     struct bench_result r;
-    if (m->len < 8 + 4 * (9 + PRESET_KNOBS)) {
-        memset(out, 0, BENCH_HEAD);
+    int knobs = m->len >= 8 + 4 * (9 + PRESET_KNOBS) ? PRESET_KNOBS : PRESET_KNOBS_V1;
+    unsigned head = BENCH_HEAD(knobs);
+    if (m->len < 8 + 4 * (9 + PRESET_KNOBS_V1)) {
+        memset(out, 0, head);
         w32(0, (uint32_t)BENCH_BAD_REQUEST);
-        reply(m->cmd, out, BENCH_HEAD);
+        reply(m->cmd, out, head);
         return;
     }
     struct bench_request rq = {
@@ -86,7 +89,7 @@ static void run(const struct msg *m)
         .seed = msg_word(m, 9), .bpm = (uint16_t)msg_word(m, 10),
     };
     for (int k = 0; k < PRESET_KNOBS; k++)
-        rq.knobs[k] = f32(msg_word(m, 11 + k));
+        rq.knobs[k] = f32(k < knobs ? msg_word(m, 11 + k) : 0x7fc00000u);       /* not told: NaN, the default */
     bench_run(&rq, &srv.rig->cat, &srv.rig->chain, plat_core_hz(), &r);
     uint32_t words[] = { (uint32_t)r.status, r.load_cycles, r.overhead, r.blocks, r.min, r.median, r.p99, r.max,
                          u32(r.mean), r.crc, u32(r.peak), r.pool_used[0], r.pool_used[1], r.pool_used[2],
@@ -94,11 +97,11 @@ static void run(const struct msg *m)
     for (unsigned i = 0; i < sizeof words / sizeof words[0]; i++)
         w32(4 * i, words[i]);
     w32(64, 0);
-    for (int k = 0; k < PRESET_KNOBS; k++)
+    for (int k = 0; k < knobs; k++)
         w32(68 + 4 * (unsigned)k, u32(r.knobs[k]));
     for (uint32_t b = 0; b < r.blocks; b++)
-        w32(BENCH_HEAD + 4 * b, r.cycles[b]);
-    reply(m->cmd, out, BENCH_HEAD + 4 * r.blocks);
+        w32(head + 4 * b, r.cycles[b]);
+    reply(m->cmd, out, head + 4 * r.blocks);
 }
 
 static void profile(const struct msg *m)

@@ -4,6 +4,17 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 ## Unreleased
 
+- An effect module can have up to 32 parameters (it was 15). waveod Studio shows, edits and measures them all, and they
+  work with scenes, pedals, MIDI, modulators and favorites like the others. The presets you have open and sound as they
+  did, and the modules you have run as they are.
+  A module with more than 15 parameters needs this firmware and this waveod Studio: on an older firmware the Studio
+  asks for the update instead of installing it, and a preset that uses it, opened and saved there, loses the values
+  past the 15th. See [Effect blocks](docs/blocks.md#more-than-15-parameters).
+
+- waveod Studio, Effects: a module on the pedal made for a newer version of the module format no longer hides the
+  others. It is listed with the reason and can be removed, and stays as it is when other modules are installed or
+  removed.
+
 - Settings has a new layout: the groups in a column at the left and the selected one's settings in a list beside it,
   one per row with its name and value in full, in place of large group cards on two pages with three settings at a
   time. Nothing has to be pushed to see the rest: the **MENU knob** walks through every setting, on into the next

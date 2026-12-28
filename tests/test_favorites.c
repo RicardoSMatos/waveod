@@ -124,7 +124,7 @@ void test_favorites_rig(void)
     rig_param(&r, slot, 1, &p1);
     want0 = p0.value;
     want1 = p1.value;
-    CHECK(rig_favorite_of(&r, slot, "MEU BLOCO", &f) == 0 && f.id == r.preset.slot[slot].id && f.n == PRESET_KNOBS &&
+    CHECK(rig_favorite_of(&r, slot, "MEU BLOCO", &f) == 0 && f.id == r.preset.slot[slot].id && f.n == PRESET_KNOBS_V1 &&
           f.knob_name[p0.def.idx][0], "saved: model, %d knob words, names (%s)", f.n, f.knob_name[p0.def.idx]);
 
     rig_param_set(&r, slot, 0, p0.def.max);
