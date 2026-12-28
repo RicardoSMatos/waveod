@@ -57,8 +57,9 @@ struct wvfx_desc {
   - `status` (a block with the flag `WVFX_STATUS`) runs in the main loop when the block's editor asks
     (`chain_status`, `engine/chain_status.h`): what the block shows of itself as it runs, up to `size` bytes, in a
     form the block and its editor share in a header. It copies what `process` keeps anyway, so the block pays
-    nothing for it while it plays. The ABI number did not change for it: a module built before has no flag and its
-    descriptor is not read past `poll`; a firmware of before reads neither the flag nor the field.
+    nothing for it while it plays. It does not make a module ABI 2 (below): a module built before has no flag and
+    its descriptor is not read past `poll`; a firmware of before reads neither the flag nor the field, and plays the
+    block all the same.
 - **Ids**: `0x57MMnnnn` never collides with the original's or the research builds' ids. A preset keeps the id;
   the original firmware falls back to the menu's first effect for it, as for any unknown id.
 - **Engine blocks** (`WVFX_ENGINE`): a built-in that runs the items of a menu of the original's (Cab, User IR)
@@ -82,6 +83,8 @@ A slot of the original's has 15 knob words. waveod's have 32 (`PRESET_KNOBS`), a
   build` picks it: 1 when that is enough, else it builds the block as 2 and says so. A block has nothing to
   declare (`WVFX_KNOBS` is the number of words it may read); only a built-in, which that tool does not build, defines
   `WVFX_ABI` 2 before the include when it needs it.
+  A module that carries its own editor will be 2 as well, however many parameters it has ("Which version a module is",
+  below).
 - **In a preset** (`fw/wv_preset.c`) each block is stored with the number of words it has: 15 as ever, more only for
   an effect with a parameter past them, so the presets without one are the same bytes as before.
 - **A preset stored with fewer words than the effect has parameters** (by an older firmware, or before the effect got
@@ -94,6 +97,27 @@ A slot of the original's has 15 knob words. waveod's have 32 (`PRESET_KNOBS`), a
 The most a preset takes, twelve blocks of 32 words and everything else full, is 3888 bytes (`WVP_MAX`), within one
 record of the store (4048). `tests/wide_block.c` is a block of 32 parameters for `tools/check_params32.py FW.bin`, which
 installs and plays it in the emulator.
+
+## Which version a module is
+
+ABI 2 is for a module that needs something ABI 1 does not have, and there are two such things. An editor is never
+required: a block without one is edited on the edit screen, whatever its version.
+
+| The module | ABI | On the pedal |
+|---|---|---|
+| up to 15 parameters, no editor of its own | 1 | the edit screen |
+| more than 15 parameters, no editor of its own | 2 | the edit screen, with more pages |
+| any number of parameters, its own editor in the module | 2 | its editor, and the edit screen as ever |
+
+- **Not a reason for 2:** a status (`WVFX_STATUS`), or an editor that is in the firmware (`ui/editors/`, below). Studio
+  Comp has both and is ABI 1, so an older firmware plays it, without the editor.
+- **Not built yet:** the last row is the rule for when a module can carry its editor. Today every editor is part of the
+  firmware, the descriptor has no field for one, and `tools/wvfx.py build` looks at the parameters alone.
+- **What it will need:** a flag in the descriptor that says the module has an editor, as `WVFX_STATUS` does for the
+  status (without it nothing past the fields known is read); `tools/wvfx.py build` choosing 2 for it; and an editor
+  protocol number of its own, above 31. A firmware of protocol 31 takes any module of ABI 2 but knows no editor in
+  one: it would play the block and show the edit screen, and waveod Studio needs the number to say that the firmware
+  can be updated.
 
 ## Where the effects come from (`fw/catalog.c`)
 
@@ -463,6 +487,8 @@ editor: the edit screen then has a pill for it.
     editor of a part of its block's parameters (the microphones) is opened by MENU on their rows too.
   - those given to the build from outside the tree, each for a block by its id (`struct wvui_entry`). They are
     opened from the pill only.
+  An editor inside its block's module is not possible yet; such a module will be ABI 2 ("Which version a module is",
+  above).
 - **The first one:** the microphones of a Cab / User IR block (`ui/editors/mic_editor.c`, docs/cab.md).
 - **Poly Synth's** (`ui/editors/poly_synth_editor.c`), for the block with its models (fifteen parameters: a Poly
   Synth with fewer has no editor). The block has one list of knobs for nine models and each model reads them its

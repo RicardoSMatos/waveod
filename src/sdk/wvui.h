@@ -3,9 +3,10 @@
  *
  * An editor is drawn with the pedal's own pieces and knows nothing of what draws them: it gets a table of functions
  * (struct wvui) and calls nothing else of the firmware's UI. Like sdk/wvfx.h this header depends on nothing, so that
- * an editor's source could one day be built into its block's module; today every editor is built into the firmware
- * (ui/block_ui.c has their list, ui/editors/ their sources) and still takes from it what is not the UI: its texts
- * in the player's language, its block's maths, the C library.
+ * an editor's source could one day be built into its block's module (which will then be WVFX_ABI 2: docs/blocks.md,
+ * "Which version a module is"); today every editor is built into the firmware (ui/block_ui.c has their list,
+ * ui/editors/ their sources) and still takes from it what is not the UI: its texts in the player's language, its
+ * block's maths, the C library.
  *
  * The screen: the top bar (the editor gives its title), the editor's area of WVUI_W x WVUI_H under it, and the dock
  * with what knobs 1-3 turn. An editor that is one more view of the edit screen keeps that screen's line of buttons
