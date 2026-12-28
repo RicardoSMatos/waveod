@@ -85,7 +85,7 @@ class Studio {
   rail = $state(false);               // the chain screen's list of presets at the left: hidden until shown (kept in the preferences)
   toast = $state<{ text: string; kind: 'info' | 'error'; at: number; action?: { label: string; run: () => void } } | null>(null);
   dragging = $state(false);           // a knob is held: the poll leaves the parameters alone
-  editorSize = $state(1.5);           // a block's own editor: times the pedal's screen (EDITOR_SIZES), kept
+  editorSize = $state(1.25);          // a block's own editor: times the pedal's screen (EDITOR_SIZES), kept
   // the presets screen
   picked = $state<number | null>(null);                   // the preset shown in the details
   details = $state<Record<number, PresetDetail>>({});     // stored presets read so far
