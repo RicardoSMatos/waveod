@@ -315,7 +315,7 @@ static int take_status(struct synth_ui *s, const struct wvui *ui)
     uint8_t held[POLY_SYNTH_VOICES];
     int16_t x = 0;
     int n = 0;
-    const int got = ui->size > offsetof(struct wvui, status) && ui->status ? ui->status(&st, sizeof st) : 0;
+    const int got = ui->status(&st, sizeof st);
     const int live = got >= (int)sizeof st && st.version == POLY_SYNTH_STATUS;
     if (live) {
         /* 20 log10: 8.6859 ln */
@@ -806,5 +806,6 @@ static int input(void *state, const struct wvui *ui, const struct wvui_input *in
 }
 
 const struct wvui_editor poly_synth_editor = {
-    WVUI_ABI, sizeof(struct synth_ui), WVUI_PILLS, create, 0, refresh, input, live,
+    WVUI_EDITOR, .state_size = sizeof(struct synth_ui), .flags = WVUI_PILLS,
+    .create = create, .refresh = refresh, .input = input, .live = live,
 };

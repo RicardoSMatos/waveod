@@ -320,5 +320,6 @@ static void live(void *state, const struct wvui *ui)
 }
 
 const struct wvui_editor delay_editor = {
-    WVUI_ABI, sizeof(struct echo_ui), WVUI_PILLS, create, open, refresh, input, live,
+    WVUI_EDITOR, .state_size = sizeof(struct echo_ui), .flags = WVUI_PILLS,
+    .create = create, .open = open, .refresh = refresh, .input = input, .live = live,
 };

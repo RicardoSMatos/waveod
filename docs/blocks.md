@@ -455,13 +455,31 @@ A block shows its parameters on the edit screen, three to a row. A block can als
 editor: the edit screen then has a pill for it.
 
 - **What an editor is:** four functions (`struct wvui_editor`: `create`, `open`, `refresh`, `input`) and an
-  optional fifth (`live`), its flags and the size of its state. It has no statics that change; the firmware keeps
-  the state and zeroes it when the editor is opened on another block.
+  optional fifth (`live`), its flags and the size of its state, after what it was built with (`WVUI_EDITOR`: the
+  ABI, its own size, how much of the table). It has no statics that change; the firmware keeps the state and zeroes
+  it when the editor is opened on another block.
 - **What it draws with:** a table of functions the firmware hands it (`struct wvui`), and nothing else of the
   firmware's UI: boxes and texts (placed, shown or not, ringed), a draw function and a touch function on a box
   (discs, lines, a curve, a word, a filled box), the dock's three cells, the top bar's title, and the block's
   parameters by their place in the block's own list. Colours are roles of the theme, positions are pixels of the
-  editor's area. The table only grows, at its end.
+  editor's area.
+- **An editor and a firmware built at different times** (the top of `sdk/wvui.h`; `tests/test_wvui.c` holds it in
+  place). Every editor is built with the firmware today, so nothing of this is tried by a real one yet; it is the
+  part that cannot be put right once an editor comes in a module:
+  - The table only grows, at its end: thirty functions today, none taken out, none moved. An editor says how much
+    of the table it was built for and a firmware with a shorter one does not run it (`ui/editors/editors.h`'s
+    `editor_runs`, for the firmware's own list and the one from outside the tree alike): the block is then edited
+    with its rows, as one without an editor. So an editor calls what it was built for without looking.
+  - An editor grows the same way: a function of its own that comes later goes at the end of `struct wvui_editor`
+    and is read only from an editor whose size reaches it.
+  - The structs the two hand each other (a parameter, an input, a touch) stay as they are. What is new comes as a
+    new function, never as a new field.
+  - A value one side does not know is harmless: to the firmware a later colour's role is the ground, a font the
+    body's, a corner a card's, a look the value and its bar; an editor answers 0 to an input it does not know.
+- **What stays for one editor only**, and why it stays: the top bar's `title` is the only way a screen without the
+  pills names itself; `dock` is a cell that is not one parameter (the microphones' knobs are mic A's or mic B's)
+  and `nudge` is how its editor turns it; `font` and `place` change a thing made in `create` as `colour` and `text`
+  do. `dock_param` is `dock_param_as` with nothing of the editor's, and the only one with the options side by side.
 - **Two kinds of screen:**
   - *A screen of its own* (the microphones): the whole 480 x 168 between the top bar and the dock, its own title,
     and the dock in the editor's words (`dock`), which the editor turns itself.

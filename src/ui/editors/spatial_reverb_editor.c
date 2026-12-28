@@ -387,5 +387,6 @@ static int input(void *state, const struct wvui *ui, const struct wvui_input *in
 }
 
 const struct wvui_editor spatial_reverb_editor = {
-    WVUI_ABI, sizeof(struct room_ui), WVUI_PILLS, create, open, refresh, input, 0,
+    WVUI_EDITOR, .state_size = sizeof(struct room_ui), .flags = WVUI_PILLS,
+    .create = create, .open = open, .refresh = refresh, .input = input,
 };

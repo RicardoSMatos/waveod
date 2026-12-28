@@ -13,7 +13,19 @@
  * over a lower area (WVUI_PILLS). Every position is in pixels from the top left of the area, or of the thing a
  * draw or a touch function belongs to. One editor shows at a time, so the table's functions take no handle of it.
  *
- * The table only grows: new functions go at its end and `size` tells an editor how far the table it was given goes.
+ * What an editor and a firmware built at different times can count on:
+ *
+ *   - The table only grows: new functions go at its end, none is taken out or changes what it does. An editor says
+ *     how much of the table it was built for (struct wvui_editor's `table`) and a firmware whose table is shorter
+ *     does not run it: the block is then edited with its rows, as a block without an editor. Every function of the
+ *     table an editor was built for is there, so an editor never looks at the table's size itself.
+ *   - An editor only grows too: a new function of its own goes at the end of struct wvui_editor, and a firmware
+ *     reads it only from an editor whose `size` reaches it.
+ *   - The structs the two hand each other (wvui_param, wvui_input, wvui_touch) stay as they are, field for field:
+ *     what is new comes as a new function, never as a new field.
+ *   - A value one side does not know is harmless. To a firmware, a colour's role of a later header is the ground, a
+ *     font the body's, a corner a card's, a look the value and its bar. An editor answers 0 to an input it does
+ *     not know and does nothing on a touch it does not know.
  */
 #pragma once
 
@@ -96,17 +108,36 @@ struct wvui {
     uint32_t size;                              /* bytes of this table */
 
     /* ---- the block's parameters. param: 0 = there is one. set: to a value, in its range and steps; nudge: by
-       steps. Both are edits like a knob's on the edit screen (scenes, the preset marked as changed). */
+       steps, as a knob's turn moves it (an input's delta or fast). Both are edits like a knob's on the edit screen
+       (scenes, the preset marked as changed). */
     int (*param)(int i, struct wvui_param *out);
     void (*set)(int i, float value);
     void (*nudge)(int i, int steps);
 
-    /* ---- the screen. title: the top bar's (note 0 = the block's name under it). changed: what the editor keeps
-       of its own changed, refresh is called. dock: what knob `cell` (0..2) turns, in the editor's words, the bar at
-       frac 0..1 (< 0: none); the editor turns it (input). */
+    /* ---- the screen. title: the top bar's, for an editor without WVUI_PILLS (note 0 = the block's name under
+       it). changed: what the editor keeps of its own changed, refresh is called. */
     void (*title)(const char *title, const char *note);
     void (*changed)(void);
+
+    /* ---- the dock: what knob `cell` (0..2) turns, three ways.
+       dock: something of the editor's own, in its words, the bar at frac 0..1 (< 0: none); the editor turns it
+       (input). For what is not one parameter: a choice of the editor's, a parameter picked by what is chosen.
+       dock_param: the block's parameter i, as the edit screen shows one: its name, its value, what moves it (a
+       pedal, a scene...). The firmware does the rest: the knob turns it (a turn the editor's input did not use), a
+       drag on the card too, a hold or EXP asks what controls it. look: enum wvui_look. note: 0, or why the
+       parameter does nothing as things are ("Needs Power"): shown in grey with the note. i < 0: the knob turns
+       nothing, an empty card.
+       dock_param_as: dock_param in the editor's words, for a block whose parameter is not always what its name
+       says (a knob that is another thing in another mode of the block). The knob, the drag, the hold and EXP are
+       the firmware's as with dock_param. label: its name here (0 = the parameter's); value: what it comes to (0 =
+       the value as the pedal shows it); note: 0, or a word at the right of the name ("min 8 ms"), which what moves
+       the parameter (a pedal, a scene) takes the place of; steps: 0 = the bar at the value's place in its range, n
+       = a bar of n parts with part `at` lit (a parameter of a few named values); dead: it does nothing as things
+       are, shown in grey and the note says why. */
     void (*dock)(int cell, const char *label, const char *value, float frac);
+    void (*dock_param)(int cell, int i, int look, const char *note);
+    void (*dock_param_as)(int cell, int i, const char *label, const char *value, const char *note, int steps,
+                          int at, int dead);
 
     /* ---- things (parent 0 = the editor's area). Made in create, changed in refresh; a change that changes
        nothing costs nothing. A text w wide (w > 0) is one line, cut with dots; at x WVUI_CENTER it is centred. */
@@ -129,45 +160,24 @@ struct wvui {
 
     /* ---- drawing, inside a draw function only. disc: fill and edge (WVUI_C_NONE = without). line: w wide with
        round ends. curve: n heights joined by a line, spread over `width` from x. word: a text centred in the w
-       pixels from x, its top at y. */
+       pixels from x, its top at y. fill: a filled box with round corners (radius 0: square). columns: a trace of
+       something measured over time, n columns side by side from x, each `w` wide and v[i] pixels high (0: none),
+       standing on the line y (down 0) or hanging from it (down 1). */
     void (*disc)(wvui_gfx *g, int cx, int cy, int r, uint32_t fill, uint32_t edge, int edge_w);
     void (*line)(wvui_gfx *g, int x1, int y1, int x2, int y2, int w, uint32_t colour);
     void (*curve)(wvui_gfx *g, int x, const int16_t *y, int n, int width, int w, uint32_t colour);
     void (*word)(wvui_gfx *g, int x, int y, int w, const char *text, int font, uint32_t colour);
-
-    /* ---- the dock's cell for parameter i, as the edit screen shows one: its name, its value, what moves it (a
-       pedal, a scene...). The firmware does the rest: the knob turns it (a turn the editor's input did not use), a
-       drag on the card too, a hold or EXP asks what controls it. look: enum wvui_look. note: 0, or why the
-       parameter does nothing as things are ("Needs Power"): shown in grey with the note. i < 0: the knob turns
-       nothing, an empty card. */
-    void (*dock_param)(int cell, int i, int look, const char *note);
-
-    /* ---- drawing, inside a draw function only: a filled box with round corners (radius 0: square). */
     void (*fill)(wvui_gfx *g, int x, int y, int w, int h, int radius, uint32_t colour);
-
-    /* ---- dock_param in the editor's words, for a block whose parameter is not always what its name says (a knob
-       that is another thing in another mode of the block). The knob, the drag, the hold and EXP are the firmware's
-       as with dock_param. label: its name here (0 = the parameter's); value: what it comes to (0 = the value as
-       the pedal shows it); note: 0, or a word at the right of the name ("min 8 ms"), which what moves the
-       parameter (a pedal, a scene) takes the place of; steps: 0 = the bar at the value's place in its range, n =
-       a bar of n parts with part `at` lit (a parameter of a few named values); dead: it does nothing as things
-       are, shown in grey and the note says why. */
-    void (*dock_param_as)(int cell, int i, const char *label, const char *value, const char *note, int steps,
-                          int at, int dead);
-
-    /* ---- what the block shows of itself as it runs (sdk/wvfx.h: a block's status), for an editor's `live`: up to
-       `size` bytes into out; how many, 0 = it gives none (a block built without one, a slot that does not run).
-       What the bytes are is between the block and its editor. */
-    int (*status)(void *out, int size);
-
-    /* ---- drawing, inside a draw function only: a trace of something measured over time. n columns side by side
-       from x, each `w` wide and v[i] pixels high (0: none), standing on the line y (down 0) or hanging from it
-       (down 1). */
     void (*columns)(wvui_gfx *g, int x, int y, const uint8_t *v, int n, int w, int down, uint32_t colour);
 
-    /* ---- the tempo the blocks follow, in beats a minute (40..300): the preset's, or the pedal's own when that is
-       on. A block is told it as the ms of a beat, 60000 / tempo whole. It changes with nothing told to the editor
-       (a tap, a clock): one that draws it looks again in its `live`. */
+    /* ---- the block as it runs, for an editor's `live`.
+       status: what the block shows of itself (sdk/wvfx.h: a block's status): up to `size` bytes into out; how
+       many, 0 = it gives none (a block built without one, a slot that does not run). What the bytes are is between
+       the block and its editor.
+       tempo: the tempo the blocks follow, in beats a minute (40..300): the preset's, or the pedal's own when that
+       is on. A block is told it as the ms of a beat, 60000 / tempo whole. It changes with nothing told to the
+       editor (a tap, a clock): one that draws it looks again in its `live`. */
+    int (*status)(void *out, int size);
     int (*tempo)(void);
 };
 
@@ -181,6 +191,8 @@ enum wvui_look {
  * An editor. Its state is `state_size` bytes the firmware keeps for it, zeroed when the editor is opened on another
  * block: no statics of its own that change, like a block.
  *
+ *   abi, size, table   what it was built with: WVUI_EDITOR says the three. A firmware runs an editor of its own
+ *            WVUI_ABI whose `table` is no more than its own table's size (the top of this file).
  *   flags    WVUI_PILLS: the edit screen's line of buttons stays over the area (on / off, the effect, the star,
  *            the editor's own button lit: a tap on it or EXIT goes back to the rows, Spectrum), and its title in
  *            the top bar; the area is WVUI_PILLS_H lower. EFX and CTRL do what they do on the edit screen unless
@@ -194,11 +206,20 @@ enum wvui_look {
  *   input    a control; 1 = used.
  *   live     optional: called about twenty times a second while the editor shows, for what moves on its own (the
  *            block's status). It is not a refresh: it looks, and draws only what is no longer as it drew it.
+ *
+ * Written with its fields named:
+ *
+ *     const struct wvui_editor my_editor = {
+ *         WVUI_EDITOR, .state_size = sizeof(struct my_ui), .flags = WVUI_PILLS,
+ *         .create = create, .refresh = refresh, .input = input,
+ *     };
  */
 #define WVUI_PILLS 1u
 
 struct wvui_editor {
     uint32_t abi;                               /* WVUI_ABI */
+    uint32_t size;                              /* bytes of this struct, as the editor was built */
+    uint32_t table;                             /* bytes of the table (struct wvui) it was built for */
     uint32_t state_size;
     uint32_t flags;
     void (*create)(void *state, const struct wvui *ui, int w, int h);
@@ -207,6 +228,8 @@ struct wvui_editor {
     int (*input)(void *state, const struct wvui *ui, const struct wvui_input *in);
     void (*live)(void *state, const struct wvui *ui);
 };
+
+#define WVUI_EDITOR .abi = WVUI_ABI, .size = sizeof(struct wvui_editor), .table = sizeof(struct wvui)
 
 /*
  * An editor and its block, by the block's id (sdk/wvfx.h): how the firmware knows an editor that is not in its own

@@ -3,7 +3,8 @@
  * functions it is drawn with, which is all an editor sees of the firmware's UI.
  *
  * The editors: the firmware's own (editors[], ui/editors/) and those the build was given from outside the tree
- * (entries[]: struct wvui_entry, by the block's id; CMakeLists.txt's WAVEOD_EDITORS).
+ * (entries[]: struct wvui_entry, by the block's id; CMakeLists.txt's WAVEOD_EDITORS). One built for more of the
+ * table than this firmware has is not run (editors.h's editor_runs): its block is edited with its rows.
  *
  * The screen: the top bar with the editor's title and the scene, the editor's area, the dock. An editor with
  * WVUI_PILLS is one more view of the edit screen: that screen's title and its line of pills (widgets/edit_bar.h)
@@ -211,7 +212,7 @@ static int find(const struct ui_ctx *ui, int slot, struct found *out)
         return 0;
     for (unsigned i = 0; i < sizeof editors / sizeof editors[0]; i++) {
         int k = editors[i].first(ui->rig, slot);
-        if (k >= 0) {
+        if (k >= 0 && editor_runs(editors[i].editor, table.size)) {
             *out = (struct found){ editors[i].editor, T(editors[i].pill), editors[i].hint ? T(editors[i].hint) : 0, k,
                                    editors[i].count };
             return 1;
@@ -220,7 +221,7 @@ static int find(const struct ui_ctx *ui, int slot, struct found *out)
     if (!entries[0] || rig_slot_item(ui->rig, slot, &item) != 0)
         return 0;
     for (int i = 0; entries[i]; i++)
-        if (entries[i]->id == item.id && entries[i]->editor->abi == WVUI_ABI) {
+        if (entries[i]->id == item.id && editor_runs(entries[i]->editor, table.size)) {
             *out = (struct found){ entries[i]->editor, entries[i]->name, 0, 0, item.nparams };
             return 1;
         }
@@ -291,6 +292,7 @@ static int t_param(int i, struct wvui_param *out)
     out->max = p.def.max;
     out->step = p.def.step;
     out->frac = ui_param_frac(&p);
+    _Static_assert(sizeof out->text == sizeof p.text, "an editor gets the whole of the text, its end with it");
     memcpy(out->text, p.text, sizeof out->text);
     return 0;
 }
@@ -782,6 +784,8 @@ static const struct wvui table = {
     .title = t_title,
     .changed = t_changed,
     .dock = t_dock,
+    .dock_param = t_dock_param,
+    .dock_param_as = t_dock_param_as,
     .box = t_box,
     .label = t_label,
     .text = t_text,
@@ -800,11 +804,9 @@ static const struct wvui table = {
     .line = t_line,
     .curve = t_curve,
     .word = t_word,
-    .dock_param = t_dock_param,
     .fill = t_fill,
-    .dock_param_as = t_dock_param_as,
-    .status = t_status,
     .columns = t_columns,
+    .status = t_status,
     .tempo = t_tempo,
 };
 

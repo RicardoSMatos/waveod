@@ -80,6 +80,7 @@ void test_poly_read(void);
 void test_status(void);
 void test_studio_comp(void);
 void test_gate_sc(void);
+void test_wvui(void);
 void test_spatial_reverb(void);
 void test_graphic_eq(void);
 void test_delay_echoes(void);

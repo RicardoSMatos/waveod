@@ -4,6 +4,16 @@
 #pragma once
 
 #include "sdk/wvui.h"
+#include <stddef.h>
+
+/* Does a firmware whose table is `table` bytes run this editor (sdk/wvui.h, "What an editor and a firmware built
+   at different times can count on")? Its ABI, no more of the table than there is, and the functions every editor
+   has (one that comes after `live` in a later header is read only from an editor whose size reaches it). */
+static inline __attribute__((always_inline)) int editor_runs(const struct wvui_editor *e, uint32_t table)
+{
+    return e->abi == WVUI_ABI && e->size >= offsetof(struct wvui_editor, live) + sizeof e->live &&
+           e->table >= sizeof(uint32_t) && e->table <= table && e->create && e->refresh && e->input;
+}
 
 extern const struct wvui_editor mic_editor;     /* a Cab / User IR block's virtual mics (mic_editor.c) */
 

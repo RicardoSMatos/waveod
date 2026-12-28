@@ -148,7 +148,7 @@ static void plot(struct gate_ui *s)
 static int take_status(struct gate_ui *s, const struct wvui *ui)
 {
     struct gate_sc_status st;
-    const int got = ui->size > offsetof(struct wvui, status) && ui->status ? ui->status(&st, sizeof st) : 0;
+    const int got = ui->status(&st, sizeof st);
     const int live = got >= (int)sizeof st && st.version == GATE_SC_STATUS && st.points == GSC_POINTS;
     if (!live) {
         const int was = s->live;
@@ -197,11 +197,9 @@ static void draw_trace(void *state, const struct wvui *ui, wvui_gfx *g, int w, i
     (void)w; (void)h;
     if (s->live) {
         ui->fill(g, 0, GR_H + 1, TR_N, 1, 0, WVUI_C_DEEP);      /* between the lanes */
-        if (ui->size > offsetof(struct wvui, columns) && ui->columns) {
-            ui->columns(g, 0, base, s->shut, TR_N, 1, 0, WVUI_C_MID);
-            ui->columns(g, 0, base, s->lit, TR_N, 1, 0, WVUI_C_BLOCK);
-            ui->columns(g, 0, 0, s->gr, TR_N, 1, 1, WVUI_C_BLOCK);
-        }
+        ui->columns(g, 0, base, s->shut, TR_N, 1, 0, WVUI_C_MID);
+        ui->columns(g, 0, base, s->lit, TR_N, 1, 0, WVUI_C_BLOCK);
+        ui->columns(g, 0, 0, s->gr, TR_N, 1, 1, WVUI_C_BLOCK);
     } else {
         ui->word(g, 0, GR_H + 2 + (LV_H - 2 * lh) / 2, TR_N, W_IDLE0, WVUI_F_LABEL, WVUI_C_QUIET);
         ui->word(g, 0, GR_H + 2 + (LV_H - 2 * lh) / 2 + lh, TR_N, W_IDLE1, WVUI_F_LABEL, WVUI_C_QUIET);
@@ -324,5 +322,6 @@ static int input(void *state, const struct wvui *ui, const struct wvui_input *in
 }
 
 const struct wvui_editor gate_sc_editor = {
-    WVUI_ABI, sizeof(struct gate_ui), WVUI_PILLS, create, open, refresh, input, live,
+    WVUI_EDITOR, .state_size = sizeof(struct gate_ui), .flags = WVUI_PILLS,
+    .create = create, .open = open, .refresh = refresh, .input = input, .live = live,
 };
