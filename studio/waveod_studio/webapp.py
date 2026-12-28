@@ -430,6 +430,7 @@ class Api:
         self._closing = False
         self._attempts = 0
         self._connections = 0                       # bumped on every connection: the page reads everything again
+        self._status_off = (0, 0)                   # (connection, block_status calls that failed in a row there)
         self._link = None
         self._booted = threading.Event()            # the emulator's first (and only) attempt is over
         self._reamp = RP.Player(LOG_DIR)            # a sound file looped into the chain (USB playback 3)
@@ -639,20 +640,26 @@ class Api:
 
     def block_status(self, slot, size):
         """what the block in `slot` shows of itself as it runs (protocol.block_status; `data` as a list of the
-        bytes), or None: no pedal, one older than protocol 32, or another call has it (the block's editor asks many
-        times a second while it shows, like the meters: never queued)"""
+        bytes), or None: no pedal, one older than protocol 32, or the pedal is busy. The block's editor asks many
+        times a second while it shows: the call waits a turn of the pedal's for its own (the page's other calls
+        each take about one: without the wait a busy page would leave the editor's trace a quarter of a second
+        between answers), no longer. A pedal that says protocol 32 and does not answer (three times in a row) is
+        not asked again until it connects anew: each try holds the pedal for its timeout."""
         if self._pedal is None or self._updating or (self._info or {}).get('protocol', 0) < P.STATUS_PROTOCOL:
             return None
-        if not self._lock.acquire(blocking=False):
+        if self._status_off == (self._connections, 3) or not self._lock.acquire(timeout=0.04):
             return None
         try:
             pedal = self._pedal
             if pedal is None:
                 return None
-            s = pedal.block_status(int(slot), int(size))
+            s = pedal.block_status(int(slot), int(size), timeout=0.2)
             s['data'] = list(s['data'])
+            self._status_off = (self._connections, 0)
             return s
         except Exception:                           # noqa: BLE001 - the link's own watch tells when it is gone
+            n = self._status_off[1] if self._status_off[0] == self._connections else 0
+            self._status_off = (self._connections, min(3, n + 1))
             return None
         finally:
             self._lock.release()

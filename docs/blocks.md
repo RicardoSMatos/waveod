@@ -115,7 +115,8 @@ required: a block without one is edited on the edit screen, whatever its version
   firmware, the descriptor has no field for one, and `tools/wvfx.py build` looks at the parameters alone.
 - **What it will need:** a flag in the descriptor that says the module has an editor, as `WVFX_STATUS` does for the
   status (without it nothing past the fields known is read); `tools/wvfx.py build` choosing 2 for it; and an editor
-  protocol number of its own, above 31. A firmware of protocol 31 takes any module of ABI 2 but knows no editor in
+  protocol number of its own, above 32 (32 is the block status message's, `0x1F00002F`). A firmware of protocol 31
+  or 32 takes any module of ABI 2 but knows no editor in
   one: it would play the block and show the edit screen, and waveod Studio needs the number to say that the firmware
   can be updated.
 
