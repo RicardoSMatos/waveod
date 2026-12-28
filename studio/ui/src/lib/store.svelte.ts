@@ -38,6 +38,8 @@ const LINK_MS = 1500, SEARCH_MS = 700;      // the connection asked: while conne
 /** the menus of the chain's own links (src/fw/library.h: MENU_LOOP, MENU_SND, MENU_RTN) */
 const LINK_MENUS = new Set([12, 13, 14]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** the sizes a block's own editor is shown at: times the pedal's screen (480 pixels wide) */
+export const EDITOR_SIZES = [1, 1.25, 1.5, 2];
 
 /** nothing stored there: an empty place, or one of the original's that the factory left empty */
 export const isVacant = (p: PresetEntry | undefined) => !p || p.place === 2 || p.origin === 2;
@@ -83,6 +85,7 @@ class Studio {
   rail = $state(false);               // the chain screen's list of presets at the left: hidden until shown (kept in the preferences)
   toast = $state<{ text: string; kind: 'info' | 'error'; at: number; action?: { label: string; run: () => void } } | null>(null);
   dragging = $state(false);           // a knob is held: the poll leaves the parameters alone
+  editorSize = $state(1.5);           // a block's own editor: times the pedal's screen (EDITOR_SIZES), kept
   // the presets screen
   picked = $state<number | null>(null);                   // the preset shown in the details
   details = $state<Record<number, PresetDetail>>({});     // stored presets read so far
@@ -123,7 +126,14 @@ class Studio {
     };
     i18n.set(typeof prefs.language === 'string' ? (prefs.language as Choice) : 'system');
     this.rail = prefs.presetRail === true;
+    if (EDITOR_SIZES.includes(prefs.editorSize as number)) this.editorSize = prefs.editorSize as number;
     void this.watchLink();
+  }
+
+  /** a block's own editor (BlockEditor.svelte) at this many times the pedal's screen, from now on */
+  setEditorSize(size: number) {
+    this.editorSize = size;
+    void this.backend?.setPrefs({ editorSize: size }).catch(() => {});
   }
 
   /** the chain screen's list of presets shown or not, from now on */

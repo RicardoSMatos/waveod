@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { studio } from '../lib/store.svelte';
+  import { EDITOR_SIZES, studio } from '../lib/store.svelte';
   import { menuInfo } from '../lib/menus';
   import { look } from '../lib/theme.svelte';
   import { editorBytes, type BlockEditor } from '../lib/editors';
@@ -129,13 +129,20 @@
     }
   }
   function take(node: HTMLElement) { node.focus(); }
+
+  // the sheet's size: the pedal's screen this many times, the next one at each click
+  const size = $derived(studio.editorSize);
+  function resize() {
+    studio.setEditorSize(EDITOR_SIZES[(EDITOR_SIZES.indexOf(size) + 1) % EDITOR_SIZES.length]);
+  }
 </script>
 
 <div class="veil" role="presentation" onclick={onclose}></div>
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="blocked-title" tabindex="-1" onkeydown={key} use:take
-     style:--c={m?.color} style:--dark={m?.dark}>
+     style:--c={m?.color} style:--dark={m?.dark} style:--w="{W * size + 48}px" class:small={size < 1.5}>
   <header>
     <h3 id="blocked-title"><span class="kicker">{title?.[0] ?? editor.name}</span>{title?.[1] ?? blk?.name ?? ''}</h3>
+    <button class="ghost size" onclick={resize} title="Size">{size}×</button>
     {#if blk}
       <button class="ghost" class:on={blk.on} role="switch" aria-checked={blk.on} onclick={() => studio.toggle(blk.slot)}>
         <Icon name="power" size={16} stroke={2.2} />{blk.on ? 'On' : 'Off'}
@@ -189,8 +196,9 @@
   .veil { position: fixed; inset: 0; z-index: 60; background: var(--veil); }
   .sheet {
     position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    /* the pedal's screen twice its size, less on a small window (as wide as leaves the whole sheet in view) */
-    width: min(1008px, calc(100vw - 32px), calc((100vh - 230px) * 3.75 + 48px)); max-height: calc(100vh - 24px); overflow-y: auto;
+    /* the pedal's screen at the size chosen (--w), less on a small window (as wide as leaves the whole sheet in
+       view) */
+    width: min(var(--w), calc(100vw - 32px), calc((100vh - 230px) * 3.75 + 48px)); max-height: calc(100vh - 24px); overflow-y: auto;
     padding: 20px 24px 22px; border-radius: 16px; background: var(--deep); box-shadow: var(--float-shadow);
   }
   .sheet:focus { outline: none; }
@@ -205,6 +213,12 @@
     background: var(--raised); font: 600 15px var(--f-display); color: var(--second); white-space: nowrap;
   }
   .ghost.on { color: var(--primary); }
+  .ghost.size { padding: 0 10px; min-width: 52px; justify-content: center; font-variant-numeric: tabular-nums; }
+  /* a small sheet: its own words no larger than the editor's */
+  .sheet.small h3 { font-size: 22px; line-height: 28px; }
+  .sheet.small .value { font-size: 17px; line-height: 20px; }
+  .sheet.small .card { min-height: 62px; padding: 8px 10px 10px; }
+  .sheet.small .menu button { min-width: 24px; }
   .ghost.on :global(svg) { color: var(--c, var(--accent)); }
   .ghost:hover { background: var(--picked); }
   .close { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; background: var(--raised); color: var(--second); }
