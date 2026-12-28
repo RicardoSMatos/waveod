@@ -2,7 +2,8 @@
   A block's own editor, as the pedal shows it: the pedal's editor code (a WebAssembly module, lib/editors.ts) drawn on
   a canvas by lib/wvui.ts, at the sheet's width. Under it the dock: the three cards the editor put on the pedal's
   knobs, turned here with the wheel or a drag; MENU's turn (the editor's next three, its next view) is the two
-  arrows, its press the word between them.
+  arrows, its press the word between them. An editor that draws its block as it runs (Studio Comp's and Gate SC's
+  traces) gets that from the pedal (lib/status.ts).
 
   A prototype: the words here are not in the catalogs yet.
 -->
@@ -13,6 +14,7 @@
   import { look } from '../lib/theme.svelte';
   import { editorBytes, type BlockEditor } from '../lib/editors';
   import { Control, Editor, H, KNOBS, W, type DockCell, type Host } from '../lib/wvui';
+  import { BlockStatusReader } from '../lib/status';
 
   let { editor, onclose }: { editor: BlockEditor; onclose: () => void } = $props();
 
@@ -27,10 +29,18 @@
   let problem = $state('');
 
   const param = (i: number) => (i >= 0 && i < editor.params ? studio.params.find((p) => p.k === i) ?? null : null);
+  // the block as it runs, read from the pedal while the editor asks for it (a trace, a meter)
+  const status = new BlockStatusReader(() => studio.selectedBlock);
+  $effect(() => {
+    status.start();
+    return () => status.stop();
+  });
+
   const host: Host = {
     param,
     set: (i, v) => studio.setParam(i, v),
     tempo: () => studio.rig?.tempo ?? 120,
+    status: status.read,
     block: () => [m?.color ?? 'var(--accent)', m?.dark ?? 'var(--accent-bg)'],
     held: (on) => (studio.dragging = on),
     docked: (c) => (cells = c),

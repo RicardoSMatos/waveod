@@ -555,6 +555,11 @@ export interface LevelsCol {
    *  than volume */
   drive: number;
 }
+/** what a block shows of itself as it runs (protocol 32), for its own editor (lib/wvui.ts): `data` is the block's
+ *  bytes (what they are is between the block and its editor; empty: it gives none), `id` and `loads` say whose they
+ *  are (the block in the slot, the rig's count of preset loads) */
+export interface BlockStatus { slot: number; id: number; loads: number; data: number[] }
+
 /** what each block of the edited preset does to the level, the mean of the last 3 s played (protocol 29) */
 export interface Levels {
   gen: number; loads: number;

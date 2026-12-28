@@ -6,7 +6,7 @@ import type {
   CloneSlot, ControlsData, CtlTable, DumpDone, EqProfiles, FirmwareFile, IrFile, IrSlot, SettingChanges, SettingsReply, ModSettings, NamFile, UpdateDone,
   BackupInfo, CatalogItem, DrumPattern, DrumState, EditResult, FxLibrary, FxModule, Hello, Latency, LinkStatus, MidiPreview, ModulePick, PedalInfo, Param, PresetDetail, PresetEntry,
   PresetFile, Progress, Rig, Profile, ExportDone, PackChoice, PackItem, PackPlan, BenchModule, BenchTarget, BenchOpts, BenchResult, ReampInfo, ReampState, Meters,
-  ClipModel, Favorite, LevelPlan, LevelResult, LevelUndo, Release, WvlibList, T3kKind, T3kState, CompareResult, Levels,
+  ClipModel, Favorite, LevelPlan, LevelResult, LevelUndo, Release, WvlibList, T3kKind, T3kState, CompareResult, Levels, BlockStatus,
 } from './types';
 
 export interface Backend {
@@ -18,6 +18,8 @@ export interface Backend {
   retry(): Promise<void>;
   meters(): Promise<Meters | null>;      // the status bar's meters; null while the pedal is busy or too old
   levels(): Promise<Levels | null>;      // what each block does to the level (protocol 29); null likewise
+  /** what the block in a slot shows of itself as it runs, up to `size` bytes (protocol 32); null likewise */
+  blockStatus(slot: number, size: number): Promise<BlockStatus | null>;
   hello(): Promise<Hello>;
   rig(): Promise<Rig>;
   block(slot: number): Promise<Param[]>;
@@ -153,6 +155,7 @@ interface PyApi {
   retry(): Promise<null>;
   meters(): Promise<Meters | null>;
   levels(): Promise<Levels | null>;
+  block_status(slot: number, size: number): Promise<BlockStatus | null>;
   hello(): Promise<Hello>;
   rig(): Promise<Rig>;
   block(slot: number): Promise<Param[]>;
@@ -283,6 +286,7 @@ class PyBackend implements Backend {
   async retry() { await this.api.retry(); }
   meters() { return this.api.meters(); }
   levels() { return this.api.levels(); }
+  blockStatus(slot: number, size: number) { return this.api.block_status(slot, size); }
   hello() { return this.api.hello(); }
   rig() { return this.api.rig(); }
   block(slot: number) { return this.api.block(slot); }

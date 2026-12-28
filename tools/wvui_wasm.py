@@ -40,6 +40,8 @@ CARRIED = [
     ('src/ui/editors/delay_editor.c', 'delay_editor', 'delay.wasm'),
     ('src/ui/editors/spatial_reverb_editor.c', 'spatial_reverb_editor', 'spatial_reverb.wasm'),
     ('src/ui/editors/poly_synth_editor.c', 'poly_synth_editor', 'poly_synth.wasm'),
+    ('src/ui/editors/studio_comp_editor.c', 'studio_comp_editor', 'studio_comp.wasm'),
+    ('src/ui/editors/gate_sc_editor.c', 'gate_sc_editor', 'gate_sc.wasm'),
 ]
 
 

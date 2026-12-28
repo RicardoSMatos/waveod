@@ -644,11 +644,18 @@ python tools/wvui_wasm.py studio                                       those the
   finger). The dock's three cards are the page's own (`components/BlockEditor.svelte`): the wheel or a drag turns
   one, the arrows are MENU's turn.
 - **Which blocks:** `lib/editors.ts`, by the block's id and its number of parameters as on the pedal. The Delay's,
-  the Spatial Reverb's and the Poly Synth's; the button with the pedal's word is in the block's panel.
-- **Not there:** `status` gives nothing (the Studio does not hear the block: an editor that draws the block as it
-  runs has nothing to draw), what moves a parameter (a pedal, a scene) on the dock's cards, EFX, the Studio's
-  languages for the sheet's own words. Mic's and Pro EQ's editors take more than the table from the firmware and
-  do not build this way.
+  the Spatial Reverb's, the Poly Synth's, the Studio Comp's and the Gate SC's; the button with the pedal's word is
+  in the block's panel.
+- **The block as it runs** (the table's `status`) comes from the pedal: editor protocol 32, `0x1F00002F`
+  (`editor/wv_status_msgs.c`) answers a slot with the bytes its block gives, the block's id and the rig's count of
+  loads. The page (`lib/status.ts`) asks only while an editor asks its table (at its `live`, 20 times a second) and
+  beside the other calls, like the meters; it hands the editor the bytes last read, none when they are another
+  block's or another preset's, or older than a second. Studio Comp and Gate SC keep their last 371 ms with a
+  count of the points made, so their traces are whole however the turns fall, a little behind the sound (the turn's
+  wait and the USB's). With a firmware before protocol 32, or no pedal, such an editor shows the settings alone.
+- **Not there:** what moves a parameter (a pedal, a scene) on the dock's cards, EFX, the Studio's languages for
+  the sheet's own words. Mic's and Pro EQ's editors take more than the table from the firmware and do not build
+  this way.
 
 ## Memory
 

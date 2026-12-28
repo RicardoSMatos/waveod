@@ -1083,6 +1083,8 @@ class Studio {
   get canExact() { return (this.hello?.protocol ?? 0) >= 30 || this.link?.transport === 'demonstração'; }
   /** what each block does to the level (the pedal's Levels screen; lib/levels.svelte.ts) */
   get canLevels() { return (this.hello?.protocol ?? 0) >= 29 || this.link?.transport === 'demonstração'; }
+  /** the pedal tells what a block shows of itself as it runs (protocol 32: lib/status.ts) */
+  get canStatus() { return (this.hello?.protocol ?? 0) >= 32 || this.link?.transport === 'demonstração'; }
   get canEqProfiles() { return (this.hello?.protocol ?? 0) >= 25 || this.link?.transport === 'demonstração'; }
 
   /** the stored preset deleted, asked first (the active one's unsaved edits go too); undone while its place stays

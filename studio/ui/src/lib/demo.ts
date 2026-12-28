@@ -15,7 +15,7 @@ import type {
   CloneSlot, ControlsData, CtlBlock, CtlParam, CtlTable, DumpDone, EqProfiles, FirmwareFile, FlashArea, IrFile, IrSlot, SettingChanges, SettingsReply, ModSettings, NamFile, UpdateDone,
   BackupInfo, Block, CatalogItem, DrumPattern, DrumState, EditResult, FxLibrary, FxModule, Hello, Latency, LinkStatus, MidiPreview, ModulePick, Param, PedalInfo, PresetDetail,
   PresetEntry, PresetFile, Progress, Rig, Profile, ExportDone, PackItem, PackPlan, BenchModule, BenchTarget, BenchOpts, BenchResult, ReampInfo, ReampState, Meters,
-  Favorite, Release, WvlibItem, WvlibList, T3kKind, T3kState, CompareResult, ModNow, Levels, LevelsCol,
+  Favorite, Release, WvlibItem, WvlibList, T3kKind, T3kState, CompareResult, ModNow, Levels, LevelsCol, BlockStatus,
 } from './types';
 import data from './demo.json';
 
@@ -224,6 +224,40 @@ export class DemoBackend implements Backend {
              pools: [{ used: 41_216, size: 131_072 }, { used: 9_984, size: 131_072 }, { used: 158_720, size: 278_528 },
                      { used: 1_258_496, size: 7_139_328 }],
              mods: this.modsNow() };
+  }
+
+  /** a block's status in a demonstration, for the two blocks whose editors draw one (Studio Comp, Gate SC:
+   *  src/blocks/studio_comp_status.h, gate_sc_status.h): a made-up guitar, a note every 1.4 s that dies away, cut
+   *  into the block's points (86 a second) and put through the block's own curve at its settings. Not the block's
+   *  sound: only something for the editor to draw. */
+  async blockStatus(slot: number, size: number): Promise<BlockStatus | null> {
+    const r = this.cur(), b = r.blocks.find((x) => x.slot === slot);
+    const none = { slot, id: b ? b.id >>> 0 : 0, loads: r.loads, data: [] as number[] };
+    const COMP = 0x57000004, GATE = 0x57000001, POINTS = 32;
+    if (!b || !b.on || ((b.id >>> 0) !== COMP && (b.id >>> 0) !== GATE)) return none;
+    const v = (k: number, or: number) => r.params[slot]?.find((p) => p.k === k)?.value ?? or;
+    const count = Math.floor((Date.now() / 1000) * (44100 / 512)) >>> 0;
+    const level = (n: number) => {                       // dB of point n: the same whenever it is asked
+      const s = (n * 512) / 44100, note = s % 1.4, loud = -8 - 6 * (0.5 + 0.5 * Math.sin(Math.floor(s / 1.4) * 2.4));
+      return Math.max(-90, loud - 22 * note - (note < 0.012 ? 10 : 0) + 1.5 * Math.sin(n * 12.9898));
+    };
+    const d = [1, POINTS, 512 & 255, 512 >> 8, count & 255, (count >> 8) & 255, (count >> 16) & 255, count >>> 24];
+    const reduce: number[] = [];
+    for (let i = 0; i < POINTS; i++) {
+      const db = level(count - POINTS + i);
+      if ((b.id >>> 0) === COMP) {                       // Threshold, Ratio, Knee: stc_reduction
+        const thr = v(0, -20), ratio = Math.max(1, v(1, 4)), knee = v(2, 6), over = db - thr, slope = 1 - 1 / ratio;
+        const t = over + knee / 2;
+        const cut = knee > 0 && over > -knee / 2 && over < knee / 2 ? (slope * t * t) / (2 * knee) : Math.max(0, slope * over);
+        d.push(Math.min(255, Math.round(-db / 0.5)));
+        reduce.push(Math.min(255, Math.round(cut / 0.25)));
+      } else {                                           // Threshold, Range
+        const open = db > v(0, -55), range = v(1, 90);
+        d.push(Math.min(127, Math.round(-db)) | (open ? 0x80 : 0));
+        reduce.push(open ? 0 : range >= 89.5 ? 255 : Math.min(254, Math.round(range / 0.5)));
+      }
+    }
+    return { ...none, data: [...d, ...reduce].slice(0, size) };
   }
 
   /** the levels of a demonstration: each kind of block changes the level by what such a block usually does, the

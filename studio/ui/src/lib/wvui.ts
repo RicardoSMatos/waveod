@@ -5,8 +5,9 @@
  * canvas, in the pedal's pixels scaled to the canvas's width (lines and letters drawn at that size, not a picture
  * stretched); what the dock shows is handed to the page, which draws it its own way.
  *
- * What is not here: the block as it runs (`status` gives nothing: the Studio does not hear the block), and what moves
- * a parameter (a pedal, a scene) on the dock's cards.
+ * The block as it runs (the table's `status`) is what the page last read from the pedal (Host.status; protocol 32):
+ * the editor asks for it at every `live`, twenty times a second, as on the pedal, and the page answers with the
+ * bytes it has. What is not here: what moves a parameter (a pedal, a scene) on the dock's cards.
  */
 
 /** a parameter of the block, by its place in the block's list */
@@ -25,6 +26,9 @@ export interface Host {
   param(i: number): HostParam | null;
   set(i: number, value: number): void;
   tempo(): number;
+  /** what the block shows of itself as it runs, as last read from the pedal: up to `size` bytes are wanted; null =
+   *  none (a block without one, no pedal, nothing read yet). Called at every `live` of an editor that draws it. */
+  status(size: number): Uint8Array | null;
   /** the block's colour and its dim one (CSS colours) */
   block(): [string, string];
   /** a finger came down on the editor, or left it: while it is there the page does not read the block again */
@@ -187,6 +191,8 @@ export class Editor {
       if (this.dead || !this.call(() => this.x.wv_live())) {
         clearInterval(this.live);
         this.live = 0;
+      } else if (this.dirty) {
+        this.paint();
       }
     }, LIVE_MS);
   }
@@ -443,8 +449,13 @@ export class Editor {
     return fontOf(font).line;
   }
 
-  t_status(): number {
-    return 0;
+  t_status(out: number, size: number): number {
+    if (size <= 0) return 0;
+    const s = this.host.status(size);
+    if (!s || !s.length) return 0;
+    const n = Math.min(size, s.length);
+    new Uint8Array(this.x.memory.buffer, out, n).set(s.subarray(0, n));
+    return n;
   }
 
   t_tempo(): number {
