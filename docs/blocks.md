@@ -479,8 +479,11 @@ editor: the edit screen then has a pill for it.
     and is read only from an editor whose size reaches it.
   - The structs the two hand each other (a parameter, an input, a touch) stay as they are. What is new comes as a
     new function, never as a new field.
-  - A value one side does not know is harmless: to the firmware a later colour's role is the ground, a font the
-    body's, a corner a card's, a look the value and its bar; an editor answers 0 to an input it does not know.
+  - A value one side does not know never reaches it as something else: to the firmware a later colour's role is
+    the ground, a font the body's, a corner a card's, a look the value and its bar; an editor is only sent the
+    controls and the kinds of input and touch of the header it was built with, so a control or a gesture added
+    later goes to the editors built since (the editors of today take any touch that is not a tap, a hold or a
+    drag's end for a drag: they are never sent another).
 - **What stays for one editor only**, and why it stays: the top bar's `title` is the only way a screen without the
   pills names itself; `dock` is a cell that is not one parameter (the microphones' knobs are mic A's or mic B's)
   and `nudge` is how its editor turns it; `font` and `place` change a thing made in `create` as `colour` and `text`

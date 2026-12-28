@@ -23,9 +23,10 @@
  *     reads it only from an editor whose `size` reaches it.
  *   - The structs the two hand each other (wvui_param, wvui_input, wvui_touch) stay as they are, field for field:
  *     what is new comes as a new function, never as a new field.
- *   - A value one side does not know is harmless. To a firmware, a colour's role of a later header is the ground, a
- *     font the body's, a corner a card's, a look the value and its bar. An editor answers 0 to an input it does
- *     not know and does nothing on a touch it does not know.
+ *   - A value one side does not know never reaches it as something else. To a firmware, a colour's role of a later
+ *     header is the ground, a font the body's, a corner a card's, a look the value and its bar. An editor is only
+ *     sent the controls and the kinds of input and of touch of the header it was built with (its `table` says
+ *     which): one added later goes to the editors built since, so an editor need not guard against it.
  */
 #pragma once
 
