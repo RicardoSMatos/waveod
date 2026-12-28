@@ -1,6 +1,7 @@
 /*
  * The few math library functions the DSP code needs. The freestanding firmware has no C library:
- * board/qme200/libm.c provides these symbols.
+ * board/qme200/libm.c provides these symbols. A block's module gets them from the same source (tools/wvfx.py
+ * build), so what it works out is what the firmware would.
  */
 #pragma once
 

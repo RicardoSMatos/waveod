@@ -182,6 +182,11 @@ python tools/wvfx.py show out/wvlib.bin
 - **`build`:**
   - Compiles the block with `src/sdk/wvfx_module.c` (the header, `-DWVFX_DESC=<file name>_block`) and
     `src/sdk/wvfx_rt.c` (memset / memcpy).
+  - A module has no library. `sinf`, `cosf`, `expf`, `logf`, `sqrt` and `fmaf` (declared by `dsp/fmath.h`) are the
+    firmware's own source, `src/board/qme200/libm.c`, built into the module with what the firmware builds it
+    with: a module's sums come out as the firmware's, bit for bit (81,920 values of the four against the
+    firmware's own functions in the ARM emulator). Only what a module calls stays in it, so a module that calls
+    none is byte for byte what it was; all four are 2 KB.
   - Uses the Arm Toolchain for Embedded's clang for the Cortex-M7 with its FPU, without movw / movt (addresses come
     from literal pools).
   - Links with the toolchain's ld.lld and `src/sdk/wvfx.ld`, keeping the relocations, then rewrites the result into the form the loader
@@ -506,7 +511,10 @@ editor: the edit screen then has a pill for it.
   - those given to the build from outside the tree, each for a block by its id (`struct wvui_entry`). They are
     opened from the pill only.
   An editor inside its block's module is not possible yet; such a module will be ABI 2 ("Which version a module is",
-  above).
+  above). What the editors take from outside the table today, by building each as a module's source is built:
+  seven of the nine need nothing but what a module is given (the table, `wvfx_rt.c`, the maths above); the
+  microphones' and Pro EQ's also take the firmware's texts in the player's language and its own sums
+  (`engine/cabmic.h`, `dsp/global_eq.h`), and stay built in.
 - **The first one:** the microphones of a Cab / User IR block (`ui/editors/mic_editor.c`, docs/cab.md).
 - **Poly Synth's** (`ui/editors/poly_synth_editor.c`), for the block with its models (fifteen parameters: a Poly
   Synth with fewer has no editor). The block has one list of knobs for nine models and each model reads them its

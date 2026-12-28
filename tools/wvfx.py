@@ -12,7 +12,10 @@ and src/sdk/wvfx_rt.c, by the Arm Toolchain for Embedded's clang (tools/wvbuild.
 relocations, then rewritten into the form the
 loader takes (engine/module_loader.h): the four regions, every absolute address an R_ARM_ABS32 against its
 region with the offset in place, PC-relative references inside a region dropped. A block keeps its state in
-the memory the host gives it: writable sections (mutable statics) are refused.
+the memory the host gives it: writable sections (mutable statics) are refused. A module has no library: what
+the compiler may call is wvfx_rt.c's, and sinf, cosf, expf, logf, sqrt and fmaf (dsp/fmath.h) are the firmware's
+own source (src/board/qme200/libm.c), so a module's sums come out as the firmware's, bit for bit. Only what a
+module calls stays in it.
 
 lib: the library at FLASH_WV_LIBRARY (fw/wv_library.h): the container of the original's effect library
 (fw/library.h) with "WVLB" and a CRC-32 of everything after the header; each entry's name, menu, parameters
@@ -33,6 +36,8 @@ from waveod_studio import wvlib                                     # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wvbuild                                                      # noqa: E402
 SDK = os.path.join(ROOT, 'src', 'sdk')
+LIBM = os.path.join(ROOT, 'src', 'board', 'qme200', 'libm.c')      # the firmware's, with what it builds it with
+LIBM_FLAGS = ['-fno-builtin', '-fno-math-errno', '-fno-strict-aliasing']
 CFLAGS = ['--target=armv7em-none-eabihf', '-mcpu=cortex-m7', '-mfpu=fpv5-d16', '-mfloat-abi=hard', '-mthumb',
           '-mno-movt', '-O2', '-ffp-contract=off', '-ffreestanding', '-nostdlibinc', '-fno-pic', '-ffunction-sections',
           '-fdata-sections', '-fno-unwind-tables',
@@ -200,7 +205,7 @@ def build(a):
     def compiled(abi):
         objs = []
         for src, extra in ((a.source, ['-D' + d for d in a.define or []]), (os.path.join(SDK, 'wvfx_module.c'), ['-DWVFX_DESC=' + (a.desc or stem + '_block')]),
-                           (os.path.join(SDK, 'wvfx_rt.c'), ['-fno-builtin'])):
+                           (os.path.join(SDK, 'wvfx_rt.c'), ['-fno-builtin']), (LIBM, LIBM_FLAGS)):
             o = os.path.join(tmp, os.path.splitext(os.path.basename(src))[0] + '.o')
             run([wvbuild.atfe('clang'), '-c', src, '-o', o] + CFLAGS + extra +
                 (['-DWVFX_ABI=%d' % abi] if abi > 1 else []) + os.environ.get('WVFX_CFLAGS', '').split())
