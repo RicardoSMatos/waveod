@@ -1,0 +1,177 @@
+<!doctype html>
+<!--
+  The frame a block's own web editor runs in (lib/webeditor/host.ts; docs/blocks.md, "Editors for the Studio"). The
+  Studio writes this document, the editor's code arrives over a message port and is run here: with the frame's sandbox
+  (scripts only, an origin of its own) and the policy below it reaches no page, no storage and no network. What it has
+  of the Studio is `host`, the editor interface's version 1 (editor-kit/template/src/kit/waveod-editor.d.ts).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  body {
+    color: var(--primary, #f5f5f7); font: 500 15px/20px var(--f-display, 'Segoe UI', sans-serif);
+    font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="editor"></div>
+<script>
+(() => {
+  'use strict';
+  const ABI = 1;
+  // a window that shows its bridge to every frame: this one drops what it can of it before the editor's code runs
+  // (the calls themselves are refused without the page's key, waveod_studio/door.py)
+  for (const name of ['pywebview', 'chrome', 'webkit', 'external']) {
+    try { delete window[name]; } catch (e) { /* not ours to delete */ }
+    try { Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false }); } catch (e) { /* fixed */ }
+  }
+
+  const root = document.getElementById('editor');
+  const subs = { params: new Set(), tempo: new Set(), block: new Set() };
+  const watchers = new Set();                     // { size, fn }: who reads the block as it runs
+  const pending = new Map();                      // parameter -> the number of its last set, until the Studio has it
+  let port = null, state = null, asking = 0, sets = 0;
+
+  const post = (m) => { if (port) port.postMessage(m); };
+  const why = (e) => String((e && e.message) || e).slice(0, 400);
+  const copies = () => state.params.map((p) => ({ ...p, options: p.options.slice() }));
+  function tell(what, value) {
+    for (const fn of Array.from(subs[what])) {
+      try { fn(value()); } catch (e) { post({ t: 'error', why: why(e) }); }
+    }
+  }
+  function ask() {
+    if (!watchers.size) {
+      clearInterval(asking);
+      asking = 0;
+      return;
+    }
+    let size = 0;
+    for (const w of watchers) size = Math.max(size, w.size);
+    post({ t: 'want', size });
+  }
+
+  const host = Object.freeze({
+    abi: ABI,
+    language: () => state.lang,
+    block: () => ({ ...state.block }),
+    params: copies,
+    tempo: () => state.tempo,
+    set(i, value) {
+      const p = Number.isInteger(i) ? state.params[i] : null;
+      if (!p || typeof value !== 'number' || !Number.isFinite(value)) return;
+      let v = Math.min(p.max, Math.max(p.min, value));
+      if (p.step > 0) v = Math.min(p.max, p.min + Math.round((v - p.min) / p.step) * p.step);
+      if (v === p.value) return;
+      p.value = v;                                // shown at once; the Studio's answer brings its text
+      pending.set(i, ++sets);
+      post({ t: 'set', i, value: v, n: sets });
+      tell('params', copies);
+    },
+    hold(on) { post({ t: 'held', on: on === true }); },
+    on(what, fn) {
+      if (!Object.prototype.hasOwnProperty.call(subs, what) || typeof fn !== 'function') throw new TypeError('host.on: ' + what);
+      subs[what].add(fn);
+      return () => { subs[what].delete(fn); };
+    },
+    status(size, fn) {
+      if (typeof fn !== 'function') throw new TypeError('host.status');
+      const w = { size: Math.min(4096, Math.max(1, size | 0)), fn };
+      watchers.add(w);
+      if (!asking) asking = setInterval(ask, 200);
+      ask();
+      return () => { watchers.delete(w); };
+    },
+  });
+
+  function look(vars, scheme) {
+    const s = document.documentElement.style;
+    for (const k of Object.keys(vars || {})) if (k.startsWith('--')) s.setProperty(k, String(vars[k]));
+    if (scheme) s.colorScheme = scheme;
+  }
+
+  async function load(m) {
+    state = { params: m.params, tempo: m.tempo, block: m.block, lang: m.lang };
+    look(m.vars, m.scheme);
+    for (const f of m.fonts || []) {
+      try {
+        const face = new FontFace(f.family, f.data, { weight: f.weight || 'normal', style: f.style || 'normal' });
+        document.fonts.add(face);
+        face.load().catch(() => {});
+      } catch (e) { /* the system's letters then */ }
+    }
+    let mod;
+    try {
+      try {
+        mod = await import(URL.createObjectURL(new Blob([m.code], { type: 'text/javascript' })));
+      } catch (e) {                               // a window that loads no blob here
+        mod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(m.code));
+      }
+    } catch (e) {
+      return post({ t: 'failed', why: why(e) });
+    }
+    const ed = mod && mod.default;
+    if (!ed || typeof ed.mount !== 'function' || !Number.isInteger(ed.abi) || ed.abi < 1)
+      return post({ t: 'failed', why: 'no default export with abi and mount' });
+    if (ed.abi > ABI) return post({ t: 'refused', abi: ed.abi });
+    try {
+      await ed.mount(root, host);
+    } catch (e) {
+      return post({ t: 'failed', why: why(e) });
+    }
+    new ResizeObserver(() => post({ t: 'size', height: Math.ceil(root.getBoundingClientRect().height) })).observe(root);
+    post({ t: 'ready', abi: ed.abi, height: Math.ceil(root.getBoundingClientRect().height) });
+  }
+
+  function on(e) {
+    const m = e.data;
+    if (!m) return;
+    if (m.t === 'load') {
+      if (!state) void load(m);
+    } else if (!state) {
+      return;
+    } else if (m.t === 'params') {
+      // a parameter set here that the Studio had not got to when it sent this keeps the value it has here
+      state.params = m.params.map((p, i) => {
+        if (!pending.has(i)) return p;
+        if (pending.get(i) <= m.ack || !state.params[i]) {
+          pending.delete(i);
+          return p;
+        }
+        return { ...p, value: state.params[i].value };
+      });
+      tell('params', copies);
+    } else if (m.t === 'tempo') {
+      state.tempo = m.tempo;
+      tell('tempo', () => m.tempo);
+    } else if (m.t === 'block') {
+      state.block = m.block;
+      look(m.vars, m.scheme);
+      tell('block', () => ({ ...state.block }));
+    } else if (m.t === 'status') {
+      for (const w of Array.from(watchers)) {
+        try { w.fn(m.bytes ? m.bytes.subarray(0, w.size) : null); } catch (err) { post({ t: 'error', why: why(err) }); }
+      }
+    }
+  }
+
+  addEventListener('message', (e) => {
+    if (port || e.source !== parent || !e.data || e.data.waveod !== 'editor' || !e.ports || !e.ports[0]) return;
+    port = e.ports[0];
+    port.onmessage = on;
+    post({ t: 'hello', abi: ABI });
+  });
+  addEventListener('error', (e) => post({ t: 'error', why: why(e.error || e.message) }));
+  addEventListener('unhandledrejection', (e) => post({ t: 'error', why: why(e.reason) }));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') post({ t: 'key', key: 'Escape' }); });
+})();
+</script>
+</body>
+</html>

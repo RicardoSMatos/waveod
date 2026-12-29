@@ -6,6 +6,11 @@ __pycache__/
 # waveod Studio's new interface: dependencies and the build (cd studio/ui && npm install && npm run build)
 studio/ui/node_modules/
 studio/waveod_studio/web/
+# the Studio's own web editors, built from studio/ui/editors by `npm run editors`; an editor project's own build
+studio/ui/public/editors/
+studio/ui/editors/*/dist/
+studio/ui/editor-kit/template/dist/
+studio/ui/editor-kit/template/node_modules/
 # fwports' interface: the same (cd fwports/ui && npm install && npm run build)
 fwports/ui/node_modules
 fwports/fwports/web/

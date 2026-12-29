@@ -231,6 +231,10 @@ export class DemoBackend implements Backend {
    *  src/blocks/studio_comp_status.h, gate_sc_status.h): a made-up guitar, a note every 1.4 s that dies away, cut
    *  into the block's points (86 a second) and put through the block's own curve at its settings. Not the block's
    *  sound: only something for the editor to draw. */
+  /** no data folder in a browser: the editors are the ones the page carries */
+  async editors() { return { folder: '', list: [] }; }
+  async editorFile(dir: string): Promise<never> { throw new Error(`${dir}: no data folder here`); }
+
   async blockStatus(slot: number, size: number): Promise<BlockStatus | null> {
     const r = this.cur(), b = r.blocks.find((x) => x.slot === slot);
     const none = { slot, id: b ? b.id >>> 0 : 0, loads: r.loads, data: [] as number[] };

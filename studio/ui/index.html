@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The one frame of this page is a block's own editor (src/lib/webeditor): a document the page writes itself.
+         This keeps that frame from being sent anywhere else by the code that runs in it. -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <title>waveod Studio</title>
   </head>
   <body>

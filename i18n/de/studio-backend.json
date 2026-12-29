@@ -249,6 +249,7 @@
   "studio.py.lib_reloc": "Zeiger bei {addr} ohne Relocation",
   "studio.py.lib_not_block": "kein waveod-Block (kein \"WVFX\"-Header)",
   "studio.py.lib_abi": "Deskriptor einer anderen Version (abi {abi})",
+  "studio.py.editor_file": "Die Datei des Editors: {error}",
   "studio.py.lib_fw_old": "{name} braucht ein neueres waveod auf dem Pedal (Protokoll {need}, dieses hat {have}): zuerst die Firmware aktualisieren",
   "studio.py.lib_params": "der Block nutzt mehr Parameter oder Knob-Wörter, als seine Version erlaubt (abi {abi}: bis zu {max})",
   "studio.py.lib_bad_id": "Id {id} ist keine waveod-Id für Menü {menu}",

@@ -4,7 +4,7 @@
   import MicEditor from './MicEditor.svelte';
   import BlockEditor from './BlockEditor.svelte';
   import { menuInfo } from '../lib/menus';
-  import { editorFor } from '../lib/editors';
+  import { editorWord, editorsFor } from '../lib/editors';
   import { meters } from '../lib/meters.svelte';
   import { paramKey, sceneDiff } from '../lib/scenes';
   import { studio } from '../lib/store.svelte';
@@ -24,8 +24,9 @@
   const blockScenes = $derived(blk ? diff.blocks.get(blk.slot) ?? null : null);
   let micOpen = $state(false);
   $effect(() => { if (!hasMic) micOpen = false; });
-  /** the block's own editor, as the pedal has it (lib/editors.ts) */
-  const own = $derived(editorFor(blk));
+  /** the block's own editors: the Studio's and the pedal's (lib/editors.ts) */
+  const owns = $derived(editorsFor(blk, studio.ownEditors));
+  const own = $derived(owns.web ?? owns.pedal);
   let ownOpen = $state(false);
   $effect(() => { void blk?.slot; if (!own) ownOpen = false; });
 
@@ -140,7 +141,7 @@
       {/if}
       {#if own}
         <button class="pill" onclick={() => (ownOpen = true)} title={t('blocked.open_title')}>
-          <Icon name="sliders" size={16} stroke={1.9} /> {t(own.name)}
+          <Icon name="sliders" size={16} stroke={1.9} /> {editorWord(own)}
         </button>
       {/if}
       <button class="pill switch" class:on={blk.on} role="switch" aria-checked={blk.on} onclick={() => studio.toggle(blk.slot)}>
@@ -230,7 +231,7 @@
 </section>
 
 {#if micOpen && hasMic}<MicEditor onclose={() => (micOpen = false)} />{/if}
-{#if ownOpen && own}{#key blk?.slot}<BlockEditor editor={own} onclose={() => (ownOpen = false)} />{/key}{/if}
+{#if ownOpen && own}{#key blk?.slot}<BlockEditor editors={owns} onclose={() => (ownOpen = false)} />{/key}{/if}
 
 <style>
   /* the selected thing's controls: a sunk panel under the chain, its knobs in cards */

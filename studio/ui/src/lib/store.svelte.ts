@@ -5,6 +5,7 @@
 // latest value once the previous one is answered.
 
 import { connectBackend, errorText, type Backend } from './api';
+import { loadEditors, type OwnEditor } from './editors';
 import { i18n, t, tn, type Choice, type MsgKey, isText } from './i18n.svelte';
 import { EDIT } from './types';
 import type {
@@ -86,6 +87,8 @@ class Studio {
   toast = $state<{ text: string; kind: 'info' | 'error'; at: number; action?: { label: string; run: () => void } } | null>(null);
   dragging = $state(false);           // a knob is held: the poll leaves the parameters alone
   editorSize = $state(1.25);          // a block's own editor: times the pedal's screen (EDITOR_SIZES), kept
+  editorView = $state<'studio' | 'pedal'>('studio');      // ... of a block that has both: the Studio's or the pedal's, kept
+  ownEditors = $state.raw<OwnEditor[]>([]);               // the editors beside the ones the Studio carries (lib/editors.ts)
   // the presets screen
   picked = $state<number | null>(null);                   // the preset shown in the details
   details = $state<Record<number, PresetDetail>>({});     // stored presets read so far
@@ -117,7 +120,12 @@ class Studio {
 
   /** the window opened: follow the connection for good (the pedal may come, go and come back) */
   async start() {
-    this.backend = await connectBackend();
+    try {
+      this.backend = await connectBackend();
+    } catch (e) {
+      this.say(errorText(e), 'error');
+      throw e;
+    }
     const b = this.backend;
     const prefs = await b.prefs().catch(() => ({} as Record<string, unknown>));
     i18n.persist = (choice, lang) => {
@@ -127,7 +135,15 @@ class Studio {
     i18n.set(typeof prefs.language === 'string' ? (prefs.language as Choice) : 'system');
     this.rail = prefs.presetRail === true;
     if (EDITOR_SIZES.includes(prefs.editorSize as number)) this.editorSize = prefs.editorSize as number;
+    if (prefs.editorView === 'pedal') this.editorView = 'pedal';
+    void loadEditors(b).then((list) => (this.ownEditors = list));
     void this.watchLink();
+  }
+
+  /** a block with both editors shows this one from now on */
+  setEditorView(view: 'studio' | 'pedal') {
+    this.editorView = view;
+    void this.backend?.setPrefs({ editorView: view }).catch(() => {});
   }
 
   /** a block's own editor (BlockEditor.svelte) at this many times the pedal's screen, from now on */

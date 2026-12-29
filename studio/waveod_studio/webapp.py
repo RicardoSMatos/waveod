@@ -26,6 +26,7 @@ from waveod_studio import clonefit as CF
 from waveod_studio import compare as CMP
 from waveod_studio import controls as CT
 from waveod_studio import drums as D
+from waveod_studio import editors as ED
 from waveod_studio import favorites as FV
 from waveod_studio import flashmap as FM
 from waveod_studio import i18n as I18N
@@ -41,6 +42,7 @@ from waveod_studio import updates as UP
 from waveod_studio import wvlib as WL
 from waveod_studio import wvpreset as WP
 from waveod_studio import wvstore
+from waveod_studio.door import door, key_script
 from waveod_studio.i18n import tr
 from waveod_studio.usb import fastupdate
 from waveod_studio.usb import htmidi
@@ -491,6 +493,20 @@ class Api:
     def set_language(self, code):
         """the language of the messages from here on (the page's: docs/i18n.md)"""
         I18N.set_language(str(code))
+
+    # ------------------------------------------------------------------ blocks' own editors kept on this computer
+    def editors(self):
+        """the editors in the Studio's data folder (editors.py): {folder: where they are, list: [{dir, problem, and
+        the manifest's fields}]}. Nothing of them runs here."""
+        root = os.path.join(LOG_DIR, 'editors')
+        return dict(folder=root, list=ED.listing(root))
+
+    def editor_file(self, name):
+        """an editor's file, for the page to run: {kind: 'web', text} or {kind: 'wvui', data (base64)}"""
+        try:
+            return ED.read(os.path.join(LOG_DIR, 'editors'), name)
+        except ED.EditorError as e:
+            raise RuntimeError(tr('py.editor_file', error=str(e))) from None
 
     # ------------------------------------------------------------------ the connection
     # The page asks status() (never blocked by a call to the pedal) and shows the phase:
@@ -2090,10 +2106,14 @@ def main(argv=None):
         print(tr('py.page_missing'), file=sys.stderr)
         return 1
     api = Api(a.emu, a.port)
-    window = webview.create_window('waveod Studio', DEV_URL if a.dev else index, js_api=api, width=1440,
+    # the page reaches Api through a door that asks for this run's key (door.py), and the key goes to the page itself:
+    # a block's editor that is a page's code runs in a frame of its own, which gets neither
+    way, key = door(api)
+    window = webview.create_window('waveod Studio', DEV_URL if a.dev else index, js_api=way, width=1440,
                                    height=900, min_size=(1100, 720), background_color='#0A0A09')
     api._window = window
     window.events.closed += api._close
+    window.events.loaded += lambda *_: window.evaluate_js(key_script(key))
     # a kept profile (not private): TONE3000's sign-in in its window lasts between runs. Its HTTP cache is emptied
     # when the page changes (fresh_page); the page's preferences are the backend's (prefs.json)
     storage = os.path.join(LOG_DIR, 'webview')

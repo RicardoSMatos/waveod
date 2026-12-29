@@ -1,0 +1,121 @@
+"""Blocks' own editors kept on this computer (docs/blocks.md, "Editors for the Studio"): a folder for each under
+the Studio's data folder, `editors/<name>/`, with the editor's manifest (editor.json) and its one file.
+
+    kind "web"    editor.js: a page's code (an ES module), which the Studio runs in a frame of its own
+    kind "wvui"   editor.wasm: the pedal's editor (sdk/wvui.h) built for the Studio (tools/wvui_wasm.py)
+
+Nothing of an editor runs here: this module lists the folders and hands a file's bytes to the page.
+"""
+import base64
+import json
+import os
+import re
+
+MANIFEST = 'editor.json'
+FORMAT = 1                                      # the manifest's "waveod-editor"
+KINDS = {'web': 'editor.js', 'wvui': 'editor.wasm'}     # kind: its file when the manifest names none
+MOST = 2 * 1024 * 1024                          # bytes of an editor's file
+NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
+
+
+class EditorError(ValueError):
+    pass
+
+
+def _block(v):
+    """a block's id: a number, or its text ("0x57080007")"""
+    if isinstance(v, bool):
+        raise EditorError('block: not an id')
+    if isinstance(v, int):
+        n = v
+    elif isinstance(v, str):
+        try:
+            n = int(v, 0)
+        except ValueError:
+            raise EditorError('block: %r is not an id' % v)
+    else:
+        raise EditorError('block: not an id')
+    if not 0 < n <= 0xFFFFFFFF:
+        raise EditorError('block: %r is not an id' % v)
+    return n
+
+
+def manifest(d):
+    """a manifest as the page takes it: kind, abi, blocks [id], params, name {language: word}, entry. Raises
+    EditorError with what is wrong."""
+    if not isinstance(d, dict):
+        raise EditorError('not an object')
+    if d.get('waveod-editor') != FORMAT:
+        raise EditorError('"waveod-editor" is not %d' % FORMAT)
+    kind = d.get('kind')
+    if kind not in KINDS:
+        raise EditorError('kind: one of %s' % ', '.join(sorted(KINDS)))
+    abi = d.get('abi')
+    if isinstance(abi, bool) or not isinstance(abi, int) or abi < 1:
+        raise EditorError('abi: a number from 1')
+    blocks = d.get('blocks', [d['block']] if 'block' in d else None)
+    if not isinstance(blocks, list) or not blocks or len(blocks) > 16:
+        raise EditorError('block: the id of the block the editor is for')
+    params = d.get('params')
+    if isinstance(params, bool) or not isinstance(params, int) or not 0 <= params <= 32:
+        raise EditorError('params: the number of parameters of the block')
+    name = d.get('name')
+    if isinstance(name, str):
+        name = {'en': name}
+    if (not isinstance(name, dict) or not isinstance(name.get('en'), str) or not name['en'].strip()
+            or not all(isinstance(k, str) and isinstance(v, str) for k, v in name.items())):
+        raise EditorError('name: the word on the button, or one per language with "en" among them')
+    entry = d.get('entry', KINDS[kind])
+    if not isinstance(entry, str) or not NAME.match(entry) or entry == MANIFEST:
+        raise EditorError('entry: a file name')
+    return dict(kind=kind, abi=abi, blocks=[_block(b) for b in blocks], params=params,
+                name={k: v.strip()[:24] for k, v in name.items()}, entry=entry)
+
+
+def listing(root):
+    """the editors under `root`: [{dir, problem ('' when it can be used), and the manifest's fields}], by folder"""
+    out = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return out
+    for name in names:
+        path = os.path.join(root, name, MANIFEST)
+        if not NAME.match(name) or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                m = manifest(json.load(f))
+            size = os.path.getsize(os.path.join(root, name, m['entry']))
+            if size > MOST:
+                raise EditorError('%s: %d bytes, more than %d' % (m['entry'], size, MOST))
+            out.append(dict(m, dir=name, problem=''))
+        except (OSError, ValueError) as e:
+            out.append(dict(dir=name, problem='%s: %s' % (MANIFEST, e)))
+    return out
+
+
+def read(root, name):
+    """an editor's file: {kind, text} for "web", {kind, data (base64)} for "wvui". Raises EditorError."""
+    if not isinstance(name, str) or not NAME.match(name):
+        raise EditorError('not an editor: %r' % (name,))
+    try:
+        with open(os.path.join(root, name, MANIFEST), encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:                  # not there, not JSON, not UTF-8
+        raise EditorError('%s: %s' % (MANIFEST, e))
+    m = manifest(d)
+    try:
+        path = os.path.join(root, name, m['entry'])
+        if os.path.getsize(path) > MOST:
+            raise EditorError('%s: more than %d bytes' % (m['entry'], MOST))
+        with open(path, 'rb') as f:
+            data = f.read(MOST + 1)
+    except OSError as e:
+        raise EditorError(str(e))
+    if m['kind'] == 'web':
+        try:
+            return dict(kind='web', text=data.decode('utf-8'))
+        except UnicodeDecodeError:
+            raise EditorError('%s: not UTF-8 text' % m['entry'])
+    return dict(kind='wvui', data=base64.b64encode(data).decode('ascii'))

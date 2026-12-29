@@ -5,8 +5,9 @@
   "type": "module",
   "description": "waveod Studio's interface (Svelte 5), shown by waveod_studio/webapp.py in a pywebview window",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "editors": "node editor-kit/build.mjs",
+    "dev": "npm run editors && vite",
+    "build": "npm run editors && vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },

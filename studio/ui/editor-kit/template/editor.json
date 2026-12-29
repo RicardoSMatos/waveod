@@ -1,0 +1,8 @@
+{
+  "waveod-editor": 1,
+  "kind": "web",
+  "abi": 1,
+  "block": "0x57FF0001",
+  "params": 3,
+  "name": { "en": "Editor", "pt-BR": "Editor" }
+}
