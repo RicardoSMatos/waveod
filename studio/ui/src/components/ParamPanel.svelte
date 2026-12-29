@@ -139,8 +139,8 @@
         </button>
       {/if}
       {#if own}
-        <button class="pill" onclick={() => (ownOpen = true)} title="The block's editor, as on the pedal">
-          <Icon name="sliders" size={16} stroke={1.9} /> {own.name}
+        <button class="pill" onclick={() => (ownOpen = true)} title={t('blocked.open_title')}>
+          <Icon name="sliders" size={16} stroke={1.9} /> {t(own.name)}
         </button>
       {/if}
       <button class="pill switch" class:on={blk.on} role="switch" aria-checked={blk.on} onclick={() => studio.toggle(blk.slot)}>

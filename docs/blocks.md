@@ -729,7 +729,7 @@ cmake --preset fw -DWAVEOD_EDITORS="C:/my/block/my_editor.c"
   SDRAM. Of a block's source it includes, make what it does not use `static`, or it stays in the image.
 - A firmware built this way has the editor's code in it: it is a build of your own, not a release.
 
-### The pedal's editors in waveod Studio (a trial)
+### The pedal's editors in waveod Studio
 
 An editor knows nothing of what draws it, so the Studio can run the pedal's own: the editor's source, unchanged, is
 built as a WebAssembly module and the Studio's page stands where the firmware does.
@@ -751,8 +751,11 @@ python tools/wvui_wasm.py studio                                       those the
   finger). The dock's three cards are the page's own (`components/BlockEditor.svelte`): the wheel or a drag turns
   one, the arrows are MENU's turn.
 - **Which blocks:** `lib/editors.ts`, by the block's id and its number of parameters as on the pedal. The Delay's,
-  the Spatial Reverb's, the Poly Synth's, the Studio Comp's, the Gate SC's and the Pattern Tremolo's; the button
-  with the pedal's word is in the block's panel.
+  the Spatial Reverb's, the Poly Synth's, the Studio Comp's, the Gate SC's, the Pattern Tremolo's and the Graphic
+  EQ's; the button with the pedal's word is in the block's panel. The button's word and the sheet's own (On, the
+  size, MENU's arrows, what it says when an editor cannot run) are the catalog's `studio.blocked.*`, in the
+  Studio's language; what an editor writes itself (the names on its cards, the words in its drawing) is English, as
+  on the pedal.
 - **The block as it runs** (the table's `status`) comes from the pedal: editor protocol 32, `0x1F00002F`
   (`editor/wv_status_msgs.c`) answers a slot with the bytes its block gives, the block's id and the rig's count of
   loads. The page (`lib/status.ts`) asks only while an editor asks its table (at its `live`, 20 times a second) and
@@ -762,9 +765,8 @@ python tools/wvui_wasm.py studio                                       those the
   wait and the USB's). Pattern Tremolo gives the step and the pulse that play at the moment it is asked, so the
   Studio's playhead is a turn behind the sound and shows fewer of the pulses than the pedal's when they are fast. With a
   firmware before protocol 32, or no pedal, such an editor shows the settings alone.
-- **Not there:** what moves a parameter (a pedal, a scene) on the dock's cards, EFX, the Studio's languages for
-  the sheet's own words. Mic's and Pro EQ's editors take more than the table from the firmware and do not build
-  this way.
+- **Not there:** what moves a parameter (a pedal, a scene) on the dock's cards, and EFX. Mic's and Pro EQ's
+  editors take more than the table from the firmware and do not build this way.
 
 ## Memory
 

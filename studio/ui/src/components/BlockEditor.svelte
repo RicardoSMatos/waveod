@@ -5,10 +5,12 @@
   arrows, its press the word between them. An editor that draws its block as it runs (Studio Comp's and Gate SC's
   traces) gets that from the pedal (lib/status.ts).
 
-  A prototype: the words here are not in the catalogs yet.
+  The sheet's own words are the catalog's (studio.blocked.*). What the editor writes (its cards' names, the words
+  in its drawing) is the pedal's editor's own, English as on the pedal.
 -->
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n.svelte';
   import { EDITOR_SIZES, studio } from '../lib/store.svelte';
   import { menuInfo } from '../lib/menus';
   import { look } from '../lib/theme.svelte';
@@ -44,8 +46,8 @@
     block: () => [m?.color ?? 'var(--accent)', m?.dark ?? 'var(--accent-bg)'],
     held: (on) => (studio.dragging = on),
     docked: (c) => (cells = c),
-    title: (t, note) => (title = [t, note]),
-    failed: (why) => (problem = why),
+    title: (word, note) => (title = [word, note]),
+    failed: (why) => (problem = t('blocked.failed', { error: why })),
   };
 
   // the editor, once the block's parameters are here and the canvas is
@@ -57,11 +59,11 @@
       .then((bytes) => Editor.load(bytes, c, host))
       .then((e) => {
         if (gone) return e?.destroy();
-        if (!e) return void (problem = 'This Studio does not run this editor.');
+        if (!e) return void (problem = t('blocked.unsupported'));
         mine = ed = e;
         height = e.height;
       })
-      .catch((e) => (problem = e instanceof Error ? e.message : String(e)));
+      .catch((e) => (problem = t('blocked.failed', { error: e instanceof Error ? e.message : String(e) })));
     return () => {
       gone = true;
       mine?.destroy();
@@ -141,14 +143,14 @@
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="blocked-title" tabindex="-1" onkeydown={key} use:take
      style:--c={m?.color} style:--dark={m?.dark} style:--w="{W * size + 48}px" class:small={size < 1.5}>
   <header>
-    <h3 id="blocked-title"><span class="kicker">{title?.[0] ?? editor.name}</span>{title?.[1] ?? blk?.name ?? ''}</h3>
-    <button class="ghost size" onclick={resize} title="Size">{size}×</button>
+    <h3 id="blocked-title"><span class="kicker">{title?.[0] ?? t(editor.name)}</span>{title?.[1] ?? blk?.name ?? ''}</h3>
+    <button class="ghost size" onclick={resize} title={t('blocked.size_title')}>{size}×</button>
     {#if blk}
       <button class="ghost" class:on={blk.on} role="switch" aria-checked={blk.on} onclick={() => studio.toggle(blk.slot)}>
-        <Icon name="power" size={16} stroke={2.2} />{blk.on ? 'On' : 'Off'}
+        <Icon name="power" size={16} stroke={2.2} />{blk.on ? t('params.on') : t('params.off')}
       </button>
     {/if}
-    <button class="close" onclick={onclose} aria-label="Close"><Icon name="close" size={18} stroke={2.2} /></button>
+    <button class="close" onclick={onclose} aria-label={t('blocked.close')}><Icon name="close" size={18} stroke={2.2} /></button>
   </header>
 
   {#if problem}
@@ -159,9 +161,9 @@
     </div>
     <div class="dock">
       <div class="menu">
-        <button onclick={() => ed?.turn(Control.MENU, -1)} aria-label="MENU left"><Icon name="prev" size={18} stroke={2.2} /></button>
-        <button class="word" onclick={() => ed?.pressed(Control.MENU)} title="MENU">MENU</button>
-        <button onclick={() => ed?.turn(Control.MENU, 1)} aria-label="MENU right"><Icon name="next" size={18} stroke={2.2} /></button>
+        <button onclick={() => ed?.turn(Control.MENU, -1)} aria-label={t('blocked.menu_prev')} title={t('blocked.menu_prev')}><Icon name="prev" size={18} stroke={2.2} /></button>
+        <button class="word" onclick={() => ed?.pressed(Control.MENU)} title={t('blocked.menu_push')}>MENU</button>
+        <button onclick={() => ed?.turn(Control.MENU, 1)} aria-label={t('blocked.menu_next')} title={t('blocked.menu_next')}><Icon name="next" size={18} stroke={2.2} /></button>
       </div>
       {#each { length: KNOBS } as _, n (n)}
         {@const c = cells[n]}

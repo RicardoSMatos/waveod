@@ -118,7 +118,7 @@ Protocol 24 is for editing the sound from the Studio:
   a parameter), and the answer ends with one byte, where to go on from (0 = that is all). An older Studio asks without
   the word, gets the first part and does not read the byte.
 - Protocol 32: `0x1F00002F` {slot, size} answers with what the block in the slot shows of itself as it runs (its
-  `status`, [blocks.md](blocks.md#the-pedals-editors-in-waveod-studio-a-trial)), for the Studio to give the block's
+  `status`, [blocks.md](blocks.md#the-pedals-editors-in-waveod-studio)), for the Studio to give the block's
   own editor: {slot, the block's id, the rig's loads, n, n bytes}, at most 256 (`editor/wv_status_msgs.c`).
 
 **Reading the flash from a PC** (for analysis): in the same group,
