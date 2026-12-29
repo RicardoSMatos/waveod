@@ -28,7 +28,7 @@
   const ABI = 1;
   // a window that shows its bridge to every frame: this one drops what it can of it before the editor's code runs
   // (the calls themselves are refused without the page's key, waveod_studio/door.py)
-  for (const name of ['pywebview', 'chrome', 'webkit', 'external']) {
+  for (const name of ['pywebview', 'chrome', 'webkit', 'external', 'qt', 'QWebChannel']) {
     try { delete window[name]; } catch (e) { /* not ours to delete */ }
     try { Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false }); } catch (e) { /* fixed */ }
   }
