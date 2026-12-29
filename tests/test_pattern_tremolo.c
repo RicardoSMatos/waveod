@@ -8,7 +8,8 @@
  *   - Ping Pong: a step turns down one side, the other passes;
  *   - Retrigger, All: a pick sends the pattern to its first step, once, and so does a strum; a note that rings
  *     does not; off, nothing does. Accent: even picking is one restart (the first pick), a pick three times as
- *     hard is another, and so is the first after two seconds of silence; a strum is one;
+ *     hard is another, and so is the first after two seconds of silence; one pick in four 8 dB over the others
+ *     is one each time; a strum is one;
  *   - the status says the step that plays; the Output; knobs that are no numbers do no harm.
  */
 #define WVFX_ABI 2                              /* 25 parameters */
@@ -354,6 +355,23 @@ void test_pattern_tremolo(void)
                 CHECK(s.restarts == 14, "All, the same playing: each of the 14 picks (%u)", (unsigned)s.restarts);
         }
     }
+    /* Accent: sixteen picks half a second apart, every fourth 8 dB over the others: each of those restarts it */
+    defaults();
+    knob[PTR_RETRIGGER] = 1.0f;
+    start();
+    for (int f = 0; f < 9 * 44100; f += FRAMES) {
+        for (int i = 0; i < FRAMES; i++) {
+            float v = 0.0f;
+            for (int n = 0; n < 16; n++)
+                if (f + i >= 4410 + n * 22050)
+                    v += pick(f + i, 4410 + n * 22050, n & 1 ? 247.0f : 196.0f, n & 3 ? 0.2f : 0.5f, 400.0f);
+            io[2 * i] = io[2 * i + 1] = v;
+        }
+        block(io, FRAMES, 1);
+    }
+    pattern_tremolo_block.status(&st, &s, sizeof s);
+    CHECK(s.restarts == 4, "Accent: one pick in four 8 dB over the others, four restarts (%u)", (unsigned)s.restarts);
+
     /* Accent, the strum: its strings are one pick, and what they come to together is what the next one has to
        pass: a strum like the one before, a second later and over what still rings of it, is no restart */
     defaults();

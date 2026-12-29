@@ -29,11 +29,12 @@
  * All restarts on each of those picks, at once: the pattern follows the picking, and with long steps it never
  * leaves its start. Accent asks for a hard one. The block keeps the level of the playing (`ref`): a pick's peak
  * over its 200 ms, taken at once from a harder pick and half the way from a softer one (not from one RETRIG_GHOST
- * under it: a noise), and falling away over RETRIG_MEMORY_MS while there is sound, over RETRIG_PAUSE_MS while the
- * input is RETRIG_QUIET under it (a pause). A pick restarts the pattern when its peak passes RETRIG_ACCENT times
- * what that was as it began, at the frame it does (a strum, at the string that takes it there). Even picking
- * leaves the pattern running; a harder pick restarts it, and so does the first one after a pause of about a
- * second. (The falls are 1 - 1/frames a frame: wvfx_exp2 is too coarse for seconds.)
+ * under it: a noise), and falling away over RETRIG_MEMORY_MS. A pick restarts the pattern when its peak passes
+ * RETRIG_ACCENT times what that was as it began, at the frame it does (a strum, at the string that takes it
+ * there). And a pause forgets it: once the input has stayed RETRIG_QUIET under that level for RETRIG_PAUSE_MS,
+ * the next pick restarts the pattern at once, whatever its strength. Even picking leaves the pattern running; a
+ * harder pick restarts it, and so does the first one after the sound has died away for a second. (The fall is
+ * 1 - 1/frames a frame: wvfx_exp2 is too coarse for seconds.)
  *
  * Bypassed, the output is the input bit for bit (the change takes one block) and the pattern waits at its first
  * step. On, with nothing to turn down (Depth 0, or every step at 100 %) and Output at 0 dB, it is bit for bit too.
@@ -56,13 +57,13 @@
 #define RETRIG_ACCENT  1.8f                     /* Accent: the peak over what the playing left, 5 dB */
 #endif
 #ifndef RETRIG_MEMORY_MS
-#define RETRIG_MEMORY_MS 8000.0f                /* what the playing left falls away in this... */
+#define RETRIG_MEMORY_MS 8000.0f                /* the level of the playing falls away in this */
 #endif
 #ifndef RETRIG_PAUSE_MS
-#define RETRIG_PAUSE_MS 1500.0f                 /* ... and in this while the input is RETRIG_QUIET under it */
+#define RETRIG_PAUSE_MS 1000.0f                 /* a pause: the input RETRIG_QUIET under that level for this long */
 #endif
 #ifndef RETRIG_QUIET
-#define RETRIG_QUIET   0.125f
+#define RETRIG_QUIET   0.125f                   /* 18 dB */
 #endif
 #ifndef RETRIG_SOFTER
 #define RETRIG_SOFTER  0.5f                     /* a softer pick takes what the playing left this far to itself */
@@ -108,7 +109,8 @@ struct state {
     float fade_du, cut_du;                      /* 1 / frames: the fade between two steps, the shortest one */
     float rate;
     float fast_c, slow_c;                       /* the retrigger's followers, a frame */
-    float memory_c, pause_c;                    /* what the playing left, a frame: with sound, in a pause */
+    float memory_c;                             /* the level of the playing, a frame */
+    uint32_t quiet, pause_frames;               /* frames the input has been under it, and those of a pause */
     /* the pattern */
     uint32_t ph;                                /* inside the step of the straight grid */
     uint8_t k;                                  /* that step */
@@ -199,6 +201,7 @@ static void rest(struct state *s)
     s->fast = s->slow = s->ref = 0.0f;
     s->armed = 1;
     s->hold = 0;
+    s->quiet = 0;
     s->running = 0;
 }
 
@@ -215,7 +218,7 @@ static int init(void *state, void *buffer, const struct wvfx_env *env, const flo
     s->hold_frames = (uint32_t)(0.001f * RETRIG_HOLD_MS * rate);
 
     s->memory_c = 1.0f - 1.0f / (0.001f * RETRIG_MEMORY_MS * rate);
-    s->pause_c = 1.0f - 1.0f / (0.001f * RETRIG_PAUSE_MS * rate);
+    s->pause_frames = (uint32_t)(0.001f * RETRIG_PAUSE_MS * rate);
     changed(s, knobs, 500);
     design(s, knobs, 500, rate);
     rest(s);
@@ -278,7 +281,11 @@ static void process(void *state, const struct wvfx_io *io)
             restart = s->retrigger != RETRIG_OFF;
         }
         slow += s->slow_c * (fast - slow);
-        ref *= fast < RETRIG_QUIET * ref ? s->pause_c : s->memory_c;
+        ref *= s->memory_c;
+        if (fast >= RETRIG_QUIET * ref)
+            s->quiet = 0;
+        else if (++s->quiet >= s->pause_frames)
+            ref = 0.0f;                         /* a pause: the next pick starts it over */
         /* the pattern */
         int step;
         if (restart) {

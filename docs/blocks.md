@@ -484,15 +484,17 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
   pattern two to four times on the way (so two picks less than 200 ms apart are one). With All the pattern
   follows the picking, and with long steps it never leaves its start: that is what Accent is for. The block keeps
   the level of the playing: a pick's peak over its 200 ms, taken at once from a harder pick and half the way from
-  a softer one (one 12 dB under it is a noise and changes nothing), falling away over 8 s while there is sound
-  and over 1.5 s while the input is 18 dB under it. A pick restarts the pattern when its peak passes 1.8 times
-  (5 dB) what that level was as the pick began, at the frame it does: at once after a pause, and for a strum over
-  ringing strings at the string that takes it there. So even picking leaves the pattern running, a harder pick
-  restarts it, a pick as hard as the others does after about a second of silence, and one accent every four
-  picks keeps restarting it if it is 5 to 6 dB over them. On takes of this project's own guitars, restarts with
-  All and with Accent: notes picked one a second 79 and 4, 41 and 8, 36 and 10; arpeggios 30 and 3; playing of
-  all kinds 56 and 9; single notes five seconds apart 6 and 6; long chords 7 and 7; chords strummed every three
-  seconds 14 and 9, 16 and 12, 16 and 11. The picks themselves (All), measured on six
+  a softer one (one 12 dB under it is a noise and changes nothing), falling away over 8 s. A pick restarts the
+  pattern when its peak passes 1.8 times (5 dB) what that level was as the pick began, at the frame it does: a
+  strum over ringing strings, at the string that takes it there (0.1 to 0.2 s into it on the takes below). And a
+  pause forgets the level: once the input has stayed 18 dB under it for a second, the next pick restarts the
+  pattern at once, whatever its strength. So even picking leaves the pattern running, a harder pick restarts it,
+  one as hard as the others does once the sound has died away for a second, and an accent of 8 dB on every fourth
+  pick restarts it each time. On takes of this project's own guitars, restarts with All and with Accent: notes
+  picked one a second 79 and 2, 41 and 3, 36 and 3; arpeggios 30 and 3; playing of all kinds 56 and 8; single
+  notes five seconds apart 6 and 5; long chords 7 and 7; chords strummed every three seconds, some left to die
+  away and some not, 14 and 6, 16 and 6, 16 and 8 (of those twenty, nine after a pause, at once). There is no
+  record of which picks of those takes were meant as accents. The picks themselves (All), measured on six
   takes of each kind from a public set of labelled DI takes (another guitar): 99 % of single notes four seconds
   apart and 98 % of the notes of scales, with under one restart a minute that is no note; in dense playing over
   ringing strings 35 % of the note starts (those that stand out) and 4 restarts a minute that match no label. On
@@ -511,8 +513,8 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
   Pong; the step the status says against the sum over 20 times around; Sync and a tempo that changes; Retrigger,
   All, on two picks, a strum, off, on a low note that beats for four seconds (its own pick only), and that a
   restart from a silent step does not click; Retrigger, Accent: of fourteen picks half a second apart the first,
-  the one three times as hard and the one after two seconds of silence restart it, and of two strums alike the
-  first; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
+  the one three times as hard and the one after two seconds of silence restart it, one pick in four 8 dB over
+  the others restarts it each time, and of two strums alike the first does; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
   ARM emulator, the module in the firmware's library: the output's peaks follow the default pattern step by step.
 
 ## A block's own editor (`src/sdk/wvui.h`)
