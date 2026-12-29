@@ -237,11 +237,15 @@ export class DemoBackend implements Backend {
     const COMP = 0x57000004, GATE = 0x57000001, STEPS = 0x57080007, POINTS = 32;
     if (!b || !b.on || ![COMP, GATE, STEPS].includes(b.id >>> 0)) return none;
     const v = (k: number, or: number) => r.params[slot]?.find((p) => p.k === k)?.value ?? or;
-    if ((b.id >>> 0) === STEPS) {                        // Pattern Tremolo (pattern_tremolo.h): the step by the clock
-      const BEATS = [4, 2, 3, 4 / 3, 1, 1.5, 2 / 3, 0.5, 0.75, 1 / 3, 0.25];
-      const sec = v(1, 0) >= 0.5 ? (60 / (r.tempo || 120)) * BEATS[Math.min(10, Math.max(0, Math.round(v(0, 4))))] : 1 / Math.max(0.5, v(0, 8));
-      const n = Math.min(16, Math.max(1, Math.round(v(6, 8))));
-      return { ...none, data: [1, Math.floor(Date.now() / 1000 / sec) % n, n, 1, 0, 0, 0, 0].slice(0, size) };
+    if ((b.id >>> 0) === STEPS) {                        // Pattern Tremolo (pattern_tremolo.h): the step and the
+      const BEATS = [4, 2, 3, 4 / 3, 1, 1.5, 2 / 3, 0.5, 0.75, 1 / 3, 0.25];     // pulse by the clock, no Swing
+      const PULSES = [0, 1, 2, 3, 4, 6, 8, 12, 16];
+      const sec = v(1, 0) >= 0.5 ? (60 / (r.tempo || 120)) * BEATS[Math.min(10, Math.max(0, Math.round(v(0, 4))))] : 1 / Math.max(0.1, v(0, 2));
+      const n = Math.min(8, Math.max(1, Math.round(v(6, 8)))), order = Math.round(v(10, 0));
+      const slots = order === 1 && n > 2 ? 2 * n - 2 : n, t = Date.now() / 1000 / sec, slot = Math.floor(t) % slots;
+      const step = order === 2 ? (Math.floor(t) * 7919) % n : slot < n ? slot : 2 * (n - 1) - slot;
+      const pulses = PULSES[Math.min(8, Math.max(0, Math.round(v(19 + step, 0))))];
+      return { ...none, data: [2, step, n, 1, 0, 0, 0, 0, Math.floor((t % 1) * pulses), pulses, 0, 0].slice(0, size) };
     }
     const count = Math.floor((Date.now() / 1000) * (44100 / 512)) >>> 0;
     const level = (n: number) => {                       // dB of point n: the same whenever it is asked

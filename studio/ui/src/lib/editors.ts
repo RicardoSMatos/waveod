@@ -31,7 +31,7 @@ const EDITORS: BlockEditor[] = [
   { ids: [id(FX, 12), 0x57017e02], params: 15, name: 'Synth', url: synth },
   { ids: [id(DYN, 4)], params: 12, name: 'Comp', url: comp },
   { ids: [id(DYN, 1)], params: 6, name: 'Gate', url: gate },
-  { ids: [id(MOD, 7)], params: 25, name: 'Steps', url: steps },
+  { ids: [id(MOD, 7)], params: 27, name: 'Steps', url: steps },
 ];
 
 export function editorFor(blk: Block | null): BlockEditor | null {

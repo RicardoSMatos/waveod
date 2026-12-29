@@ -458,24 +458,35 @@ draws its curve with.
 ## Pattern Tremolo (MOD › Tremolo)
 
 A step sequencer on the volume (`blocks/pattern_tremolo.c`), a module of the library, with an editor of its own
-where the pattern is drawn (below): 1 to 16 steps, each with its level, played in a loop. Stereo, no latency. The
-pattern's sums are `blocks/pattern_tremolo.h`, which the editor draws its line with. It has 25 parameters, so it is
-an ABI 2 module (a waveod of editor protocol 31 or later).
+where the pattern is drawn (below): 1 to 8 steps, each with a level and a pattern of pulses of its own, played in
+a loop, there and back or at random. A step can last a bar and hold sixteen pulses, so eight of them make long
+chains. Stereo, no latency. The pattern's sums are `blocks/pattern_tremolo.h`, which the editor draws its line
+with. It has 27 parameters, so it is an ABI 2 module (a waveod of editor protocol 31 or later).
 
-- **Rate, Sync:** the Rate is steps a second (0.5 to 40); with Sync on a step is one of the tempo's divisions, 1/1
+- **Rate, Sync:** the Rate is steps a second (0.1 to 10); with Sync on a step is one of the tempo's divisions, 1/1
   to 1/16. The steps are counted in a 32-bit phase, a frame at a time: a step starts on its frame whatever the
   block's size. The block follows the tempo it is told, not a clock's bar: it does not know where the bar starts
   (Retrigger is how a player puts it there).
-- **Depth:** a step's gain is `1 − Depth (1 − level)`. At 100 % a step at 0 is silence; at 0 nothing moves.
-- **Swing:** the off-beat steps (the 2nd, 4th...) start late, by half a step at 100 % (67 % is the triplet feel),
-  and the step before each lasts that much longer: the pattern stays as long as its steps, with an odd number of
-  them too (the last one is then a plain step).
-- **Smooth:** a step's gain is reached from the one before by a fade without corners that starts with the step:
-  64 frames (1.5 ms) at 0, so that a cut does not click, and the shortest step's whole length at 100 %, which
-  makes alternate steps a rounded wave.
-- **Ping Pong:** a step turns down one side only, the 1st, 3rd... the left and the 2nd, 4th... the right, while
-  the other side passes. A pattern of low steps then throws the sound from side to side; one with every step at
-  100 % does nothing, as without it.
+- **Level 1-8, Depth:** a step's volume is `1 − Depth (1 − level)`, and the floor is `1 − Depth`: as far down as
+  anything goes. At Depth 100 % the floor is silence; at 0 nothing moves.
+- **Pattern 1-8:** what a step does with its volume. **Hold** stays there. **1x, 2x, 3x, 4x, 6x, 8x, 12x, 16x**
+  are that many pulses filling the step, each at the step's volume for **Duty** of its length (10 to 90 %) and at
+  the floor after. Where a pulse starts comes from the same phase as the steps, so the pulses of a step fill it
+  to the frame, a long or a short step of a swung pattern too. With Sync at 1/1 a step of 16x is a bar of
+  sixteenths, one of 12x a bar of eighth triplets.
+- **Order:** **Loop** plays the steps in their order; **Bounce** there and back (1 2 3 4 3 2, the ends once);
+  **Random** any of them each time (the same run each time the block starts). The places in time the steps are
+  played in are the slots: as many as the steps, or `2 steps − 2` for Bounce.
+- **Swing:** the off-beat slots (the 2nd, 4th...) start late, by half a step at 100 % (67 % is the triplet feel),
+  and the slot before each lasts that much longer: the pattern stays as long as its slots, with an odd number of
+  them too (the last one is then a plain one). A step's pulses fill the slot it plays in.
+- **Smooth:** a gain is reached from the one before by a fade without corners that starts with the change: 64
+  frames (1.5 ms) at 0, so that a cut does not click, and at 100 % the whole stretch between two changes (a
+  pulse's shorter part, less a frame so that it is over when the next one starts; for Hold the shortest slot),
+  which makes pulses and alternate steps a rounded wave.
+- **Ping Pong:** what turns down does it on one side only, in turn, while the other side passes: a Hold step by
+  its number (the 1st, 3rd... the left, the 2nd, 4th... the right), a pulse by its number in its step. A pattern
+  of pulses then throws the sound from side to side; one of Hold steps at 100 % does nothing, as without it.
 - **Retrigger:** a pick sends the pattern back to its first step: **All** = each pick, **Accent** = a pick
   harder than the playing before it, or the first one after a pause. It listens to the input: its peak, falling
   in 30 ms, against the same smoothed over 25 ms; a pick is a peak twice what was there (6 dB) and over −40 dBFS,
@@ -500,22 +511,36 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
   ringing strings 35 % of the note starts (those that stand out) and 4 restarts a minute that match no label. On
   takes of this project's own guitars, far quieter (peaks at −21 to −27 dBFS): one restart for each of 6 single
   notes and of 13 notes played with the bar; 14 strummed chords 14 restarts, 7 long chords 7, 14 chords on
-  another guitar 16. The restart, and a knob that moves the step that plays, get the 1.5 ms fade.
+  another guitar 16. A restart plays the first step from its first pulse, with Random too. The restart, and a
+  knob that moves the gain that plays, get the 1.5 ms fade.
 - **Nothing to pay at rest:** bypassed, the output is the input to the bit and the pattern waits at its first
-  step; on, with nothing to turn down (Depth 0, or every step at 100 %) and Output at 0 dB, to the bit too.
-- **Scenes:** each step is a parameter like any other, so a pattern drawn while the scenes are in play takes one
-  scene parameter per step moved, of the 32 a preset has.
-- **Its status** (`WVFX_STATUS`) is the step that plays, whether the block is on, and how many times Retrigger
-  restarted it: the editor's playhead.
-- **Checked** (`tests/test_pattern_tremolo.c`): the three cases that pass to the bit; each step's gain and the
-  Depth; blocks of 17 frames against blocks of 64, sample for sample; the header's sum against the block over the
-  second time around, for 1, 2, 5, 8 and 16 steps, Swing 0 / 67 / 100, Smooth 0 / 40 / 100, each side with Ping
-  Pong; the step the status says against the sum over 20 times around; Sync and a tempo that changes; Retrigger,
-  All, on two picks, a strum, off, on a low note that beats for four seconds (its own pick only), and that a
-  restart from a silent step does not click; Retrigger, Accent: of fourteen picks half a second apart the first,
-  the one three times as hard and the one after two seconds of silence restart it, one pick in four 8 dB over
-  the others restarts it each time, and of two strums alike the first does; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
-  ARM emulator, the module in the firmware's library: the output's peaks follow the default pattern step by step.
+  step; on, with nothing to turn down (Depth 0, or every step on Hold at 100 %) and Output at 0 dB, to the bit
+  too.
+- **Scenes:** each level and each pattern is a parameter like any other, so a pattern drawn while the scenes are
+  in play takes one scene parameter per level or pattern moved, of the 32 a preset has.
+- **Its status** (`WVFX_STATUS`, version 2, 12 bytes) is the step that plays and of its pulses the one that
+  plays, whether the block is on, and how many times Retrigger restarted it: the editor's playhead.
+- **An older preset:** until 6392b5b the block had 16 steps of a level each (25 parameters) under the same id. A
+  preset saved with that one loads and plays, with what its steps held in the places of Duty, Order, the levels
+  and the patterns: it has to be set again.
+- **Checked** (`tests/test_pattern_tremolo.c`): the three cases that pass to the bit; a Hold step's gain, the
+  Depth and a pulse's two levels; blocks of 17 frames against blocks of 64, sample for sample, with pulses, Swing,
+  Smooth and Ping Pong; each of 1x to 16x gives that many pulses in a long slot and in a short one, at Swing 0 /
+  67 / 100 and Duty 10 / 50 / 90, up for Duty of the time within a hundredth; the header's sum against the block
+  over the second time around, for 1, 2, 3, 5 and 8 steps, Swing 0 / 67 / 100, Smooth 0 / 40 / 100, Loop and
+  Bounce, the patterns it starts with and a mix of Hold, 1x, 3x, 6x, 12x and 16x, each side with Ping Pong; the
+  step the status says against the sum over 20 times around, Loop and Bounce; Random stays in the steps played
+  and is the same run again; the pulse the status says; Sync and a tempo that changes; Ping Pong by step and by
+  pulse; Retrigger, All, on two picks (Random too), a strum, off, on a low note that beats for four seconds (its
+  own pick only), and that a restart from a silent step or from the down part of a pulse does not click;
+  Retrigger, Accent: of fourteen picks half a second apart the first, the one three times as hard and the one
+  after two seconds of silence restart it, one pick in four 8 dB over the others restarts it each time, and of
+  two strums alike the first does; fewer steps and fewer slots than where it is; the Output and the bypass; knobs
+  that are no numbers. With every step on Hold the block gives what the 16-step one gave for its first eight
+  steps, sample for sample (670 runs: noise, Sync, Retrigger on a guitar take). In the ARM emulator: the module
+  alone gives the PC build's output on a guitar take within 1.5e-8, for five settings; in the whole firmware,
+  with the module in its library, a preset of the older block loads and the status gives the step and the pulse
+  over the editor protocol.
 
 ## A block's own editor (`src/sdk/wvui.h`)
 
@@ -618,15 +643,19 @@ editor: the edit screen then has a pill for it.
 - **Pattern Tremolo's** (`ui/editors/pattern_tremolo_editor.c`), for the library's module by its id, the first
   editor of a block with more than 15 parameters: the pattern as bars side by side, as many as Steps and across
   the whole card. A bar's height is its step's level and its width the time the step lasts, so Swing is seen (the
-  off-beat bars narrower, the ones before them wider); over the bars a line is the gain the pattern makes over one
-  time around, the block's own sum, which shows what Depth leaves over a low bar and how Smooth rounds the steps.
-  The step that plays is lit, from the block's status at the editor's `live`: the playhead, 20 looks a second, so
-  past some 10 steps a second it skips steps. Under the bars their numbers, or L and R with Ping Pong on. A drag
-  draws: each bar the finger passes takes the finger's height, the bars between two places of the finger the
-  heights between them (one `set` per bar that changed). A tap picks a step for the dock, whose first row is the
-  editor's own: Step (knob 1 chooses it, a card of the editor's with `dock`) / its Level (`dock_param_as`) /
-  Steps; the other rows are Rate / Sync / Swing, Depth / Smooth / Output and Ping Pong / Retrigger. Nothing was
-  added to the table for it.
+  off-beat bars narrower, the ones before them wider). A step on Hold is one bar; a step of pulses is as many thin
+  bars as it has pulses, each as wide as Duty leaves it (16x in an eighth of the card is a hatching of two-pixel
+  bars). Over the bars a line is the gain the pattern makes over one time around in the steps' order, the block's
+  own sum, which shows what Depth leaves over a low bar and how Smooth rounds the pulses; it is left out over a
+  step whose pulses have a part under four pixels, which a line of two pixels a point cannot follow. What plays is
+  lit, from the block's status at the editor's `live`: the step, and of a step of pulses the pulse. It is a
+  playhead of 20 looks a second, so it skips pulses past some 10 a second. Under the bars a Hold step's number (L
+  or R with Ping Pong on) or a step's pattern (4x). A drag draws: each bar the finger passes takes the finger's
+  height, the bars between two places of the finger the heights between them (one `set` per bar that changed). A
+  tap picks a step for the dock, and a tap under a bar, on its name, gives it the next pattern. The dock's first
+  row is the editor's own: Step (knob 1 chooses it, a card of the editor's with `dock`) / its Level / its Pattern
+  (both `dock_param_as`, the pattern as a bar of nine parts); the other rows are Rate / Sync / Steps, Swing / Duty
+  / Smooth, Depth / Output / Order and Ping Pong / Retrigger. Nothing was added to the table for it.
 - **Delay's** (`ui/editors/delay_editor.c`), for the Delay block (docs/delay.md) by its id: its repeats along a
   line of time, as a note played once on both sides would come back. The note is a grey bar at the left, as loud
   as the Mix leaves it; each repeat is a bar where it comes back, as tall as it is loud (dB, from +6 down to -54).
@@ -727,8 +756,8 @@ python tools/wvui_wasm.py studio                                       those the
   beside the other calls, like the meters; it hands the editor the bytes last read, none when they are another
   block's or another preset's, or older than a second. Studio Comp and Gate SC keep their last 371 ms with a
   count of the points made, so their traces are whole however the turns fall, a little behind the sound (the turn's
-  wait and the USB's). Pattern Tremolo gives the step that plays at the moment it is asked, so the Studio's
-  playhead is a turn behind the sound and shows fewer of the steps than the pedal's when they are fast. With a
+  wait and the USB's). Pattern Tremolo gives the step and the pulse that play at the moment it is asked, so the
+  Studio's playhead is a turn behind the sound and shows fewer of the pulses than the pedal's when they are fast. With a
   firmware before protocol 32, or no pedal, such an editor shows the settings alone.
 - **Not there:** what moves a parameter (a pedal, a scene) on the dock's cards, EFX, the Studio's languages for
   the sheet's own words. Mic's and Pro EQ's editors take more than the table from the firmware and do not build
