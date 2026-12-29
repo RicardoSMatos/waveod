@@ -540,7 +540,10 @@ with. It has 27 parameters, so it is an ABI 2 module (a waveod of editor protoco
   steps, sample for sample (670 runs: noise, Sync, Retrigger on a guitar take). In the ARM emulator: the module
   alone gives the PC build's output on a guitar take within 1.5e-8, for five settings; in the whole firmware,
   with the module in its library, a preset of the older block loads and the status gives the step and the pulse
-  over the editor protocol.
+  over the editor protocol; and a library with this module written over that protocol while a preset of the
+  older one plays leaves the chain with the 27-parameter block, its editor open and its playhead moving, no fault
+  (the older values stay as they were stored, a Rate of 12.18 Hz or 16 Steps on their cards, until they are
+  touched; the block takes each into its range).
 
 ## A block's own editor (`src/sdk/wvui.h`)
 
