@@ -827,6 +827,26 @@ static void test_midi_exact(void)
     control_midi(&r, 20, 5, run, 0);
     CHECK(first && !r.preset.slot[slot].on, "a toggle flips at each 5");
 
+    /* a controller that alternates 127 and 0 itself, one value per press (issue #57): a toggle for each value flips at
+       every press, whatever the block and the controller start at */
+    c->count = 0;
+    struct control flip = every;
+    flip.arg = CB_TOGGLE;
+    control_set_exact(&flip, 127);
+    preset_control_add(c, &flip);
+    control_set_exact(&flip, 0);
+    preset_control_add(c, &flip);
+    for (int start = 0; start < 4; start++) {
+        int state = start & 1, flips = 0;
+        rig_set_on(&r, slot, state);
+        for (int press = 0; press < 4; press++) {
+            control_midi(&r, 20, (press + (start >> 1)) & 1 ? 0 : 127, run, 0);
+            flips += r.preset.slot[slot].on == (state ^= 1);
+        }
+        CHECK(flips == 4, "block %s, first value %d: %d of 4 presses flip it", start & 1 ? "on" : "off",
+              start >> 1 ? 0 : 127, flips);
+    }
+
     /* a MIDI out: the one value, every time; a program change; beside a link that follows every value */
     c->count = 0;
     struct control cc = { .key = CK_MIDI + 20, .modes = CM_ALL };

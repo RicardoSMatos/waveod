@@ -1,4 +1,4 @@
-"""waveod Studio as a Windows app (tools/package_studio.py): the interface in its own window, no console, no
+"""waveod Studio as an app (tools/package_studio.py): the interface in its own window, no console, no
 Python needed on the machine. `python -m waveod_studio --web` is the same app from the sources."""
 import os
 import sys
@@ -29,6 +29,22 @@ def windows_language():
     return buf.value if k.LCIDToLocaleName(k.GetUserDefaultUILanguage(), buf, 85, 0) else None
 
 
+def linux_window():
+    """Qt for the window (the one packed), and Chromium's sandbox off only where the system refuses it: Ubuntu 23.10
+    and later keep unprivileged programs from the user namespaces it needs, and the window would not open"""
+    os.environ.setdefault('PYWEBVIEW_GUI', 'qt')
+    pid = os.fork()
+    if not pid:
+        try:
+            os.unshare(os.CLONE_NEWUSER)
+            os.unshare(os.CLONE_NEWNET)         # refused when the first gave no rights
+            os._exit(0)
+        except OSError:
+            os._exit(1)
+    if os.waitpid(pid, 0)[1]:
+        os.environ.setdefault('QTWEBENGINE_DISABLE_SANDBOX', '1')
+
+
 def dotnet_failed(e):
     text = ''.join(traceback.format_exception(type(e), e, e.__traceback__)).lower()
     return any(m in text for m in MARKS)
@@ -47,6 +63,8 @@ if __name__ == '__main__':
     windows = sys.platform == 'win32' and getattr(sys, 'frozen', False)
     if windows:
         unblock(getattr(sys, '_MEIPASS', os.path.dirname(sys.executable)))
+    if sys.platform == 'linux':
+        linux_window()
     from waveod_studio import webapp
     try:
         code = webapp.main(sys.argv[1:])

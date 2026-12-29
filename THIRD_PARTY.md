@@ -23,13 +23,15 @@ stock firmware's machine code, so that both play and store the same; see `docs/s
 
 ## In waveod Studio's download
 
-`tools/package_studio.py` puts these in the app (`waveod-studio-vX.Y.Z-windows.zip`, `-macos.zip`), each under its
+`tools/package_studio.py` puts these in the app (`waveod-studio-vX.Y.Z-windows.zip`, `-macos.zip` and the Linux packages), each under its
 own terms:
 
 | Part | For | Licence |
 |---|---|---|
 | Python | the app's interpreter (PyInstaller) | PSF License |
 | pywebview | the window | BSD-3-Clause |
+| PySide6 with Qt and Qt WebEngine (Linux only) | the window's engine | LGPL-3.0; Chromium's parts under their own; source: https://download.qt.io/official_releases/QtForPython/ |
+| QtPy (Linux only) | pywebview's way to Qt | MIT |
 | sounddevice, with PortAudio | Reamp and the preset levelling | MIT, MIT |
 | the NAM -> Clone converter | `tools/clonefit` (with the NAM, Eigen and nlohmann parts above) | as above |
 

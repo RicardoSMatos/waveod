@@ -322,6 +322,8 @@ class Port:
 
 if sys.platform == 'darwin':                        # macOS: the same names on CoreMIDI (usb/coremidi.py)
     from .coremidi import list_ports, Port         # noqa: E402,F401,F811
+elif sys.platform == 'linux':                       # Linux: the same names on ALSA rawmidi (usb/rawmidi.py)
+    from .rawmidi import list_ports, Port          # noqa: E402,F401,F811
 
 
 def transact(port, cmd, payload=b'', flag=FLAG_DATA, want=None, timeout=8.0, gap=0.04, log=print, naks=True):

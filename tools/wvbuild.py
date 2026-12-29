@@ -119,6 +119,8 @@ def clonefit(quiet=True):
            '-I', os.path.join(NAM_CORE, 'Dependencies', 'nlohmann'), '-o', CLONEFIT] + srcs
     if os.name == 'nt':                 # the C and C++ runtimes linked in: runs without the Visual C++ redistributable
         cmd.insert(1, '-fms-runtime-lib=static')
+    elif sys.platform == 'linux':       # the C++ runtime linked in: runs on an older distribution
+        cmd[1:1] = ['-static-libstdc++', '-static-libgcc']
     if not quiet:
         print('compilando o conversor (um minuto ou dois)...', flush=True)
     r = subprocess.run(cmd, capture_output=True, text=True)

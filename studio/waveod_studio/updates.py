@@ -77,7 +77,8 @@ def firmware_name(version):
 
 
 def studio_name(version, platform):
-    return 'waveod-studio-v%s-%s.zip' % (version, 'macos' if platform == 'darwin' else 'windows')
+    ends = {'darwin': 'macos.zip', 'linux': 'linux-x86_64.AppImage'}
+    return 'waveod-studio-v%s-%s' % (version, ends.get(platform, 'windows.zip'))
 
 
 def sums(text):

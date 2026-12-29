@@ -13,9 +13,11 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 import time
+import webbrowser
 
 from waveod_studio import backup as B
 from waveod_studio import bench as BN
@@ -391,6 +393,27 @@ def flash_view(data):
             for area, name, lo, hi, n, last in FM.areas(data)]
 
 
+def outside_env(env, packed):
+    """the environment `env` for a program that is not ours, from the packed Linux app: without what points into its
+    folder `packed` (LD_LIBRARY_PATH, Qt's paths), with the user's own LD_LIBRARY_PATH back (PyInstaller keeps it)"""
+    out = {k: v for k, v in env.items() if packed not in v}
+    own = out.pop('LD_LIBRARY_PATH_ORIG', None)
+    return dict(out, LD_LIBRARY_PATH=own) if own else out
+
+
+def browse(url):
+    """`url` in the computer's browser. The packed Linux app must not hand it its own libraries: with them Fedora's
+    Firefox does not start"""
+    if sys.platform == 'linux' and getattr(sys, 'frozen', False):
+        try:
+            subprocess.Popen(['xdg-open', url], env=outside_env(os.environ, sys._MEIPASS), start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        except OSError:                             # no xdg-open here
+            pass
+    webbrowser.open(url)
+
+
 def file_name(text):
     """a name Windows takes for a file"""
     return re.sub(r'[\\/:*?"<>|]+', ' ', text).strip() or 'preset'
@@ -442,6 +465,7 @@ class Api:
         self._t3k = None                            # TONE3000's Select flow under way (tone3000.Flow)
         self._t3k_win = None                        # its window
         self._set('starting', msg('py.link_emu_starting') if emu else msg('py.link_looking'))
+        self._searching = threading.Lock()
         threading.Thread(target=self._watch, daemon=True).start()
 
     # ------------------------------------------------------------------ the page's preferences, the language
@@ -501,7 +525,9 @@ class Api:
             if self._updating:
                 wait = WATCH_S
             elif self._pedal is None:
-                self._try()
+                with self._searching:               # update_firmware waits for a search under way to free the port
+                    if not self._updating:
+                        self._try()
                 wait = SEARCH_S if self._link['phase'] in ('searching', 'starting') else RETRY_S
             else:
                 if not self._present():
@@ -1432,6 +1458,8 @@ class Api:
             raise RuntimeError(tr('py.update_emu'))
         img = U.Image.load(path)
         self._updating, self._cancel_update = True, False
+        with self._searching:                       # a search under way holds the port; no other starts from here on
+            pass
         with self._lock:                            # after the call under way
             pedal, self._pedal = self._pedal, None
         if pedal is not None:
@@ -1561,8 +1589,7 @@ class Api:
         downloads it"""
         if not UP.openable(url):
             raise RuntimeError(tr('py.upd_bad_link'))
-        import webbrowser
-        webbrowser.open(url)
+        browse(url)
 
     # ------------------------------------------------------------------ user IRs (the original's group 4)
     def irs(self):
@@ -1627,8 +1654,7 @@ class Api:
         except Exception:                           # noqa: BLE001 - the browser then
             win = None
         if win is None:
-            import webbrowser
-            webbrowser.open(flow.url)
+            browse(flow.url)
             return dict(window=False)
         self._t3k_win = win
         win.events.closed += flow.cancel           # the user closed it: canceled (nothing if it already ended)
@@ -1699,8 +1725,7 @@ class Api:
         """a page of TONE3000's site (the tone, its creator, the home page) in the computer's browser"""
         if not T3K.is_site_url(url):
             raise RuntimeError(tr('py.upd_bad_link'))
-        import webbrowser
-        webbrowser.open(url)
+        browse(url)
 
     @staticmethod
     def _t3k_text(code):

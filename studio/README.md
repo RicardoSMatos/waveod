@@ -5,7 +5,7 @@ The PC app of the waveod firmware (QME-200 / Sonicake Matribox II Pro). It talks
 what the original PC editor knows.
 
 Self-contained: Python 3.10+ and its standard library only (Tkinter; USB MIDI through the Windows multimedia API
-with ctypes, or CoreMIDI on macOS). Releases bring it as an app for Windows and for macOS (`tools/package_studio.py`). The new interface (`--web`, below) adds pywebview. The visual kit, the USB MIDI transport and the firmware updater started as copies of Matribox
+with ctypes, CoreMIDI on macOS or ALSA on Linux). Releases bring it as an app for Windows, macOS and Linux (`tools/package_studio.py`). The new interface (`--web`, below) adds pywebview. The visual kit, the USB MIDI transport and the firmware updater started as copies of Matribox
 Studio's (MIT licence) and live in `waveod_studio/ui` and `waveod_studio/usb`; the IBM Plex fonts are under the
 SIL Open Font License (`waveod_studio/fonts/OFL.txt`).
 
@@ -20,6 +20,21 @@ Close the original editor first: the MIDI port is exclusive. The app opens it on
 
 Command line, without the window: `python -m waveod_studio info | list | backup F | restore F | dump F [--all] |
 latency [L|R|SEND|AUX|PRESET]`.
+
+### Linux
+
+Three packages for x86-64, with glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36...):
+
+    chmod +x waveod-studio-*.AppImage && ./waveod-studio-*.AppImage      # any distribution, nothing installed
+    sudo apt install ./waveod-studio-*-linux-amd64.deb                   # Debian, Ubuntu
+    sudo dnf install ./waveod-studio-*-linux-x86_64.rpm                  # Fedora
+
+From the sources: `pip install pywebview sounddevice PySide6 qtpy`, then `python -m waveod_studio --web`.
+
+The pedal must be in `6 IN / 4 OUT` (GLOBAL › USB AUDIO › CHANNELS): `2 IN / 2 OUT` has no MIDI. Root is not needed;
+where the pedal is refused, add your user to the group `audio`. The window's engine (Chromium) runs in a sandbox that
+Ubuntu 23.10 and later refuse to programs without an AppArmor profile: the .deb installs one, the AppImage runs
+without the sandbox there. waveod Studio's files go to `~/waveodStudio`.
 
 ## What it does
 
@@ -71,6 +86,7 @@ latency [L|R|SEND|AUX|PRESET]`.
 | `waveod_studio/ui/updateview.py` | the firmware update dialog |
 | `waveod_studio/usb/htmidi.py` | the editor protocol's SysEx packets, LZO, Windows MIDI ports (winmm) |
 | `waveod_studio/usb/coremidi.py` | the pedal's MIDI ports on macOS (CoreMIDI through ctypes); `htmidi` uses it there |
+| `waveod_studio/usb/rawmidi.py` | the pedal's MIDI ports on Linux (ALSA rawmidi through ctypes); `htmidi` uses it there |
 | `waveod_studio/usb/qmeupdate.py` | firmware upload through the bootloader |
 | `waveod_studio/usb/fastupdate.py` | firmware update written by a pedal that runs waveod (`docs/update.md`) |
 | `waveod_studio/emulated.py` | the emulated pedal (`../tools/emu.py` + `../tools/check_editor.py`'s USB host) |

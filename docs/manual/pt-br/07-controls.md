@@ -706,7 +706,9 @@ ou a um knob. O CC 0, o 68 e o 69 não podem ter ações.
 - Um bloco fica ligado de 64 para cima e desligado abaixo disso (`Reversed`: ao contrário).
 - Um bloco com o `Toggle` ligado se inverte cada vez que chega um valor de 64 ou mais; valores menores não fazem nada. Use com
   um controlador que manda sempre o mesmo valor, como 127, a cada pisada. Se o próprio controlador alterna entre 127
-  e 0, deixe o `Toggle` desligado, senão seriam necessárias duas pisadas.
+  e 0, um valor por pisada, deixe o `Toggle` desligado, senão seriam necessárias duas pisadas. Nesse caso a primeira
+  pisada pode não fazer nada, se pedir o estado em que o bloco já está; para inverter a cada pisada, veja
+  [Um controlador que alterna entre 127 e 0](#um-controlador-que-alterna-entre-127-e-0).
 - Uma função, uma cena e um program change são executados cada vez que chega um valor de 64 ou mais. Um modulador
   dispara a partir de 64 e para abaixo disso.
 
@@ -737,6 +739,16 @@ Studio 0.6.0 ou anterior também as apaga.
 
 Um CC com ações, neste preset ou em todos os presets, faz o que elas dizem em vez da função fixa dele, descrita
 abaixo, em qualquer valor.
+
+#### Um controlador que alterna entre 127 e 0
+
+Alguns controladores mandam 127 em uma pisada e 0 na seguinte. Para inverter um bloco a cada pisada, seja qual for o
+estado em que o preset o deixa, dê ao CC duas ações nesse bloco, as duas com o `Toggle` ligado: uma com `CC value` 127,
+a outra com 0. Se o bloco já tem ali uma ação em `All`, mude essa para 127 e acrescente só a de 0: deixada em `All`, ela
+inverteria o bloco de volta a cada 127.
+
+Não serve para um botão que manda 127 ao pisar e 0 ao soltar: o bloco se inverteria duas vezes a cada pisada. Para
+esse, basta uma ação com o `Toggle` ligado, em `All`.
 
 ### Mensagens MIDI fixas
 

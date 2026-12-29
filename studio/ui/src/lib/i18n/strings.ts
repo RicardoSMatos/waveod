@@ -1988,6 +1988,7 @@ export type MsgKey =
   | 'upd.downloading'
   | 'upd.download_failed'
   | 'upd.studio_how'
+  | 'upd.studio_how_linux'
   | 'upd.pending'
   | 'global.keeps'
   | 'perf.bench_file'
@@ -3997,6 +3998,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "upd.downloading": "Downloading the firmware from GitHub…",
     "upd.download_failed": "Download failed",
     "upd.studio_how": "Your browser is downloading the new Studio: close this one, extract the zip and open the new one.",
+    "upd.studio_how_linux": "Your browser is downloading the new Studio: close this one, make the AppImage executable and open it.",
     "upd.pending": "{version} is out, but GitHub is still preparing its files. Try again in a few minutes.",
     "global.keeps": "The pedal keeps settings two seconds after the last change.",
     "perf.bench_file": "A file goes only to the RAM and is read from the disk again at every measurement; a block's .c source is built by the SDK first (src/sdk/wvfx.h). With <b>Watch</b>, each time the file is saved it is measured again: edit, save, compare.",
@@ -6005,6 +6007,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "upd.downloading": "Baixando o firmware do GitHub…",
     "upd.download_failed": "O download falhou",
     "upd.studio_how": "O navegador está baixando o Studio novo: feche este, extraia o zip e abra o novo.",
+    "upd.studio_how_linux": "O navegador está baixando o Studio novo: feche este, torne o AppImage executável e abra-o.",
     "upd.pending": "A {version} saiu, mas o GitHub ainda está preparando os arquivos dela. Tente de novo em alguns minutos.",
     "global.keeps": "O pedal guarda os ajustes dois segundos depois da última mudança.",
     "perf.bench_file": "Um arquivo vai só para a memória RAM e é lido do disco de novo a cada medição; a fonte .c de um bloco é compilada pelo SDK antes (src/sdk/wvfx.h). Com <b>Vigiar</b>, cada vez que o arquivo é salvo ele é medido de novo: edite, salve, compare.",
@@ -8013,6 +8016,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "upd.downloading": "Descargando el firmware de GitHub…",
     "upd.download_failed": "La descarga falló",
     "upd.studio_how": "El navegador está descargando el Studio nuevo: cierra este, extrae el zip y abre el nuevo.",
+    "upd.studio_how_linux": "El navegador está descargando el Studio nuevo: cierra este, haz ejecutable el AppImage y ábrelo.",
     "upd.pending": "Ya salió {version}, pero GitHub todavía está preparando sus archivos. Inténtalo de nuevo en unos minutos.",
     "global.keeps": "El pedal guarda los ajustes dos segundos después del último cambio.",
     "perf.bench_file": "Un archivo va solo a la RAM y se vuelve a leer del disco en cada medición; la fuente .c de un bloque la compila antes el SDK (src/sdk/wvfx.h). Con <b>Vigilar</b>, cada vez que se guarda el archivo se vuelve a medir: edita, guarda, compara.",
@@ -10021,6 +10025,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "upd.downloading": "Firmware wird von GitHub heruntergeladen…",
     "upd.download_failed": "Download fehlgeschlagen",
     "upd.studio_how": "Dein Browser lädt das neue Studio herunter: schließe dieses, entpacke das ZIP und öffne das neue.",
+    "upd.studio_how_linux": "Dein Browser lädt das neue Studio herunter: schließe dieses, mache das AppImage ausführbar und öffne es.",
     "upd.pending": "{version} ist da, aber GitHub bereitet die Dateien noch vor. Versuche es in ein paar Minuten noch einmal.",
     "global.keeps": "Das Pedal speichert Einstellungen zwei Sekunden nach der letzten Änderung.",
     "perf.bench_file": "Eine Datei kommt nur in den RAM und wird bei jeder Messung neu von der Festplatte gelesen; die .c-Quelle eines Blocks wird zuerst vom SDK gebaut (src/sdk/wvfx.h). Mit <b>Beobachten</b> wird bei jedem Speichern der Datei neu gemessen: bearbeiten, speichern, vergleichen.",
@@ -12029,6 +12034,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "upd.downloading": "Download del firmware da GitHub…",
     "upd.download_failed": "Download non riuscito",
     "upd.studio_how": "Il browser sta scaricando il nuovo Studio: chiudi questo, estrai lo zip e apri quello nuovo.",
+    "upd.studio_how_linux": "Il browser sta scaricando il nuovo Studio: chiudi questo, rendi eseguibile l'AppImage e aprilo.",
     "upd.pending": "{version} è uscita, ma GitHub sta ancora preparando i suoi file. Riprova tra qualche minuto.",
     "global.keeps": "Il pedale memorizza le impostazioni due secondi dopo l'ultima modifica.",
     "perf.bench_file": "Un file va solo nella RAM e viene riletto dal disco a ogni misura; il sorgente .c di un blocco viene prima compilato dall'SDK (src/sdk/wvfx.h). Con <b>Osserva</b>, ogni volta che il file viene salvato è misurato di nuovo: modifica, salva, confronta.",

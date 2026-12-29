@@ -328,6 +328,7 @@
   "studio.upd.downloading": "Downloading the firmware from GitHub…",
   "studio.upd.download_failed": "Download failed",
   "studio.upd.studio_how": "Your browser is downloading the new Studio: close this one, extract the zip and open the new one.",
+  "studio.upd.studio_how_linux": "Your browser is downloading the new Studio: close this one, make the AppImage executable and open it.",
   "studio.upd.pending": "{version} is out, but GitHub is still preparing its files. Try again in a few minutes.",
   "studio.global.keeps": "The pedal keeps settings two seconds after the last change.",
   "studio.perf.bench_file": "A file goes only to the RAM and is read from the disk again at every measurement; a block's .c source is built by the SDK first (src/sdk/wvfx.h). With <b>Watch</b>, each time the file is saved it is measured again: edit, save, compare.",

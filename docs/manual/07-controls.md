@@ -698,7 +698,9 @@ CC 0, 68 and 69 cannot have actions.
 - A block is on from 64 up and off below (`Reversed`: the other way round).
 - A block with `Toggle` on flips each time a value of 64 or more arrives; lower values do nothing. Use it with a
   controller that sends the same value, such as 127, at every press. If the controller itself alternates between 127
-  and 0, leave `Toggle` off, or it would need two presses.
+  and 0, one value per press, leave `Toggle` off, or it would need two presses. The first press may then do nothing,
+  if it asks for the state the block is already in; to flip at every press, see
+  [A controller that alternates between 127 and 0](#a-controller-that-alternates-between-127-and-0).
 - A function, a scene and a program change run each time a value of 64 or more arrives. A modulator starts from 64
   and stops below.
 
@@ -729,6 +731,16 @@ in waveod Studio 0.6.0 or earlier.
 
 A CC with actions, in this preset or in every preset, does what they say instead of its fixed job below, whatever the
 value.
+
+#### A controller that alternates between 127 and 0
+
+Some controllers send 127 at one press and 0 at the next. To flip a block at every press, whatever state the preset
+starts it in, give the CC two actions on that block, both with `Toggle` on: one with `CC value` 127, the other with 0.
+If the block already has an action at `All` there, change that one to 127 and add only the one at 0: left at `All`, it
+would flip the block back at each 127.
+
+Not for a button that sends 127 when pressed and 0 when let go: the block would flip twice at each press. For that
+one, a single action with `Toggle` on, at `All`, is enough.
 
 ### Fixed MIDI messages
 

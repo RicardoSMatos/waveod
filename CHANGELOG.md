@@ -66,6 +66,12 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 - Settings: hold a setting's knob card for 2 seconds to put it back to its saved value, without stepping through
   every choice. See [the manual](docs/manual/12-global.md#going-back-to-the-saved-value).
 
+- waveod Studio on Linux: an AppImage, a `.deb` and a `.rpm` (x86-64), with the pedal's MIDI on ALSA. See
+  [Linux](studio/README.md#linux).
+
+- waveod Studio: a firmware write started while the Studio was still looking for the pedal waits for that search to
+  free the MIDI port, instead of failing because the port is in use.
+
 - USB: the pedal connects to computers where it was not recognised (Linux: `Cannot enable. Maybe the USB cable is
   bad?`), although the original firmware and the update mode worked on the same port. The start-up now turns the USB
   charger detector off and calibrates the transmitter, as the original does.

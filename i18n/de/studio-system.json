@@ -328,6 +328,7 @@
   "studio.upd.downloading": "Firmware wird von GitHub heruntergeladen…",
   "studio.upd.download_failed": "Download fehlgeschlagen",
   "studio.upd.studio_how": "Dein Browser lädt das neue Studio herunter: schließe dieses, entpacke das ZIP und öffne das neue.",
+  "studio.upd.studio_how_linux": "Dein Browser lädt das neue Studio herunter: schließe dieses, mache das AppImage ausführbar und öffne es.",
   "studio.upd.pending": "{version} ist da, aber GitHub bereitet die Dateien noch vor. Versuche es in ein paar Minuten noch einmal.",
   "studio.global.keeps": "Das Pedal speichert Einstellungen zwei Sekunden nach der letzten Änderung.",
   "studio.perf.bench_file": "Eine Datei kommt nur in den RAM und wird bei jeder Messung neu von der Festplatte gelesen; die .c-Quelle eines Blocks wird zuerst vom SDK gebaut (src/sdk/wvfx.h). Mit <b>Beobachten</b> wird bei jedem Speichern der Datei neu gemessen: bearbeiten, speichern, vergleichen.",

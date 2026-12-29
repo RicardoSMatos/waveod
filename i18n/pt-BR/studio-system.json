@@ -328,6 +328,7 @@
   "studio.upd.downloading": "Baixando o firmware do GitHub…",
   "studio.upd.download_failed": "O download falhou",
   "studio.upd.studio_how": "O navegador está baixando o Studio novo: feche este, extraia o zip e abra o novo.",
+  "studio.upd.studio_how_linux": "O navegador está baixando o Studio novo: feche este, torne o AppImage executável e abra-o.",
   "studio.upd.pending": "A {version} saiu, mas o GitHub ainda está preparando os arquivos dela. Tente de novo em alguns minutos.",
   "studio.global.keeps": "O pedal guarda os ajustes dois segundos depois da última mudança.",
   "studio.perf.bench_file": "Um arquivo vai só para a memória RAM e é lido do disco de novo a cada medição; a fonte .c de um bloco é compilada pelo SDK antes (src/sdk/wvfx.h). Com <b>Vigiar</b>, cada vez que o arquivo é salvo ele é medido de novo: edite, salve, compare.",

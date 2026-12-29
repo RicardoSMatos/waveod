@@ -47,6 +47,8 @@ Everything happens in this repository (github.com/zxmarcos/waveod):
      It holds the NAM -> Clone converter, built with the static C++ runtime.
    - `waveod-studio-vX.Y.Z-macos.zip`: the same built on a macOS runner, an .app for Apple silicon with the
      pedal's MIDI on CoreMIDI.
+   - `waveod-studio-vX.Y.Z-linux-x86_64.AppImage`, `-linux-amd64.deb`, `-linux-x86_64.rpm`: the same built on Ubuntu
+     22.04 (glibc 2.35 or later), with Qt WebEngine for the window and the pedal's MIDI on ALSA.
    - `fwports-vX.Y.Z-windows.zip`, `fwports-vX.Y.Z-macos.zip`: fwports as an app of its own, without Python
      (`tools/package_fwports.py`, docs/fwports.md).
    - `SHA256SUMS.txt`, made by the last job over all of them.
