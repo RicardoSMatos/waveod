@@ -841,13 +841,15 @@ itself shows a `web`-only block's knobs.
   (`index.html`: `frame-src 'none'`) refuses that, and the sheet ends an editor whose frame shows a second
   document ("it left its frame").
 - **The calls to Python** (`waveod_studio/door.py`): every method of the Studio's backend is behind a key made at
-  each run and handed to the page itself. On Windows a call from a frame does not arrive at all; on systems whose
-  window shows its bridge to every frame, the call arrives without the key and is refused.
+  each run and handed to the page itself. On Windows and on Linux a frame has no bridge, so a call from one does not
+  arrive at all; on systems whose window shows its bridge to every frame, the call arrives without the key and is
+  refused.
 - **What it is given** is the block's parameters, name and state, the tempo, the language, the theme, and the
   block's status while it asks. Nothing of the computer, the pedal's other blocks or presets.
-- **Measured** on Windows (WebView2) with `studio/tests/check_editor_frame.py`, an editor written to do harm in
-  a real window: nothing reached the page, the key, the storage, Python or the network. macOS' and Linux'
-  windows were not measured: run the check there before trusting an editor that is not yours. Not tried: WebRTC
+- **Measured** on Windows (WebView2) and on Linux (Qt WebEngine, the packaged Studio's window) with
+  `studio/tests/check_editor_frame.py`, an editor written to do harm in a real window: nothing reached the page,
+  the key, the storage, Python or the network. macOS' window was not measured: run the check there before
+  trusting an editor that is not yours. Not tried: WebRTC
   and DNS look-ups as ways out, which a policy does not always close. An editor can still send sets as fast as
   it likes; the Studio coalesces them like a knob held.
 

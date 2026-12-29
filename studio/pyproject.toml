@@ -22,4 +22,4 @@ waveod-studio = "waveod_studio.__main__:main"
 include = ["waveod_studio*"]
 
 [tool.setuptools.package-data]
-waveod_studio = ["fonts/*", "web/*", "web/assets/*"]
+waveod_studio = ["fonts/*", "web/*", "web/assets/*", "web/editors/*", "web/editors/*/*"]

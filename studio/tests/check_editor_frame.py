@@ -4,7 +4,7 @@
 
 A web editor's code may be anyone's (docs/blocks.md, "Editors for the Studio"). It runs in a frame of its own
 (studio/ui/src/lib/webeditor/frame.html) and what holds it there depends on the window the system gives pywebview,
-so this is checked in one: Windows' WebView2, macOS' WKWebView and Linux' WebKitGTK each show their bridge to Python
+so this is checked in one: Windows' WebView2, macOS' WKWebView and Linux' Qt WebEngine or WebKitGTK each show their bridge to Python
 differently. Run it on the system you want to know about.
 
 The window here is a stand-in for the Studio's: the same frame document, the same policy on the page, the same door
