@@ -576,7 +576,7 @@ void fs_card_fill(struct ui_ctx *ui, struct fs_card *c, int key, int mode, int f
     const struct preset_controls *tab = control_table(r, key, mode, 0);
     int alt = control_alt(r, key, mode);            /* its second function: a name and a colour of its own */
     struct fs_what w = fs_key_words(ui, key, mode, 0, flags ? FSW_ACTING : FSW_PLUS, name, sizeof name);
-    const char *label = alt ? tab->alt_label[key] : tab->label[key];
+    const char *label = control_label(r, key, mode, alt);
     if (label[0])
         lv_snprintf(name, sizeof name, "%s", label);
     int state = control_state(r, key, mode, 0), on = state == 1;

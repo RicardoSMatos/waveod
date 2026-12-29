@@ -324,8 +324,9 @@ if sys.platform == 'darwin':                        # macOS: the same names on C
     from .coremidi import list_ports, Port         # noqa: E402,F401,F811
 
 
-def transact(port, cmd, payload=b'', flag=FLAG_DATA, want=None, timeout=8.0, gap=0.04, log=print):
-    """send one message; return the payload of the first reply whose cmd == want (None if want is None)"""
+def transact(port, cmd, payload=b'', flag=FLAG_DATA, want=None, timeout=8.0, gap=0.04, log=print, naks=True):
+    """send one message; return the payload of the first reply whose cmd == want (None if want is None).
+    A NAK raises, unless naks is False: then it is passed over and the reply waited for"""
     pk = packets(message(cmd, payload), flag)
     rx = Reassembler()
     port.receive()
@@ -341,6 +342,8 @@ def transact(port, cmd, payload=b'', flag=FLAG_DATA, want=None, timeout=8.0, gap
             if not r:
                 continue
             if r[0] == FLAG_NAK:
+                if not naks:
+                    continue
                 raise RuntimeError('pedal rejected the packet at offset %d (NAK)' % r[2])
             if r[1] == want:
                 return r[2]

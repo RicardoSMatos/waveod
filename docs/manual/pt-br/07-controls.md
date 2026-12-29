@@ -244,7 +244,7 @@ Toque duas vezes em `Name and colour` para abrir o painel dela, `Name and colour
 
 - `Name on the card`: o nome que o cartão do footswitch mostra no lugar do nome do bloco, com até 8 caracteres,
   digitado no teclado de nomes ([O teclado de nomes](03-saving.md#o-teclado-de-nomes)). `Automatic` mostra o que o
-  footswitch faz.
+  footswitch faz. No modo Presets, um footswitch que carrega o preset dele continua mostrando isso (`Preset A`).
 - As cores: `Automatic` e sete cores para a luz do footswitch. Toque em uma: ela é aplicada na hora e o painel
   continua aberto. `Automatic` pega a cor do primeiro bloco que o footswitch liga e desliga (branco quando ele não
   liga e desliga nenhum). A cor que você escolhe também vale para a luz de um footswitch com uma função (`Tap tempo`

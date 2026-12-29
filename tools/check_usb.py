@@ -100,10 +100,15 @@ def main():
     f = u.control(setup(0xa1, 1, 0x0100, 0x1100, 4))
     check(f == struct.pack('<I', 44100), 'clock: still 44.1 kHz after SET 48 kHz', f.hex() if f else 'stalled')
     v = u.control(setup(0xa1, 1, 0x0201, 0x0900, 2))
-    check(v == b'\x64\x00', 'recording channel 1 volume 100')
-    check(u.control(setup(0x21, 1, 0x0201, 0x0c00, 2), b'\x32\x00') == b'', 'playback channel 1 volume -> 50')
-    check(u.control(setup(0xa1, 1, 0x0201, 0x0c00, 2)) == b'\x32\x00', 'playback channel 1 volume reads 50')
-    check(u.control(setup(0x21, 1, 0x0201, 0x0c00, 2), b'\x64\x00') == b'', 'back to 100')
+    check(v == b'\0\0', 'recording channel 1 volume 0 dB')
+    r = u.control(setup(0xa1, 2, 0x0201, 0x0c00, 8))
+    check(r == struct.pack('<Hhhh', 1, -60 * 256, 0, 128), 'volume range -60..0 dB', r.hex() if r else 'stalled')
+    check(u.control(setup(0x21, 1, 0x0201, 0x0c00, 2), struct.pack('<h', -20 * 256)) == b'',
+          'playback channel 1 volume -> -20 dB')
+    check(u.control(setup(0xa1, 1, 0x0201, 0x0c00, 2)) == struct.pack('<h', -20 * 256),
+          'playback channel 1 volume reads -20 dB')
+    check(u.control(setup(0x21, 1, 0x0201, 0x0c00, 2), struct.pack('<h', 100)) == b'', 'volume above the range')
+    check(u.control(setup(0xa1, 1, 0x0201, 0x0c00, 2)) == b'\0\0', 'is held at 0 dB')
     check(u.control(setup(0xa1, 1, 0x0208, 0x0900, 2)) is None, 'no recording channel 8 (stall)')
 
     # recording at 24 bits (alternate setting 2): 6 channels x 4 bytes, 5 or 6 frames per microframe
@@ -146,15 +151,110 @@ def main():
     check(peak > 0.01, 'playback tone at the outputs', 'peak %.4f' % peak)
     mix = [struct.unpack_from('<6i', p, 24 * i)[4] for p in rec[-40:] for i in range(len(p) // 24)]
     check(mix and max(abs(x) for x in mix) > 0.05 * 2 ** 31, 'playback tone in recording channel 5')
+
+    # the computer's volume in dB: the tone at the outputs, master and channel 1 added up, silence, and full again
+    def out_peak(master, channel):
+        nonlocal phase
+        u.control(setup(0x21, 1, 0x0200, 0x0c00, 2), struct.pack('<h', master))
+        u.control(setup(0x21, 1, 0x0201, 0x0c00, 2), struct.pack('<h', channel))
+        top, start = 0, sum(out_frames)
+        for blk in range(24):
+            while sum(out_frames) < start + 64 * (blk + 1):
+                n = 6 if len(out_frames) % 2 else 5
+                pk = b''
+                for i in range(n):
+                    t = sum(out_frames) + i
+                    pk += struct.pack('<4i', int(0.2 * 2 ** 31 * math.sin(2 * math.pi * 500 * t / 44100)), 0, 0, 0)
+                if not u.transfer_out(0x01, pk):
+                    break
+                out_frames.append(n)
+            _, dac = b.audio_block(phase, freq=0.0, level=0.0)
+            phase += 1
+            if blk >= 16:
+                top = max(top, max(abs(x) for x in dac[0::4]))
+        return top
+    ref = out_peak(0, 0)
+    for master, channel, want in ((-20 * 256, 0, -20), (0, -20 * 256, -20), (-6 * 256, -6 * 256, -12)):
+        got = 20 * math.log10(max(out_peak(master, channel), 1) / max(ref, 1))
+        check(abs(got - want) < 0.5, 'playback at master %d dB, channel %d dB' % (master // 256, channel // 256),
+              '%.2f dB' % got)
+    quiet = out_peak(-32768, 0)
+    check(quiet < ref * 1e-3, 'playback volume 0x8000 is silence', '%d of %d' % (quiet, ref))
+    check(abs(out_peak(0, 0) / max(ref, 1) - 1) < 0.02, 'back at 0 dB')
     check(u.control(setup(0x01, 11, 0, 1)) == b'' and u.control(setup(0x01, 11, 0, 2)) == b'', 'streams off')
+
+    # a Samsung tablet (Exynos) cuts 44 frames per millisecond in 8 equal packets, 5.5 frames each: the frames are put
+    # together again, and the 44000 frames a second are resampled. A 500 Hz tone on playback 1, the others silent:
+    # what is not that tone at the output in the last blocks, over it, and the peak of recording 3 (the chain)
+    def split_frames(frame, blocks, alt):
+        nonlocal phase
+        u.control(setup(0x01, 11, alt, 1))
+        check(u.control(setup(0x01, 11, alt, 2)) == b'', 'split frames: playback on, %d-byte frames' % frame)
+        data, sent, uf, dac, chain = b'', 0, 0.0, [], 0
+        for blk in range(blocks):
+            uf += 64 / 44100 * 8000
+            while uf >= 1:
+                uf -= 1
+                while len(data) < frame * 11 // 2:
+                    v = int(0.2 * 2 ** 31 * math.sin(2 * math.pi * 500 * sent / 44100))
+                    data += struct.pack('<%di' % (frame // 4), v, *[0] * (frame // 4 - 1))
+                    sent += 1
+                u.transfer_out(0x01, data[:frame * 11 // 2])
+                data = data[frame * 11 // 2:]
+                p = u.transfer_in(0x81)
+                if frame == 16 and p and blk > 20:
+                    chain = max([chain] + [abs(struct.unpack_from('<6i', p, 24 * i)[2]) for i in range(len(p) // 24)])
+            dac += b.audio_block(phase, freq=0.0, level=0.0)[1][0::4]
+            phase += 1
+        u.control(setup(0x01, 11, 0, 1))
+        u.control(setup(0x01, 11, 0, 2))
+        x = dac[-882:]                      # ten periods
+        s, c = (2 / 882 * sum(v * fn(2 * math.pi * 500 * i / 44100) for i, v in enumerate(x))
+                for fn in (math.sin, math.cos))
+        rest = [v - s * math.sin(2 * math.pi * 500 * i / 44100) - c * math.cos(2 * math.pi * 500 * i / 44100)
+                for i, v in enumerate(x)]
+        return math.sqrt(2 * sum(v * v for v in rest) / 882) / max(math.hypot(s, c), 1), chain / 2 ** 31
+    rest, chain = split_frames(16, 150, 2)
+    check(rest < 0.1, 'split frames, 6-In 4-Out: a clean tone', 'the rest %.3f of it' % rest)
+    check(chain < 1e-4, 'split frames, 6-In 4-Out: playback 1 stays out of the chain', 'peak %.5f' % chain)
+
+    # a host that sends whole frames and, once, a packet with half a frame too many: the channels are back in place from
+    # the second whole packet on, so the tone on playback 1 does not stay on playback 3 (the chain); read once the
+    # preset's delay and reverb have died away
+    u.control(setup(0x01, 11, 2, 1))
+    u.control(setup(0x01, 11, 2, 2))
+    sent, uf, count, before, after = 0, 0.0, 0, 0, 0
+    for blk in range(340):
+        uf += 64 / 44100 * 8000
+        while uf >= 1:
+            uf -= 1
+            pk = b''
+            for i in range(6 if count % 2 else 5):
+                pk += struct.pack('<4i', int(0.2 * 2 ** 31 * math.sin(2 * math.pi * 500 * sent / 44100)), 0, 0, 0)
+                sent += 1
+            u.transfer_out(0x01, pk + bytes(8) if count == 600 else pk)
+            count += 1
+            p = u.transfer_in(0x81)
+            top = max((abs(struct.unpack_from('<6i', p, 24 * i)[2]) for i in range(len(p) // 24)), default=0) if p else 0
+            if 300 < count <= 600:
+                before = max(before, top)
+            elif count > 3600:
+                after = max(after, top)
+        b.audio_block(phase, freq=0.0, level=0.0)
+        phase += 1
+    u.control(setup(0x01, 11, 0, 1))
+    u.control(setup(0x01, 11, 0, 2))
+    check(count > 3800 and before / 2 ** 31 < 1e-4, 'whole frames: playback 1 stays out of the chain',
+          'peak %.5f' % (before / 2 ** 31))
+    check(after / 2 ** 31 < 1e-4, '... also after one packet with half a frame', 'peak %.5f' % (after / 2 ** 31))
 
     # re-amping: playback 3 joins the guitar into the chain at unity whatever the computer's playback volume
     # (waveod; the original scales it): the processed recording (channel 3) with a tone on playback 3, the playback
-    # master volume at 100 and then at 1, the same
+    # master volume at 0 dB and then at -60 dB, the same
     def reamp_peak(volume):
         nonlocal phase
-        check(u.control(setup(0x21, 1, 0x0200, 0x0c00, 2), struct.pack('<H', volume)) == b'',
-              'playback master volume -> %d' % volume)
+        check(u.control(setup(0x21, 1, 0x0200, 0x0c00, 2), struct.pack('<h', volume * 256)) == b'',
+              'playback master volume -> %d dB' % volume)
         u.control(setup(0x01, 11, 2, 1))
         u.control(setup(0x01, 11, 2, 2))
         sent, got, uf = [], [], 0.0
@@ -181,11 +281,11 @@ def main():
         u.control(setup(0x01, 11, 0, 2))
         ch3 = [struct.unpack_from('<6i', p, 24 * i)[2] for p in got[-60:] for i in range(len(p) // 24)]
         return max((abs(x) for x in ch3), default=0) / 2 ** 31
-    full, low = reamp_peak(100), reamp_peak(1)
+    full, low = reamp_peak(0), reamp_peak(-60)
     check(full > 1e-3, 're-amp tone in the processed recording', 'peak %.5f' % full)
     check(full > 0 and abs(20 * math.log10(max(low, 1e-9) / full)) < 1.0,
-          're-amp level the same at playback volume 1', '%.5f vs %.5f' % (low, full))
-    u.control(setup(0x21, 1, 0x0200, 0x0c00, 2), struct.pack('<H', 100))
+          're-amp level the same at playback volume -60 dB', '%.5f vs %.5f' % (low, full))
+    u.control(setup(0x21, 1, 0x0200, 0x0c00, 2), struct.pack('<h', 0))
 
     # "2-In 2-Out": asked for through the editor protocol (global setting 0x0600 = 1, a SysEx on the MIDI port)
     msg = struct.pack('<II', 0x11000001, 12) + bytes([8 + 17]) + struct.pack('<II', 0x0600, 1) + b'\x11\0\0'
@@ -221,6 +321,10 @@ def main():
                 got.append(len(p))
     check(got and all(n % 8 == 0 for n in got) and set(n // 8 for n in got[40:]) <= {5, 6},
           'stereo packets of 5-6 frames x 8 bytes', str(sorted(set(got))))
+
+    u.control(setup(0x01, 11, 0, 1))
+    rest, _ = split_frames(8, 700, 1)       # a second: the ring would have run dry
+    check(rest < 0.1, 'split frames, 2-In 2-Out: a clean tone', 'the rest %.3f of it' % rest)
 
     print('%d failed' % check.failed)
     sys.exit(1 if check.failed else 0)

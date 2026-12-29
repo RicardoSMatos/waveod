@@ -997,10 +997,21 @@ static void test_alt(void)
     c->alt_colour[CK_D] = 2;
     strcpy(c->label[CK_D], "DRIVE");
     strcpy(c->alt_label[CK_D], "TAP 2");
-    CHECK(strcmp(control_label(&r, CK_D, CM_STOMP), "DRIVE") == 0, "the first function's card name");
-    control_alt_flip(&r, CK_D);
-    CHECK(strcmp(control_label(&r, CK_D, CM_STOMP), "TAP 2") == 0, "switched: the second function's");
-    control_alt_flip(&r, CK_D);
+    CHECK(strcmp(control_label(&r, CK_D, CM_STOMP, 0), "DRIVE") == 0, "the first function's card name");
+    CHECK(strcmp(control_label(&r, CK_D, CM_STOMP, 1), "TAP 2") == 0, "the second function's");
+    /* the name is the preset's also where the key plays the global links; the global table's only with its links */
+    strcpy(r.global.label[CK_D], "ALL");
+    CHECK(control_from_global(&r, CK_D, CM_SCENE, 0, 0) && !control_from_global(&r, CK_D, CM_STOMP, 0, 0) &&
+          strcmp(control_label(&r, CK_D, CM_SCENE, 0), "DRIVE") == 0, "a scene key's name in the preset");
+    r.global.label[CK_D][0] = 0;
+    CHECK(control_from_global(&r, CK_D, CM_PRESET, 0, 0) && !control_label(&r, CK_D, CM_PRESET, 0)[0],
+          "preset mode: a key that loads its preset keeps the preset's name");
+    strcpy(r.global.label[CK_D], "ALL");
+    c->label[CK_D][0] = 0;
+    CHECK(strcmp(control_label(&r, CK_D, CM_SCENE, 0), "ALL") == 0 && !control_label(&r, CK_D, CM_STOMP, 0)[0],
+          "none in the preset: the global table's, for its own links only");
+    r.global.label[CK_D][0] = 0;
+    strcpy(c->label[CK_D], "DRIVE");
 
     /* auto off: kept where the second function is decided (the preset's own, else the global table's) */
     r.global.alt_auto[CK_D] = 2;

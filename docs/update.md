@@ -122,6 +122,8 @@ A pedal that does not answer `0x1F000033` has no such update: waveod Studio uses
 
 ## From the computer
 
+When an update fails: [update_troubleshooting.md](update_troubleshooting.md).
+
 - waveod Studio: `Update firmware` does it by itself. It tries this update on a pedal that runs waveod and falls
   back to the bootloader's when the pedal does not have it, refuses the file or fails.
 - Command line: `python -m waveod_studio.usb.fastupdate FW.bin [--dry]` (`--dry` sends and checks, and gives up

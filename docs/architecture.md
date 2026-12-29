@@ -504,6 +504,8 @@ slow block in a row switches every slot off (`engine/overload.c`). A block in wh
 (spillover) does not count: its tail is cut instead ([spillover.md](spillover.md)). The audio interrupt does it itself, because
 an overloaded interrupt may starve the main loop; the main loop then sets the preset's on/off flags to match
 (the preset counts as edited) and shows the warning (`ui/alert.c`), lighting a screen the timeout had put out.
+An overload the main loop has not seen yet when a chain is built (another preset, an edit) is dropped: it was the old
+chain's, and a new one that is too heavy trips the guard again (`start_built`, `model/rig.c`).
 The scenes keep their blocks: recalling one, the active one too, switches its blocks on again. The modules stay
 loaded. Block times,
 slow blocks and overloads are in the diagnostics panel of the settings.
@@ -697,7 +699,8 @@ bars that fit.
 ## USB
 
 The RT1062's USB OTG1 (ChipIdea core, device mode) is brought up like the original app: PLL_USB1 at 480 MHz,
-USBPHY1 out of reset, the 3.0 V regulator, then the controller (`board/qme200/usb_dcd.c`). Queue heads, transfer
+USBPHY1 out of reset, the 3.0 V regulator, the USB charger detector off and the transmitter calibration
+(`FUN_00038D74`, NXP's `USB_EhciPhyInit`), then the controller (`board/qme200/usb_dcd.c`). Queue heads, transfer
 descriptors and their bounce buffers live in the non-cacheable OCRAM region, so no cache maintenance is needed.
 The USB interrupt runs above the audio one: the isochronous endpoints then only need 1 ms of transfers queued
 although an audio block takes about that long to process.
@@ -714,7 +717,18 @@ configurations, the strings), chosen by the global USB mode (record 0 +0x230):
 Audio (`usb/usb_audio.c`) is 44.1 kHz only. The recording endpoint is asynchronous: each microframe carries 5 or
 6 frames from a phase accumulator kept around a ring fill target, so it follows the audio clock (the ES7243E is
 the clock master); the host derives the playback rate from it (implicit feedback, no feedback endpoint, like the
-original). The feature units take volumes 1..100 and mutes per channel as the original does (`FUN_0003880C`).
+original). Playback packets are read as one stream of bytes, since a frame may be cut between two of them: a Samsung
+tablet with an Exynos processor (Galaxy Tab S9 FE) sends 44 frames per millisecond as 8 equal packets of 5.5 frames.
+Read packet by packet, that loses half a frame each time and moves every other packet by half a frame, in
+"6-In 4-Out" from channels 1 / 2 to 3 / 4, so into the chain. Two packets of whole frames in a row drop what is left of
+a cut one: a single bad packet from any other host does not move its channels for the rest of the stream. When the
+average fill of the playback ring shows that the host does not keep the pedal's rate (44000 frames a second there), the
+playback is resampled with cubic interpolation until the stream stops; a host that follows the feedback is played
+sample by sample.
+The feature units take a mute and a volume per channel and a master, as the original does
+(`FUN_0003880C`), but the volumes are in the class's unit: -60..0 dB in steps of 0.5 dB. The original has a linear
+1..100 there, which a host reads as a range of 0.39 dB: Linux (ALSA, PipeWire) then sends the minimum for anything below
+full, and the computer's sound all but disappears.
 The audio engine routes the channels like the original's loop:
 
 | Channel | Signal |

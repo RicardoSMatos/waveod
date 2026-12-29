@@ -14,7 +14,8 @@ What it checks:
     block's screen), and the grid follows a footswitch that switches its block;
   - the views built again and again (each time the setting changes) leave the UI heap as they found it;
   - a second function's Auto off (src/ui/footswitch.c) counts from the footswitch's last use, however it is pressed:
-    stepped on, a touch on its card, CTRL 1-4 (MIDI CC 71-74).
+    stepped on, a touch on its card, CTRL 1-4 (MIDI CC 71-74);
+  - a footswitch's own name (Name and colour) shows on the SCENES tab too, on the scene without a name.
 """
 import argparse
 import os
@@ -223,6 +224,23 @@ def test_auto_off(s):
         check(ok and differs(sh['on'], sh['idle'], NAME_A) > 0, 'auto off: %s, then 5 s without: the first again' % how)
 
 
+
+def test_scene_key_name(s):
+    # footswitch A named TAP in Scenes mode (its Name and colour sheet), then scene 2 plays: the SCENES tab says TAP on
+    # A as the stomp tab does, and the other cards as before
+    name = ('press:CTRL wait:700 tap:60,235 wait:700 tap:200,232 wait:300 tap:200,232 wait:700 press:MENU wait:800 '
+            'tap:218,139 wait:150 tap:34,176 wait:150 tap:448,139 wait:150 tap:424,245 wait:800 hold:EXIT wait:900 ')
+    scenes, end = 'wait:3000 cc:31:2 wait:500 ', 'press:B wait:900 shot:scenes cc:31:1 wait:900 shot:stomp'
+    code, _, plain = s.run(scenes + end)
+    code2, _, named = s.run(scenes + name + end)
+    ok = code == code2 == 0 and len(plain) == len(named) == 2
+    check(ok and differs(plain['stomp'], named['stomp'], NAME_A) > 0, 'footswitch A named: on the stomp tab')
+    check(ok and differs(plain['scenes'], named['scenes'], NAME_A) > 0, '... and on the SCENES tab')
+    check(ok and differs(named['stomp'], named['scenes'], NAME_A) == 0, '... the same name on both')
+    check(ok and differs(plain['scenes'], named['scenes'], (124, TOP, W, H)) == 0,
+          "... the other scenes' cards as before")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sim', default=wvbuild.SIM)
@@ -236,6 +254,7 @@ def main():
         test_touch(s)
         test_heap(s)
         test_auto_off(s)
+        test_scene_key_name(s)
     print('%d failed' % failed)
     return 1 if failed else 0
 

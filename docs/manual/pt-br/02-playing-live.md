@@ -141,10 +141,11 @@ De cima para baixo:
   eles fazem (`Bank 60`, `Bank 02`);
 - a cadeia, como na tela inicial do modo Presets, mas sempre numa linha só: cada bloco na cor dele enquanto está
   ligado na cena que está tocando;
-- as quatro cenas em **A** a **D**: cada cartão tem o nome da cena (`Scene 2` até você dar um nome a ela) e, ao longo
+- as quatro cenas em **A** a **D**: cada cartão tem o nome da cena e, ao longo
   da parte de baixo, uma marca para cada bloco da cadeia, na cor do bloco quando ele está ligado nessa cena. A cena
   que está tocando tem uma moldura e mostra `Playing` (`2 · playing` quando a cena tem um nome próprio); ela fica
-  âmbar, ou da cor que você deu ao footswitch dela ([Nome e cor](07-controls.md#nome-e-cor)).
+  âmbar, ou da cor que você deu ao footswitch dela ([Nome e cor](07-controls.md#nome-e-cor)). Uma cena sem nome mostra
+  o nome do próprio footswitch, ou `Scene 2` quando ele também não tem nome.
 
 Na imagem, a cena 2 está tocando, com o delay ligado; a cena 3 também tem a modulação ligada.
 

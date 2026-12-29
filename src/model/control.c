@@ -192,12 +192,16 @@ int control_colour(const struct rig *r, int key, int mode, int alt)
     return own ? own : control_table_colour(&r->global, key, mode, alt);
 }
 
-const char *control_label(const struct rig *r, int key, int mode)
+const char *control_label(const struct rig *r, int key, int mode, int alt)
 {
     if (key < 0 || key >= CK_KEYS)
         return "";
-    const struct preset_controls *c = control_table(r, key, mode, 0);
-    return control_alt(r, key, mode) ? c->alt_label[key] : c->label[key];
+    /* a name is given in the preset also where its keys play the global links (the scene keys, from the factory); not
+       in preset mode, where a key that still loads its preset would be called by its stomp mode name */
+    const struct preset_controls *c = &r->preset.controls;
+    if (mode == CM_PRESET || !(alt ? c->alt_label : c->label)[key][0])
+        c = control_table_alt(r, key, mode, 0, alt);
+    return (alt ? c->alt_label : c->label)[key];
 }
 
 int control_from_global(const struct rig *r, int key, int mode, int hold, int alt)

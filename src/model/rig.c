@@ -179,6 +179,14 @@ static void set_route(struct rig *r)
     chain_set_prog(&r->chain, &prog);
 }
 
+/* The chain just built starts. An overload the main loop has not dealt with yet (ui_tick) was the chain's before it: it
+   must not switch this one off. One too heavy by itself trips the guard again. */
+static void start_built(void)
+{
+    engine_overload_take();
+    engine_resume();
+}
+
 /* Rebuild the running chain from r->preset; returns the number of slots that failed. */
 static int rebuild(struct rig *r)
 {
@@ -188,7 +196,7 @@ static int rebuild(struct rig *r)
     set_route(r);
     engine_set_preset_level(r->preset.volume, r->preset.pan);
     modulation_update(r, 0);                /* the routes of these slots before the chain runs */
-    engine_resume();
+    start_built();
     return r->failed;
 }
 
@@ -209,7 +217,7 @@ static int rebuild_spill(struct rig *r)
     engine_spill_fit(&r->chain);            /* what does not fit beside the new preset goes before it plays */
     engine_set_preset_level(r->preset.volume, r->preset.pan);
     modulation_update(r, 0);
-    engine_resume();
+    start_built();
     return r->failed;
 }
 

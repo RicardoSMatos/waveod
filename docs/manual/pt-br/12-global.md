@@ -119,6 +119,9 @@ no mesmo nível, ainda esperando o knob.
 | `Recording 1 / 2` | Se os canais de gravação 1 e 2 recebem a sua guitarra sem efeitos ou o som com os efeitos: `Dry / dry`, `Wet / dry`, `Dry / wet` ou `Wet / wet` (como vem de fábrica). |
 | `Aux in recorded` | `On` (como vem de fábrica) mistura o jack AUX IN na gravação também; `Off` o deixa de fora. |
 
+Se o som do computador ficar mudo no Windows quando você mexer no volume dele, depois de atualizar do waveod 0.6.0 ou
+anterior ou do firmware original, reinicie o computador uma vez: escolha Reiniciar, porque Desligar pode não bastar.
+
 ### `MIDI`
 
 | Ajuste | O que faz |

@@ -241,6 +241,7 @@ Tap `Name and colour` twice for its sheet, `Name and colour of A`:
 
 - `Name on the card`: the name the footswitch's card shows instead of the block's, up to 8 characters, typed on the
   name keyboard ([The name keyboard](03-saving.md#the-name-keyboard)). `Automatic` shows what the footswitch does.
+  In Presets mode a footswitch that loads its preset still says so (`Preset A`).
 - The colours: `Automatic` and seven colours for the footswitch's light. Tap one: it is taken at once and the sheet
   stays open. `Automatic` takes the colour of the first block the footswitch switches (white when it switches none).
   A colour you choose is also the light of a footswitch with a job (`Tap tempo` still blinks, the tuner is still

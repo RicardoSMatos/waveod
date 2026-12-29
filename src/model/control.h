@@ -21,9 +21,9 @@ int control_table_colour(const struct preset_controls *c, int key, int mode, int
 /* The colour array a table keeps for a mode (scene mode its own, preset and stomp mode share one; alt: the second
    function's, where 0 = the first one's). */
 uint8_t *control_colours(struct preset_controls *c, int mode, int alt);
-/* The card name of the function a footswitch plays now ("" = from its links), from the table whose press links
-   play. */
-const char *control_label(const struct rig *r, int key, int mode);
+/* A footswitch's card name in a mode (alt: its second function's; "" = from its links): in stomp and scene mode the
+   preset's, whichever table plays its links; else, and in preset mode, the one of the table whose press links play. */
+const char *control_label(const struct rig *r, int key, int mode, int alt);
 const struct preset_controls *control_table_alt(const struct rig *r, int key, int mode, int hold, int alt);
 
 /* Whether that group (alt: of the second function) has links and they are the global table's. */

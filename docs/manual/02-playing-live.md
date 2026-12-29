@@ -136,10 +136,11 @@ From top to bottom:
   they do (`Bank 60`, `Bank 02`);
 - the chain, as on the Presets home screen but always on one line: each block in its colour while it is on in the
   scene playing;
-- the four scenes on **A** to **D**: each card has the scene's name (`Scene 2` until you give it one) and, along its
+- the four scenes on **A** to **D**: each card has the scene's name and, along its
   bottom, a mark for each block of the chain, in the block's colour when it is on in that scene. The scene playing is
   framed and says `Playing` (`2 · playing` when the scene has a name of its own); it is amber, or the colour you gave
-  its footswitch ([Name and colour](07-controls.md#name-and-colour)).
+  its footswitch ([Name and colour](07-controls.md#name-and-colour)). A scene without a name shows the footswitch's own
+  name, or `Scene 2` when that has none either.
 
 In the picture scene 2 plays, with the delay on; scene 3 also has the modulation on.
 

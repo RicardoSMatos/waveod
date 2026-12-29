@@ -146,7 +146,7 @@ static void refresh_pills(struct ui_ctx *ui)
             quiet = 1;
             lv_snprintf(text, sizeof text, "%s", T(MSG_PRESET_NOTHING));
         } else {                                    /* as the stomp card names it: its own name, else its links */
-            const char *own = control_label(r, k, mode);    /* of the function it plays now */
+            const char *own = control_label(r, k, mode, control_alt(r, k, mode));
             fs_key_text(ui, k, mode, 0, text, sizeof text);
             if (own[0])
                 lv_snprintf(text, sizeof text, "%s", own);

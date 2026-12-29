@@ -143,7 +143,7 @@ static void alt_card(struct ui_ctx *ui, int i, int act)
     struct fs_card *c = &s.cards[i];
     char name[40], foot[64];
     struct fs_what w = fs_key_text(ui, i, CM_SCENE, 0, name, sizeof name);
-    const char *label = control_label(r, i, CM_SCENE);
+    const char *label = control_label(r, i, CM_SCENE, 1);
     int own = control_colour(r, i, CM_SCENE, 1);
     int menu = w.slot >= 0 ? r->preset.slot[w.slot].menu : -1;
     uint32_t tint = own ? theme_led_colour(own) : menu >= 0 ? theme_menu_color(menu) : C_ACCENT;
@@ -157,7 +157,8 @@ static void alt_card(struct ui_ctx *ui, int i, int act)
                  0, 0, foot);
 }
 
-/* scene i's card or key: lit while it plays, in the key's scene mode colour (else amber) */
+/* scene i's card or key: lit while it plays, in the key's scene mode colour (else amber); called by the scene's name,
+   else by the key's own (Name and colour), else by its number */
 static void scene_card(struct ui_ctx *ui, int i, int act)
 {
     const struct rig *r = ui->rig;
@@ -167,12 +168,16 @@ static void scene_card(struct ui_ctx *ui, int i, int act)
         return;
     }
     char tag[24], name[24], foot[64];
-    int on = i == act, own = control_colour(r, i, CM_SCENE, 0), named = r->preset.scenes.name[i][0] != 0;
+    int on = i == act, own = control_colour(r, i, CM_SCENE, 0);
+    const char *given = r->preset.scenes.name[i];
+    if (!given[0])                          /* the first function's: the second one's card is alt_card */
+        given = control_label(r, i, CM_SCENE, 0);
+    int named = given[0] != 0;
     uint32_t tint = own ? theme_led_colour(own) : C_ACCENT;
     fs_card_paint(c, on ? (own ? fs_dim(tint) : C_ACCENT_BG) : C_SURFACE, on ? tint : 0, on ? tint : C_SECOND);
     /* a scene without a name of its own is called by its number, which then leaves the tag */
     if (named)
-        lv_snprintf(name, sizeof name, "%s", r->preset.scenes.name[i]);
+        lv_snprintf(name, sizeof name, "%s", given);
     else
         lv_snprintf(name, sizeof name, T(MSG_FSKEYS_SCENE), i + 1);
     if (on && named)
@@ -193,7 +198,7 @@ static void scene_card(struct ui_ctx *ui, int i, int act)
 static void bank_card(struct ui_ctx *ui, int i)
 {
     char text[40], foot[64];
-    const char *own = control_label(ui->rig, i, CM_SCENE);
+    const char *own = control_label(ui->rig, i, CM_SCENE, control_alt(ui->rig, i, CM_SCENE));
     struct fs_what w = fs_key_text(ui, i, CM_SCENE, 0, text, sizeof text);
     if (own[0])
         lv_snprintf(text, sizeof text, "%s", own);

@@ -61,6 +61,13 @@ int engine_spill(struct chain *tail) { (void)tail; return 0; }
 void engine_spill_fit(struct chain *next) { (void)next; }
 void engine_suspend(void) {}
 void engine_resume(void) {}
+static int overloaded;                      /* the guard switched the chain off, the main loop not told yet */
+int engine_overload_take(void)
+{
+    int was = overloaded;
+    overloaded = 0;
+    return was;
+}
 int engine_flash_begin(void) { return 0; }
 void engine_flash_end(int suspended) { (void)suspended; }
 void engine_set_preset_level(uint8_t volume, int8_t pan) { (void)volume; (void)pan; }
@@ -592,6 +599,14 @@ static void test_overload_bypass(void)
     CHECK(blocks_on(&r) == all, "after an overload in scene 2: scene 1 whole");
     rig_scene(&r, 1);
     CHECK(blocks_on(&r) == all - 1 && !r.preset.slot[a].on, "... and scene 2 as it was");
+
+    /* an overload still to be told when another preset loads, or this one is built again, was the old chain's (#58) */
+    overloaded = 1;
+    rig_load(&r, 1);
+    CHECK(!engine_overload_take() && blocks_on(&r) > 1, "the old preset's overload is not the new one's");
+    overloaded = 1;
+    rig_rebuild(&r);
+    CHECK(!engine_overload_take(), "... nor that of the chain built again");
 }
 
 /* swapping with a free place (the save screen): the preset goes there and the place it came from is free, not an

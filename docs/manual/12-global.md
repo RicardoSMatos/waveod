@@ -119,6 +119,9 @@ the same level, still waiting for the knob.
 | `Recording 1 / 2` | Whether recording channels 1 and 2 get your dry guitar or the sound with the effects: `Dry / dry`, `Wet / dry`, `Dry / wet` or `Wet / wet` (as the pedal comes). |
 | `Aux in recorded` | `On` (as the pedal comes) mixes the AUX IN jack into the recording too; `Off` leaves it out. |
 
+If the computer's sound goes silent on Windows when you move its volume, after updating from waveod 0.6.0 or earlier or
+from the original firmware, restart the computer once: choose Restart, since Shut down may not be enough.
+
 ### `MIDI`
 
 | Setting | What it does |

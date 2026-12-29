@@ -3,6 +3,7 @@
  * descriptors, EHCI style), brought up like the original app does it (NXP USB stack):
  *   FUN_0001D760  PLL_USB1 at 480 MHz, USBPHY1 out of reset and powered;
  *   FUN_0001D710  controller reset, 3.0 V regulator (PMU_REG_3P0) on;
+ *   FUN_00038D74  charger detector off, USBPHY1's transmitter calibration (USB_EhciPhyInit);
  *   FUN_00038000  device mode, setup lockout off, queue head list, interrupts UE | UEE | PCE | URE;
  *   FUN_00037ECE  the interrupt: port change, reset, transfer completion (FUN_00037AAC).
  *
@@ -58,9 +59,11 @@
 
 #define USBPHY1             0x400d9000u
 #define USBPHY_PWD          (USBPHY1 + 0x00)
+#define USBPHY_TX           (USBPHY1 + 0x10)
 #define USBPHY_CTRL         (USBPHY1 + 0x30)
 #define PLL_USB1            (ANATOP + 0x10)
 #define PMU_REG_3P0         (ANATOP + 0x120)
+#define USB1_CHRG_DETECT_SET (ANATOP + 0x1b4)
 #define USB_OTG1_IRQ        113
 
 #define QH_IOS              (1u << 15)
@@ -161,6 +164,11 @@ void usb_dcd_init(const struct usb_dcd_events *ev)
     for (uint32_t t = 0; (R32(USB_USBCMD) & USBCMD_RST) && t < 10000000u; t++) {}
     delay_cycles(1000);
     R32(PMU_REG_3P0) = (R32(PMU_REG_3P0) & ~0x1f00u) | 0x1701u;
+
+    /* FUN_00038D74: the charger detector hangs on D+ / D- and is on after a reset: left on, it can spoil the
+       high-speed handshake (the host resets the port and never sees it enabled) */
+    R32(USB1_CHRG_DETECT_SET) = 0x180000u;  /* CHK_CHRG_B, EN_B: both off */
+    R32(USBPHY_TX) = (R32(USBPHY_TX) & ~0xf0f0fu) | 0x6060cu;          /* TXCAL45DP 6, TXCAL45DN 6, D_CAL 12 */
 
     /* FUN_00038000 */
     R32(USB_USBMODE) = USBMODE_DEVICE | USBMODE_SLOM;

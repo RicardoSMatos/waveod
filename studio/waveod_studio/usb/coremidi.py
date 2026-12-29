@@ -3,11 +3,16 @@ htmidi's winmm ones (htmidi picks this module on macOS).
 
 Port opens a CoreMIDI client with an output port to the pedal's destination and an input port connected to its
 source. CoreMIDI calls the read callback on its own thread with packet lists; the bytes go into a buffer that
-receive() cuts into complete SysEx messages, as the Windows port does with its input buffers. send() uses
-MIDISendSysex and waits for it to finish.
+receive() cuts into complete SysEx messages, as the Windows port does with its input buffers. send() hands a
+whole message to MIDISend.
+
+CoreMIDI refreshes a process's list of devices only through a run loop: the one of the thread that made the process's
+first MIDI client. A thread of our own makes that client and runs its loop (_watch_devices); without it a pedal that
+restarts (into update mode, for a firmware write) is never seen again by this process.
 """
 import ctypes
 import platform
+import struct
 import threading
 import time
 
@@ -17,8 +22,10 @@ from .htmidi import PORT_HINTS, PortError, _pick          # noqa: F401  (PORT_HI
 
 _UTF8 = 0x08000100                              # kCFStringEncodingUTF8
 _ARM = platform.machine().startswith('arm')     # MIDIPacketNext aligns packets to 4 bytes on Arm
+GAP = 0.002                                     # the least time between two messages (Port.send)
 
 _cm = _cf = None
+_init = threading.Lock()
 
 
 def _libs():
@@ -44,15 +51,36 @@ def _libs():
         cm.MIDIPortDisconnectSource.argtypes = [u32, u32]
         cm.MIDIPortDispose.argtypes = [u32]
         cm.MIDIClientDispose.argtypes = [u32]
-        cm.MIDISendSysex.argtypes = [ctypes.c_void_p]
-        cm.MIDISendSysex.restype = i32
+        cm.MIDISend.argtypes = [u32, u32, ctypes.c_char_p]
+        cm.MIDISend.restype = i32
         cf.CFStringCreateWithCString.argtypes = [vp, ctypes.c_char_p, u32]
         cf.CFStringCreateWithCString.restype = vp
         cf.CFStringGetCString.argtypes = [vp, ctypes.c_char_p, ctypes.c_long, u32]
         cf.CFStringGetCString.restype = ctypes.c_bool
         cf.CFRelease.argtypes = [vp]
-        _cm, _cf = cm, cf
+        cf.CFRunLoopRun.argtypes = []
+        with _init:
+            if _cm is None:
+                _watch_devices(cm, cf)              # before any other CoreMIDI call
+                _cm, _cf = cm, cf
     return _cm, _cf
+
+
+def _watch_devices(cm, cf):
+    """the process's first MIDI client, on a thread that runs its loop for as long as the app does"""
+    ready = threading.Event()
+
+    def run():
+        name = cf.CFStringCreateWithCString(None, b'waveod devices', _UTF8)
+        client = ctypes.c_uint32()
+        r = cm.MIDIClientCreate(name, None, None, ctypes.byref(client))
+        cf.CFRelease(name)
+        ready.set()
+        if not r:
+            cf.CFRunLoopRun()
+
+    threading.Thread(target=run, name='coremidi-devices', daemon=True).start()
+    ready.wait(5)
 
 
 def _cfstr(text):
@@ -81,22 +109,17 @@ def list_ports():
 
 
 _READ_PROC = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
-_DONE_PROC = ctypes.CFUNCTYPE(None, ctypes.c_void_p)
 
 
-class _SysexRequest(ctypes.Structure):           # MIDISysexSendRequest
-    _fields_ = [('destination', ctypes.c_uint32), ('data', ctypes.c_void_p), ('bytesToSend', ctypes.c_uint32),
-                ('complete', ctypes.c_bool), ('reserved', ctypes.c_uint8 * 3), ('completionProc', _DONE_PROC),
-                ('completionRefCon', ctypes.c_void_p)]
-
-
-@_DONE_PROC
-def _sent(_request):                             # MIDISendSysex wants a completion proc; complete is polled
-    pass
+def _packet_list(data):
+    """a MIDIPacketList holding one packet: u32 count, then u64 timestamp (0: now), u16 length, the bytes"""
+    return struct.pack('<IQH', 1, 0, len(data)) + data
 
 
 class Port:
     """SysEx in/out on the pedal's USB-MIDI ports (CoreMIDI)"""
+
+    gap = GAP                                        # between messages; 0 while the fast update sends its data
 
     def __init__(self, want=None):
         cm, cf = _libs()
@@ -105,6 +128,7 @@ class Port:
         self.name = outs[self.out_id]
         self.src, self.dst = cm.MIDIGetSource(self.in_id), cm.MIDIGetDestination(self.out_id)
         self.lock = threading.Lock()
+        self.sent = 0.0                              # time.monotonic() of the last message
         self.stream = bytearray()
         self.partial = bytearray()
         self.client, self.outp, self.inp = ctypes.c_uint32(), ctypes.c_uint32(), ctypes.c_uint32()
@@ -147,18 +171,25 @@ class Port:
             self.stream += got
 
     def send(self, sysex):
+        """the whole message in one MIDISend, as Sonicake's editor and Windows do. Not MIDISendSysex: it paces a
+        message at a serial cable's speed, and the pedal's bootloader then drops every other long one (a firmware
+        write stopped at its first data packet).
+
+        Messages are GAP apart: the bootloader drops one that arrives on the heels of another (measured on a
+        pedal: 0 of 40 queries answered with no pause after a request, 40 of 40 with 1 ms). waveod itself takes them
+        back to back: the fast update sets `gap` to 0 for its data"""
         cm, _ = _libs()
-        data = ctypes.create_string_buffer(bytes(sysex), len(sysex))
-        req = _SysexRequest(self.dst, ctypes.cast(data, ctypes.c_void_p), len(sysex), False, (0, 0, 0), _sent, None)
-        r = cm.MIDISendSysex(ctypes.byref(req))
+        self._settle()
+        r = cm.MIDISend(self.outp, self.dst, _packet_list(bytes(sysex)))
         if r:
-            raise PortError(tr('py.midi_call_failed', call='MIDISendSysex', code=r))
-        t0 = time.time()
-        while not req.complete and time.time() - t0 < 2:
-            time.sleep(0.001)
-        if not req.complete:
-            req.complete = True                  # gives up on the rest; CoreMIDI then calls the completion
-            raise PortError(tr('py.midi_send_timeout'))
+            raise PortError(tr('py.midi_call_failed', call='MIDISend', code=r))
+        self.sent = time.monotonic()
+
+    def _settle(self):
+        """wait until `gap` has passed since the last message"""
+        wait = self.sent + self.gap - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
 
     def receive(self):
         """complete SysEx messages received so far"""
@@ -177,6 +208,7 @@ class Port:
     def close(self):
         cm, _ = _libs()
         if self.client.value:
+            self._settle()                          # a last message (the restart request) leaves before the port goes
             cm.MIDIPortDisconnectSource(self.inp, self.src)
             cm.MIDIClientDispose(self.client)        # disposes its ports too
             self.client = ctypes.c_uint32()

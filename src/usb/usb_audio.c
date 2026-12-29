@@ -1,4 +1,6 @@
 #include "usb/usb_audio.h"
+#include "dsp/fmath.h"
+#include "platform/sdram.h"
 #include "platform/usb.h"
 #include "usb/usb_desc.h"
 #include <string.h>
@@ -7,7 +9,10 @@
 #define ISO_DEPTH       8                   /* transfers queued per endpoint: 1 ms of microframes */
 #define ISO_MAX         256                 /* wMaxPacketSize of both endpoints */
 #define REC_TARGET      48                  /* frames the recording ring keeps on average */
-#define PLAY_START      80                  /* frames buffered before the playback starts */
+#define PLAY_START      112                 /* frames buffered before the playback starts */
+#define PLAY_LOW        72                  /* average fill outside LOW..HIGH: the host's rate is not the pedal's, */
+#define PLAY_HIGH       232                 /* so the playback is resampled, around TARGET, until the stream stops */
+#define PLAY_TARGET     96
 #define USB_AUDIO_RATE  44100u              /* the clock source's only rate (its range, below) */
 #define RATE_NOMINAL    361267u             /* 44100 / 8000 frames per microframe, 16.16 */
 
@@ -18,10 +23,16 @@
 #define CS_VALID        2
 #define CS_MUTE         1
 #define CS_VOLUME       2
+/* volumes in the class's unit, 1/256 dB (waveod: the original has a linear 1..100 there, which a host reads as
+   0.004..0.39 dB: its slider then sends the minimum, -40 dB per control, for anything below full) */
+#define VOL_MIN         (-60 * 256)
+#define VOL_MAX         0
+#define VOL_STEP        128
+#define VOL_SILENCE     (-32768)            /* the class's code for minus infinity */
 
-struct feature {                            /* FUN_0003880C: per channel (0 = master) mute and volume 1..100 */
+struct feature {                            /* FUN_0003880C: per channel (0 = master) mute and volume */
     uint8_t mute[7];
-    uint16_t volume[7];
+    int16_t volume[7];
 };
 
 static struct {
@@ -35,6 +46,10 @@ static struct {
     volatile uint32_t play_head, play_tail;
     uint8_t play_alt, play_fmt, play_started;
     int32_t play_last[USB_PLAY_CHANNELS];
+    uint8_t play_part[16], play_part_n;     /* the start of a frame whose end comes in the next packet */
+    uint8_t play_adapt;                     /* resampling (play_resampled) */
+    uint16_t play_len;                      /* the last packet's bytes */
+    float play_avg, play_frac;              /* average fill; position between two frames */
     struct feature rec_fu, play_fu;
     volatile float rec_gain[USB_REC_CHANNELS], play_gain[USB_PLAY_CHANNELS];
     struct usb_audio_stats st;
@@ -51,15 +66,18 @@ static int format_of(int alt)
     return alt == 1 ? FMT_16 : FMT_32;
 }
 
-static float fu_gain(const struct feature *f, int ch)
+SDRAM_FUNC static float fu_gain(const struct feature *f, int ch)
 {
     /* FUN_00036D54 */
     if (f->mute[0] || f->mute[ch])
         return 0.0f;
-    return ((float)f->volume[0] / 100.0f) * ((float)f->volume[ch] / 100.0f);
+    if (f->volume[0] == VOL_SILENCE || f->volume[ch] == VOL_SILENCE)
+        return 0.0f;
+    int v = f->volume[0] + f->volume[ch];
+    return v ? expf((float)v * (2.302585093f / (20.0f * 256.0f))) : 1.0f;
 }
 
-static void update_gains(void)
+SDRAM_FUNC static void update_gains(void)
 {
     for (int k = 0; k < USB_REC_CHANNELS; k++)
         ua.rec_gain[k] = fu_gain(&ua.rec_fu, k + 1);
@@ -74,9 +92,7 @@ static void update_gains(void)
 void usb_audio_init(void)
 {
     memset(&ua, 0, sizeof ua);
-    for (int c = 0; c < 7; c++)
-        ua.rec_fu.volume[c] = ua.play_fu.volume[c] = 100;
-    update_gains();
+    update_gains();                         /* every volume at 0 dB */
 }
 
 void usb_audio_reset(void)
@@ -154,33 +170,90 @@ void usb_audio_record(const float *frames, int n)
 
 /* ---------------------------------------------------------------- playback (OUT 0x01) */
 
-static void play_received(const uint8_t *data, uint32_t len)
+static void play_frame(const uint8_t *p)
 {
-    int fb = ua.play_fmt == FMT_16 ? 2 * USB_PLAY_CHANNELS : ua.play_fmt == FMT_32 ? 4 * USB_PLAY_CHANNELS : 8;
-    uint32_t n = len / (uint32_t)fb, head = ua.play_head;
-    for (uint32_t i = 0; i < n; i++) {
-        if (head - ua.play_tail >= RING) {
-            ua.st.play_over++;
-            break;
-        }
-        int32_t *f = ua.play[head & (RING - 1)];
-        const uint8_t *p = data + i * (uint32_t)fb;
-        if (ua.play_fmt == FMT_16) {
-            for (int c = 0; c < USB_PLAY_CHANNELS; c++) {
-                uint16_t v;
-                memcpy(&v, p + 2 * c, 2);
-                f[c] = (int32_t)((uint32_t)v << 16);
-            }
-        } else if (ua.play_fmt == FMT_32) {
-            memcpy(f, p, 16);
-        } else {
-            memcpy(f, p, 8);
-            f[2] = f[3] = 0;
-        }
-        head++;
+    uint32_t head = ua.play_head;
+    if (head - ua.play_tail >= RING) {
+        ua.st.play_over++;
+        return;
     }
-    ua.play_head = head;
+    int32_t *f = ua.play[head & (RING - 1)];
+    if (ua.play_fmt == FMT_16) {
+        for (int c = 0; c < USB_PLAY_CHANNELS; c++) {
+            uint16_t v;
+            memcpy(&v, p + 2 * c, 2);
+            f[c] = (int32_t)((uint32_t)v << 16);
+        }
+    } else if (ua.play_fmt == FMT_32) {
+        memcpy(f, p, 16);
+    } else {
+        memcpy(f, p, 8);
+        f[2] = f[3] = 0;
+    }
+    ua.play_head = head + 1;
+}
+
+/* The packets are read as one stream of bytes: a frame may go on in the next packet. The class wants whole frames,
+   but a Samsung tablet (Exynos) cuts 44 frames per millisecond in 8 equal packets (5.5 frames each). */
+static void play_received(const uint8_t *data, uint32_t len, int ok)
+{
+    uint32_t fb = ua.play_fmt == FMT_16 ? 2 * USB_PLAY_CHANNELS : ua.play_fmt == FMT_32 ? 4 * USB_PLAY_CHANNELS : 8;
+    uint32_t part = ua.play_part_n;
     ua.st.play_packets++;
+    if (!ok) {                              /* lost: as long as the one before, to stay in step with the frames */
+        memset(ua.play_part, 0, sizeof ua.play_part);
+        ua.play_part_n = (uint8_t)((part + ua.play_len) % fb);
+        return;
+    }
+    if (len % fb == 0 && ua.play_len % fb == 0)
+        part = 0;                           /* two whole packets in a row: the host does not cut frames, what is left
+                                               is of a bad packet and would move every channel from here on */
+    ua.play_len = (uint16_t)len;
+    if (part) {
+        uint32_t n = fb - part < len ? fb - part : len;
+        memcpy(ua.play_part + part, data, n);
+        data += n;
+        len -= n;
+        part += n;
+        if (part == fb) {
+            play_frame(ua.play_part);
+            part = 0;
+        }
+    }
+    for (; len >= fb; data += fb, len -= fb)
+        play_frame(data);
+    if (len) {
+        memcpy(ua.play_part, data, len);
+        part = len;
+    }
+    ua.play_part_n = (uint8_t)part;
+}
+
+/* The host sends a little more or less than 44100 frames a second (no feedback, or an Exynos' 44000): read them at the
+   rate that keeps the average fill near PLAY_TARGET, with cubic interpolation. 0 = too few frames. */
+SDRAM_FUNC static int play_resampled(float *frames, int n, uint32_t tail, uint32_t fill)
+{
+    float step = (ua.play_avg - PLAY_TARGET) * (1.0f / 4096.0f), x = ua.play_frac;
+    step = 1.0f + (step < -0.005f ? -0.005f : step > 0.005f ? 0.005f : step);
+    if ((float)fill < x + step * (float)n + 3.0f)
+        return 0;
+    for (int i = 0; i < n; i++) {
+        const int32_t *a = ua.play[(tail - 1) & (RING - 1)], *b = ua.play[tail & (RING - 1)];
+        const int32_t *c = ua.play[(tail + 1) & (RING - 1)], *d = ua.play[(tail + 2) & (RING - 1)];
+        for (int k = 0; k < USB_PLAY_CHANNELS; k++) {
+            float p = (float)a[k], q = (float)b[k], r = (float)c[k], s = (float)d[k];
+            float c1 = 0.5f * (r - p), c2 = p - 2.5f * q + 2.0f * r - 0.5f * s, c3 = 0.5f * (s - p) + 1.5f * (q - r);
+            frames[i * USB_PLAY_CHANNELS + k] = (((c3 * x + c2) * x + c1) * x + q) * ua.play_gain[k];
+        }
+        x += step;
+        uint32_t whole = (uint32_t)x;
+        tail += whole;
+        x -= (float)whole;
+    }
+    memcpy(ua.play_last, ua.play[(tail - 1) & (RING - 1)], sizeof ua.play_last);
+    ua.play_frac = x;
+    ua.play_tail = tail;
+    return 1;
 }
 
 int usb_audio_play(float *frames, int n)
@@ -196,7 +269,13 @@ int usb_audio_play(float *frames, int n)
             return 1;
         }
         ua.play_started = 1;
+        ua.play_avg = (float)fill;
     }
+    ua.play_avg += ((float)fill - ua.play_avg) * (1.0f / 16.0f);
+    if (ua.play_avg < PLAY_LOW || ua.play_avg > PLAY_HIGH)
+        ua.play_adapt = 1;
+    if (ua.play_adapt && play_resampled(frames, n, tail, fill))
+        return 1;
     for (int i = 0; i < n; i++) {
         if ((uint32_t)i < fill)             /* short of frames: the last one again (FUN_00036284) */
             memcpy(ua.play_last, ua.play[(tail + (uint32_t)i) & (RING - 1)], sizeof ua.play_last);
@@ -238,7 +317,9 @@ void usb_audio_set_interface(int iface, int alt)
             usb_dcd_ep_close(USB_EP_AUDIO_PLAY);
         ua.play_alt = 0;
         ua.play_fmt = (uint8_t)format_of(alt);
-        ua.play_started = 0;
+        ua.play_started = ua.play_adapt = ua.play_part_n = 0;
+        ua.play_len = 0;
+        ua.play_frac = 0.0f;
         ua.play_tail = ua.play_head;
         memset(ua.play_last, 0, sizeof ua.play_last);
         if (!alt)
@@ -256,8 +337,7 @@ void usb_audio_xfer_done(uint8_t ep, const uint8_t *data, uint32_t len, int ok)
     if (ep == USB_EP_AUDIO_REC && ua.rec_alt) {
         rec_queue();
     } else if (ep == USB_EP_AUDIO_PLAY && ua.play_alt) {
-        if (ok)
-            play_received(data, len);
+        play_received(data, len, ok);
         usb_dcd_xfer(USB_EP_AUDIO_PLAY, 0, ISO_MAX);
     }
 }
@@ -279,7 +359,7 @@ int usb_audio_request(const struct usb_setup *s, uint8_t *data, int len)
         struct feature *f = entity == USB_ENT_REC_FEATURE ? &ua.rec_fu : &ua.play_fu;
         int channels = entity == USB_ENT_REC_FEATURE ? 7 : 5;
         if (s->request == REQ_RANGE && in) {
-            static const uint8_t range[8] = { 1, 0, 1, 0, 100, 0, 1, 0 };     /* 1..100, step 1 */
+            static const int16_t range[4] = { 1, VOL_MIN, VOL_MAX, VOL_STEP };
             return put(data, len, range, sizeof range);
         }
         if (s->request != REQ_CUR || ch >= channels || (cs != CS_MUTE && cs != CS_VOLUME))
@@ -288,15 +368,16 @@ int usb_audio_request(const struct usb_setup *s, uint8_t *data, int len)
             uint8_t v[2] = { f->mute[ch], 0 };
             if (cs == CS_VOLUME) {
                 v[0] = (uint8_t)f->volume[ch];
-                v[1] = (uint8_t)(f->volume[ch] >> 8);
+                v[1] = (uint8_t)((uint16_t)f->volume[ch] >> 8);
             }
             return put(data, len, v, cs == CS_MUTE ? 1 : 2);
         }
         if (cs == CS_MUTE && len >= 1)
             f->mute[ch] = data[0];
-        else if (cs == CS_VOLUME && len >= 2)
-            f->volume[ch] = (uint16_t)(data[0] | data[1] << 8);
-        else
+        else if (cs == CS_VOLUME && len >= 2) {
+            int v = (int16_t)(data[0] | data[1] << 8);
+            f->volume[ch] = (int16_t)(v == VOL_SILENCE ? v : v < VOL_MIN ? VOL_MIN : v > VOL_MAX ? VOL_MAX : v);
+        } else
             return -1;
         update_gains();
         return 0;
