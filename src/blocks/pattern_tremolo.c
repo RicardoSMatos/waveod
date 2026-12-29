@@ -12,18 +12,28 @@
  *   Steps      how many of the sixteen are played
  *   Ping Pong  the steps turn down one side at a time: the 1st, 3rd... the left, the 2nd, 4th... the right; the
  *              other side passes
- *   Retrigger  a new hard pick sends the pattern back to its first step
+ *   Retrigger  a pick sends the pattern back to its first step: Accent = one harder than the playing before it, or
+ *              the first after a pause; All = each pick
  *   Step 1-16  the levels
  *
  * The gains are computed for every frame: a step starts on its frame, whatever the block's size. A knob that
  * changes the gain of the step that plays, and a retrigger, get the 1.5 ms fade.
  *
  * Retrigger listens to the input (the louder side): a peak follower that falls in 30 ms against the same thing
- * smoothed over 25 ms. A pick is a peak RETRIG_RATIO over what was there, above RETRIG_FLOOR; the next one counts
- * once the two have met again, and not before RETRIG_HOLD_MS: the strings of a strum come one after the other, each
- * a pick of its own, and a strum is to be one restart (so two picks less than 200 ms apart are one too). It is for
- * picks that stand out: on a public set of labelled DI takes it finds 98-99 % of the notes of single lines with
- * under one false restart a minute, and about a third of the note starts of dense playing over ringing strings.
+ * smoothed over 25 ms. A pick is a peak RETRIG_RATIO over what was there, above RETRIG_FLOOR; it lasts
+ * RETRIG_HOLD_MS, and the next one counts after that, once the two have met again: the strings of a strum come one
+ * after the other, each a pick of its own, and a strum is to be one (so two picks less than 200 ms apart are one
+ * too). On a public set of labelled DI takes that finds 98-99 % of the notes of single lines with under one false
+ * pick a minute, and about a third of the note starts of dense playing over ringing strings.
+ *
+ * All restarts on each of those picks, at once: the pattern follows the picking, and with long steps it never
+ * leaves its start. Accent asks for a hard one. The block keeps the level of the playing (`ref`): a pick's peak
+ * over its 200 ms, taken at once from a harder pick and half the way from a softer one (not from one RETRIG_GHOST
+ * under it: a noise), and falling away over RETRIG_MEMORY_MS while there is sound, over RETRIG_PAUSE_MS while the
+ * input is RETRIG_QUIET under it (a pause). A pick restarts the pattern when its peak passes RETRIG_ACCENT times
+ * what that was as it began, at the frame it does (a strum, at the string that takes it there). Even picking
+ * leaves the pattern running; a harder pick restarts it, and so does the first one after a pause of about a
+ * second. (The falls are 1 - 1/frames a frame: wvfx_exp2 is too coarse for seconds.)
  *
  * Bypassed, the output is the input bit for bit (the change takes one block) and the pattern waits at its first
  * step. On, with nothing to turn down (Depth 0, or every step at 100 %) and Output at 0 dB, it is bit for bit too.
@@ -42,6 +52,23 @@
 #ifndef RETRIG_HOLD_MS
 #define RETRIG_HOLD_MS 200.0f                  /* after a restart, the time no other one comes: a strum is one */
 #endif
+#ifndef RETRIG_ACCENT
+#define RETRIG_ACCENT  1.8f                     /* Accent: the peak over what the playing left, 5 dB */
+#endif
+#ifndef RETRIG_MEMORY_MS
+#define RETRIG_MEMORY_MS 8000.0f                /* what the playing left falls away in this... */
+#endif
+#ifndef RETRIG_PAUSE_MS
+#define RETRIG_PAUSE_MS 1500.0f                 /* ... and in this while the input is RETRIG_QUIET under it */
+#endif
+#ifndef RETRIG_QUIET
+#define RETRIG_QUIET   0.125f
+#endif
+#ifndef RETRIG_SOFTER
+#define RETRIG_SOFTER  0.5f                     /* a softer pick takes what the playing left this far to itself */
+#endif
+#define RETRIG_GHOST   0.25f                    /* one this far under it is no playing */
+enum { RETRIG_OFF, RETRIG_HARD, RETRIG_ALL };
 
 #define STEP(n, def) { "Step " #n, 0.0f, 100.0f, 1.0f, def, PTR_STEP1 + (n) - 1, 0, 0, 0, 0, "%.0f%%" }
 
@@ -54,7 +81,7 @@ static const struct wvfx_param params[] = {
     { "Output", -24.0f, 12.0f, 0.5f, 0.0f, PTR_OUTPUT, 0, 0, 0, 0, "%.1f dB" },
     { "Steps", 1.0f, 16.0f, 1.0f, 8.0f, PTR_STEPS, 0, 0, 0, 0, "%.0f" },
     { "Ping Pong", 0.0f, 1.0f, 1.0f, 0.0f, PTR_PINGPONG, 0, 0, 0, "Off\0On\0", 0 },
-    { "Retrigger", 0.0f, 1.0f, 1.0f, 0.0f, PTR_RETRIGGER, 0, 0, 0, "Off\0On\0", 0 },
+    { "Retrigger", 0.0f, 2.0f, 1.0f, 0.0f, PTR_RETRIGGER, 0, 0, 0, "Off\0Accent\0All\0", 0 },
     STEP(1, 100.0f), STEP(2, 0.0f), STEP(3, 60.0f), STEP(4, 0.0f),
     STEP(5, 100.0f), STEP(6, 0.0f), STEP(7, 60.0f), STEP(8, 30.0f),
     STEP(9, 100.0f), STEP(10, 0.0f), STEP(11, 60.0f), STEP(12, 0.0f),
@@ -81,15 +108,17 @@ struct state {
     float fade_du, cut_du;                      /* 1 / frames: the fade between two steps, the shortest one */
     float rate;
     float fast_c, slow_c;                       /* the retrigger's followers, a frame */
+    float memory_c, pause_c;                    /* what the playing left, a frame: with sound, in a pause */
     /* the pattern */
     uint32_t ph;                                /* inside the step of the straight grid */
     uint8_t k;                                  /* that step */
     uint8_t step;                               /* the one that plays (the one before k, while a late one waits) */
     uint8_t armed, running;
-    uint32_t hold, hold_frames;                 /* frames left of the time after a restart, and that time */
+    uint32_t hold, hold_frames;                 /* frames left of a pick's time, and that time */
+    float gate, top;                            /* what a pick's peak has to pass, and its peak so far */
     struct fade g[2];                           /* left, right */
     float og, ot;                               /* where the last block's level and its dry part ended */
-    float fast, slow;
+    float fast, slow, ref;
     uint32_t restarts;
 };
 
@@ -101,7 +130,7 @@ static void design(struct state *s, const float *k, uint32_t beat_ms, float rate
     const float fade = ptr_fade(k[PTR_SMOOTH], steps, swing, PTR_DECLICK / frames) * frames;
     s->steps = (uint8_t)steps;
     s->pingpong = k[PTR_PINGPONG] >= 0.5f;
-    s->retrigger = k[PTR_RETRIGGER] >= 0.5f;
+    s->retrigger = (uint8_t)(k[PTR_RETRIGGER] >= 1.5f ? RETRIG_ALL : k[PTR_RETRIGGER] >= 0.5f ? RETRIG_HARD : RETRIG_OFF);
     s->inc = frames > 2.0f ? (uint32_t)(4294967296.0f / frames) : 0x7fffffffu;
     s->swing = (uint32_t)(swing * 4294967296.0f);
     for (int i = 0; i < PTR_MAX_STEPS; i++)
@@ -167,7 +196,7 @@ static void rest(struct state *s)
         s->g[c].from = s->g[c].to = s->g[c].now = target(s, c);
         s->g[c].u = 1.0f;
     }
-    s->fast = s->slow = 0.0f;
+    s->fast = s->slow = s->ref = 0.0f;
     s->armed = 1;
     s->hold = 0;
     s->running = 0;
@@ -184,6 +213,9 @@ static int init(void *state, void *buffer, const struct wvfx_env *env, const flo
     s->fast_c = wvfx_exp2(-1.44269504f / (0.001f * RETRIG_FAST_MS * rate));
     s->slow_c = 1.0f - wvfx_exp2(-1.44269504f / (0.001f * RETRIG_SLOW_MS * rate));
     s->hold_frames = (uint32_t)(0.001f * RETRIG_HOLD_MS * rate);
+
+    s->memory_c = 1.0f - 1.0f / (0.001f * RETRIG_MEMORY_MS * rate);
+    s->pause_c = 1.0f - 1.0f / (0.001f * RETRIG_PAUSE_MS * rate);
     changed(s, knobs, 500);
     design(s, knobs, 500, rate);
     rest(s);
@@ -209,7 +241,8 @@ static void process(void *state, const struct wvfx_io *io)
     head(s, s->cut_du);                         /* a knob moved the step that plays */
     const float dg = wvfx_ramp_step(s->og, to, n), dt = wvfx_ramp_step(s->ot, tt, n);
     const int through = s->ot != 0.0f || tt != 0.0f;
-    float og = s->og, ot = s->ot, fast = s->fast, slow = s->slow;
+    float og = s->og, ot = s->ot, fast = s->fast, slow = s->slow, ref = s->ref;
+    const float accent = s->retrigger == RETRIG_HARD ? RETRIG_ACCENT : 0.0f;
     float *x = io->io;
     for (int i = 0; i < n; i++) {
         const float l = x[2 * i], r = x[2 * i + 1];
@@ -219,18 +252,33 @@ static void process(void *state, const struct wvfx_io *io)
         if (a > fast)
             fast = a;
         int restart = 0;
-        if (s->hold) {
-            s->hold--;
+        if (s->hold) {                          /* a pick's 200 ms: how hard it is, its strings together */
+            if (fast > s->top)
+                s->top = fast;
+            restart = s->armed && fast > s->gate;
+            if (--s->hold == 0) {
+                s->armed = 0;
+                if (s->top > ref)               /* what the playing leaves: up to a harder pick at once, half */
+                    ref = s->top;               /* the way down to a softer one, and a ghost of a pick is none */
+                else if (s->top > RETRIG_GHOST * ref)
+                    ref += RETRIG_SOFTER * (s->top - ref);
+            }
         } else if (s->armed) {
             if (fast > RETRIG_FLOOR && fast > RETRIG_RATIO * slow) {
-                s->armed = 0;
                 s->hold = s->hold_frames;
-                restart = s->retrigger;
+                s->top = fast;
+                s->gate = accent * ref;         /* what the playing left before it is what it has to pass */
+                restart = fast > s->gate;
             }
         } else if (fast < RETRIG_REARM * slow) {
             s->armed = 1;
         }
+        if (restart) {
+            s->armed = 0;                       /* once a pick */
+            restart = s->retrigger != RETRIG_OFF;
+        }
         slow += s->slow_c * (fast - slow);
+        ref *= fast < RETRIG_QUIET * ref ? s->pause_c : s->memory_c;
         /* the pattern */
         int step;
         if (restart) {
@@ -265,6 +313,7 @@ static void process(void *state, const struct wvfx_io *io)
     s->ot = tt;
     s->fast = fast > 1e-20f ? fast : 0.0f;
     s->slow = slow > 1e-20f ? slow : 0.0f;
+    s->ref = ref > 1e-20f ? ref : 0.0f;
 }
 
 /* Where the pattern is (blocks/pattern_tremolo.h). Main loop: each number is one the audio writes whole. */

@@ -6,8 +6,9 @@
  *     pattern is as long as its steps whatever the Swing, an odd number of steps and one step too;
  *   - Sync: a step is the beat's division;
  *   - Ping Pong: a step turns down one side, the other passes;
- *   - Retrigger: a pick sends the pattern to its first step, once, and so does a strum; a note that rings does not;
- *     off, nothing does;
+ *   - Retrigger, All: a pick sends the pattern to its first step, once, and so does a strum; a note that rings
+ *     does not; off, nothing does. Accent: even picking is one restart (the first pick), a pick three times as
+ *     hard is another, and so is the first after two seconds of silence; a strum is one;
  *   - the status says the step that plays; the Output; knobs that are no numbers do no harm.
  */
 #define WVFX_ABI 2                              /* 25 parameters */
@@ -253,10 +254,11 @@ void test_pattern_tremolo(void)
     CHECK(l[2205] == 0.0f && r[2205] == 1.0f && l[4410 + 2205] == 1.0f && r[4410 + 2205] == 0.0f &&
           l[2 * 4410 + 2205] == 0.0f && r[2 * 4410 + 2205] == 1.0f, "Ping Pong: a step turns down one side, in turn");
 
-    /* Retrigger */
+    /* Retrigger: All */
+    CHECK(params[PTR_RETRIGGER].max == 2.0f, "Retrigger: Off, Accent, All");
     for (int on = 0; on < 2; on++) {
         defaults();
-        knob[PTR_RETRIGGER] = (float)on;
+        knob[PTR_RETRIGGER] = on ? 2.0f : 0.0f;
         knob[PTR_RATE] = 2.0f;                  /* a step is 22050 frames */
         start();
         /* a pick at 30000 (in step 2), another at 52000, then one that rings for two seconds */
@@ -286,7 +288,7 @@ void test_pattern_tremolo(void)
     }
     /* a strum is one restart: three strings 50 ms apart, each louder than what rings; a pick 300 ms on is another */
     defaults();
-    knob[PTR_RETRIGGER] = 1.0f;
+    knob[PTR_RETRIGGER] = 2.0f;
     start();
     for (int f = 0; f < 44100; f += FRAMES) {
         for (int i = 0; i < FRAMES; i++)
@@ -302,7 +304,7 @@ void test_pattern_tremolo(void)
 
     /* a low note that rings and beats is no pick; one played quietly under the floor neither */
     defaults();
-    knob[PTR_RETRIGGER] = 1.0f;
+    knob[PTR_RETRIGGER] = 2.0f;
     start();
     for (int f = 0; f < 4 * 44100; f += FRAMES) {
         for (int i = 0; i < FRAMES; i++) {
@@ -315,9 +317,67 @@ void test_pattern_tremolo(void)
     pattern_tremolo_block.status(&st, &s, sizeof s);
     CHECK(s.restarts == 1, "a low note beating for four seconds: its own pick only (%u)", (unsigned)s.restarts);
 
-    /* the restart does not click: no jump between two frames larger than the cut's */
+    /* Accent. Picks half a second apart, each ringing into the next (11 dB down by then): eight of one strength are
+       one restart, the first; the ninth, three times as hard, is the second; four more like the first eight none;
+       then two seconds of silence, and one like them is the third. */
+    {
+        static const float hz[4] = { 196.0f, 247.0f, 294.0f, 220.0f };
+        for (int mode = 1; mode <= 2; mode++) {
+            defaults();
+            knob[PTR_RETRIGGER] = (float)mode;
+            start();
+            uint32_t before = 0, at[3] = { 0, 0, 0 };
+            for (int f = 0; f < 10 * 44100; f += FRAMES) {
+                for (int i = 0; i < FRAMES; i++) {
+                    float v = 0.0f;
+                    for (int n = 0; n < 14; n++) {
+                        const int when = 4410 + n * 22050 + (n == 13 ? 2 * 44100 : 0);
+                        if (f + i >= when)
+                            v += pick(f + i, when, hz[n & 3], n == 8 ? 0.6f : 0.2f, 400.0f);
+                    }
+                    io[2 * i] = io[2 * i + 1] = v;
+                }
+                block(io, FRAMES, 1);
+                pattern_tremolo_block.status(&st, &s, sizeof s);
+                if (s.restarts != before) {
+                    if (before < 3)
+                        at[before] = (uint32_t)f;
+                    before = s.restarts;
+                }
+            }
+            if (mode == 1)
+                CHECK(s.restarts == 3 && at[0] == 4410 / FRAMES * FRAMES && at[1] == (4410 + 8 * 22050) / FRAMES * FRAMES &&
+                      at[2] / FRAMES - (4410 + 13 * 22050 + 2 * 44100) / FRAMES <= 1,     /* (a sine: it starts at 0) */
+                      "Accent: the first pick, the hard one, the one after the silence (%u at %u, %u, %u)",
+                      (unsigned)s.restarts, (unsigned)at[0], (unsigned)at[1], (unsigned)at[2]);
+            else
+                CHECK(s.restarts == 14, "All, the same playing: each of the 14 picks (%u)", (unsigned)s.restarts);
+        }
+    }
+    /* Accent, the strum: its strings are one pick, and what they come to together is what the next one has to
+       pass: a strum like the one before, a second later and over what still rings of it, is no restart */
     defaults();
     knob[PTR_RETRIGGER] = 1.0f;
+    start();
+    for (int f = 0; f < 2 * 44100; f += FRAMES) {
+        for (int i = 0; i < FRAMES; i++) {
+            float v = 0.0f;
+            for (int n = 0; n < 2; n++) {
+                const int when = 8000 + n * 44100;
+                if (f + i >= when)
+                    v += pick(f + i, when, 110.0f, 0.1f, 600.0f) + pick(f + i, when + 2205, 165.0f, 0.3f, 600.0f) +
+                         pick(f + i, when + 4410, 220.0f, 0.9f, 600.0f);
+            }
+            io[2 * i] = io[2 * i + 1] = v;
+        }
+        block(io, FRAMES, 1);
+    }
+    pattern_tremolo_block.status(&st, &s, sizeof s);
+    CHECK(s.restarts == 1, "Accent: two strums alike a second apart, one restart (%u)", (unsigned)s.restarts);
+
+    /* the restart does not click: no jump between two frames larger than the cut's */
+    defaults();
+    knob[PTR_RETRIGGER] = 2.0f;
     knob[PTR_SMOOTH] = 0.0f;
     knob[PTR_RATE] = 2.0f;
     for (int i = 0; i < PTR_MAX_STEPS; i++)

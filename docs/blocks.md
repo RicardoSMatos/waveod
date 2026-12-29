@@ -476,11 +476,23 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
 - **Ping Pong:** a step turns down one side only, the 1st, 3rd... the left and the 2nd, 4th... the right, while
   the other side passes. A pattern of low steps then throws the sound from side to side; one with every step at
   100 % does nothing, as without it.
-- **Retrigger:** a hard pick sends the pattern back to its first step. It listens to the input: its peak, falling
+- **Retrigger:** a pick sends the pattern back to its first step: **All** = each pick, **Accent** = a pick
+  harder than the playing before it, or the first one after a pause. It listens to the input: its peak, falling
   in 30 ms, against the same smoothed over 25 ms; a pick is a peak twice what was there (6 dB) and over −40 dBFS,
   and the next one counts once the two have met again and 200 ms have passed. The 200 ms are for strums: their
   strings come one after the other, each a pick of its own, and without them a strummed chord restarted the
-  pattern two to four times on the way (so two picks less than 200 ms apart are one restart). Measured on six
+  pattern two to four times on the way (so two picks less than 200 ms apart are one). With All the pattern
+  follows the picking, and with long steps it never leaves its start: that is what Accent is for. The block keeps
+  the level of the playing: a pick's peak over its 200 ms, taken at once from a harder pick and half the way from
+  a softer one (one 12 dB under it is a noise and changes nothing), falling away over 8 s while there is sound
+  and over 1.5 s while the input is 18 dB under it. A pick restarts the pattern when its peak passes 1.8 times
+  (5 dB) what that level was as the pick began, at the frame it does: at once after a pause, and for a strum over
+  ringing strings at the string that takes it there. So even picking leaves the pattern running, a harder pick
+  restarts it, a pick as hard as the others does after about a second of silence, and one accent every four
+  picks keeps restarting it if it is 5 to 6 dB over them. On takes of this project's own guitars, restarts with
+  All and with Accent: notes picked one a second 79 and 4, 41 and 8, 36 and 10; arpeggios 30 and 3; playing of
+  all kinds 56 and 9; single notes five seconds apart 6 and 6; long chords 7 and 7; chords strummed every three
+  seconds 14 and 9, 16 and 12, 16 and 11. The picks themselves (All), measured on six
   takes of each kind from a public set of labelled DI takes (another guitar): 99 % of single notes four seconds
   apart and 98 % of the notes of scales, with under one restart a minute that is no note; in dense playing over
   ringing strings 35 % of the note starts (those that stand out) and 4 restarts a minute that match no label. On
@@ -496,9 +508,11 @@ an ABI 2 module (a waveod of editor protocol 31 or later).
 - **Checked** (`tests/test_pattern_tremolo.c`): the three cases that pass to the bit; each step's gain and the
   Depth; blocks of 17 frames against blocks of 64, sample for sample; the header's sum against the block over the
   second time around, for 1, 2, 5, 8 and 16 steps, Swing 0 / 67 / 100, Smooth 0 / 40 / 100, each side with Ping
-  Pong; the step the status says against the sum over 20 times around; Sync and a tempo that changes; Retrigger on
-  two picks, a strum, off, on a low note that beats for four seconds (its own pick only), and that a restart from a silent
-  step does not click; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
+  Pong; the step the status says against the sum over 20 times around; Sync and a tempo that changes; Retrigger,
+  All, on two picks, a strum, off, on a low note that beats for four seconds (its own pick only), and that a
+  restart from a silent step does not click; Retrigger, Accent: of fourteen picks half a second apart the first,
+  the one three times as hard and the one after two seconds of silence restart it, and of two strums alike the
+  first; fewer steps than where it is; the Output and the bypass; knobs that are no numbers. In the
   ARM emulator, the module in the firmware's library: the output's peaks follow the default pattern step by step.
 
 ## A block's own editor (`src/sdk/wvui.h`)
