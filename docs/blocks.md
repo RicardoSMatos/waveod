@@ -748,8 +748,8 @@ python tools/wvui_wasm.py studio                                       those the
 - **The page** (`studio/ui/src/lib/wvui.ts`) is the table: the editor's things and drawings go to a canvas in the
   pedal's pixels scaled to the canvas's width (lines and letters drawn at that size, not a picture stretched), a
   colour's role is the Studio's theme's, a finger is the mouse (a drag from 4 pixels of the pedal's, 8 with a
-  finger). The dock's three cards are the page's own (`components/BlockEditor.svelte`): the wheel or a drag turns
-  one, the arrows are MENU's turn.
+  finger). The dock's three cards are the page's own (`components/BlockEditorPedal.svelte`): the wheel or a drag
+  turns one, the arrows are MENU's turn.
 - **Which blocks:** `lib/editors.ts`, by the block's id and its number of parameters as on the pedal. The Delay's,
   the Spatial Reverb's, the Poly Synth's, the Studio Comp's, the Gate SC's, the Pattern Tremolo's and the Graphic
   EQ's; the button with the pedal's word is in the block's panel. The button's word and the sheet's own (On, the
@@ -767,6 +767,101 @@ python tools/wvui_wasm.py studio                                       those the
   firmware before protocol 32, or no pedal, such an editor shows the settings alone.
 - **Not there:** what moves a parameter (a pedal, a scene) on the dock's cards, and EFX. Mic's and Pro EQ's
   editors take more than the table from the firmware and do not build this way.
+
+### Editors for the Studio
+
+The pedal's editor is made for a 320-pixel screen and three cards. On a computer a block can have more: an editor
+written for the Studio as a web page. So an editor for the Studio comes in two kinds, and a block may have either
+or both:
+
+| kind | what it is | where it runs |
+|---|---|---|
+| `wvui` | the pedal's own editor (`sdk/wvui.h`), built to WebAssembly as above | the pedal, and the Studio |
+| `web` | one ES module, written with anything that builds to one (Svelte here) | the Studio only |
+
+A block with both gets a **Studio / Pedal** switch in the editor's sheet (kept in the preferences); the pedal
+itself shows a `web`-only block's knobs.
+
+- **The manifest** (`editor.json`, beside the editor's one file) says which it is:
+
+  ```json
+  { "waveod-editor": 1, "kind": "web", "abi": 1, "block": "0x57080007", "params": 27,
+    "name": { "en": "Steps", "pt-BR": "Passos" } }
+  ```
+
+  `block` is the block's id (or `blocks`, a list of up to 16), `params` its number of parameters: an editor is
+  given to a block only when both are the block's, as on the pedal. `name` is the word on the button, one text or
+  one per language with `en` among them. `abi` is the version of the interface the editor was made for. `entry`
+  names the file when it is not `editor.js` (`web`) or `editor.wasm` (`wvui`); 2 MB at most.
+- **Where the Studio finds them,** the first that fits a block winning:
+  1. the data folder, `editors/<name>/` with the manifest and the file (`waveod_studio/editors.py`): Windows
+     `%APPDATA%\waveodStudio\editors`, macOS `~/Library/Application Support/waveodStudio/editors`, Linux
+     `~/waveodStudio/editors`. Read when the Studio starts; the sheet marks such an editor **Local**. A folder
+     whose manifest does not read is skipped, with a line in the page's console;
+  2. the `web` editors the Studio is built with (`studio/ui/editors/*`, built by `npm run editors` into the page's
+     files; `npm run build` does it first);
+  3. the pedal's editors the Studio carries (`lib/editors.ts`).
+
+  Where an editor travels with its module (in the module's file, or beside it in the library) is not decided: it
+  belongs to the module format.
+- **The interface** (`studio/ui/editor-kit/template/src/kit/waveod-editor.d.ts`), version 1. The module's default
+  export is `{ abi: 1, mount(target, host) }`; `host` mirrors the pedal's table:
+
+  | `host` | |
+  |---|---|
+  | `params()`, `on('params', fn)` | the block's parameters in its descriptor's order: value, range, step, default, the pedal's text, options, synced |
+  | `set(i, value)` | a parameter set: clamped to its range and step, shown at once, sent to the pedal |
+  | `hold(on)` | a gesture holds a control: the Studio leaves the parameters alone meanwhile |
+  | `tempo()`, `on('tempo', fn)` | beats a minute |
+  | `block()`, `on('block', fn)` | the block's id, name and whether it is on |
+  | `status(size, fn)` | the block as it runs (`WVFX_STATUS`), about 20 times a second while listened to; `null` when there is none |
+  | `language()` | the Studio's language |
+
+  The Studio's theme comes as CSS custom properties on the frame's root (the Studio's own names, and `--block` /
+  `--block-dim`, the block's colours), kept up when the theme changes, and its typeface is loaded in the frame.
+  An editor made for a later `abi` than the Studio's is not offered (the block keeps its other editor, or its
+  knobs), and the frame refuses one whose module says a later one than its manifest did.
+- **Making one:** copy `studio/ui/editor-kit/template` (its `README.md` is the author's guide), set `editor.json`,
+  `npm install`, `npm run build`: `dist/editor.js` and `dist/editor.json` are the two files for the data folder.
+  `src/kit/block.svelte.ts` is a small reactive client for Svelte (`useBlock()`, `useStatus(size)`, a `drag`
+  action); the contract itself needs none of it.
+
+**What an editor's code can do.** It may be anyone's, so it never runs in the Studio's page:
+
+- **A frame of its own** (`lib/webeditor/frame.html`): sandboxed to scripts only, so its origin is its own and it
+  reaches no page, no storage, no window; a policy in the frame's document allows no network. The code arrives
+  over a message port and what it has of the Studio is `host`.
+- **The page's end of the port** (`lib/webeditor/host.ts`) trusts nothing that comes over it: a message is a kind
+  and a few numbers, each checked, and all an editor can cause is a parameter set of the block it belongs to
+  (the index checked, the value clamped by the store, as a knob's), a status asked (4096 bytes at most), its
+  frame's height, Escape. The messages themselves are the Studio's own and may change; the interface above is
+  what is kept.
+- **Its frame stays where it is.** A frame can always send itself to another address, which would both carry
+  out what the editor was given and show another page inside the Studio. The page's policy
+  (`index.html`: `frame-src 'none'`) refuses that, and the sheet ends an editor whose frame shows a second
+  document ("it left its frame").
+- **The calls to Python** (`waveod_studio/door.py`): every method of the Studio's backend is behind a key made at
+  each run and handed to the page itself. On Windows a call from a frame does not arrive at all; on systems whose
+  window shows its bridge to every frame, the call arrives without the key and is refused.
+- **What it is given** is the block's parameters, name and state, the tempo, the language, the theme, and the
+  block's status while it asks. Nothing of the computer, the pedal's other blocks or presets.
+- **Measured** on Windows (WebView2) with `studio/tests/check_editor_frame.py`, an editor written to do harm in
+  a real window: nothing reached the page, the key, the storage, Python or the network. macOS' and Linux'
+  windows were not measured: run the check there before trusting an editor that is not yours. Not tried: WebRTC
+  and DNS look-ups as ways out, which a policy does not always close. An editor can still send sets as fast as
+  it likes; the Studio coalesces them like a knob held.
+
+**Pattern Tremolo's** is the first (`studio/ui/editors/pattern-tremolo`): the three rows of a sequencer over the
+block's other knobs.
+
+- **Steps:** a click on a number sets how many are played; the others stay, dimmed.
+- **Level:** a bar a step, drawn with the pointer (a drag across the bars draws them all; the wheel and the
+  arrows step one). A step's pulses show in its bar at their Duty, the bars stand where Swing puts them, what
+  Depth leaves of the sound shows behind them, and the line is the gain over one time around. With Ping Pong the
+  two sides have two shades. The step and the pulse that play are lit while the pedal says where it is.
+- **Pattern:** a step's pattern from a list of the nine (or the wheel over it).
+- **The sums** are the block's header's written again in JavaScript (`src/pattern.js`), and the status is read by
+  its bytes: `tools/check_pattern_tremolo_web.py` holds the two together.
 
 ## Memory
 
@@ -820,4 +915,16 @@ the rig, the screens' state, the tuner and the preset store's work buffers. The 
   files as before the move, sample for sample.
 - The models screen and the edit screen in the simulator (VOL › Utility › Stereo Util, "0.0 dB", "Center",
   "100%", "Normal", "Stereo"); the Studio's Effects tab against the emulated pedal.
+- Editors for the Studio:
+  - `studio/tests/test_editors.py`: the door (a call with the key, and without it in ten ways; 42 names a frame
+    could ask pywebview for, none giving the key or the Api) and the editors' folder (manifests that do not
+    read, a file outside the folder, a file too big);
+  - `studio/tests/check_editor_frame.py`: an editor written to do harm, in a real window (see above);
+  - `node tests/webframe.mjs`: the page's end of the port against any message;
+  - `tools/check_pattern_tremolo_web.py`: Pattern Tremolo's JavaScript against the block's header, 418 sets of
+    knobs at 1024 points each, the parameters' places and a status byte by byte;
+  - by hand, in the Studio's window on the emulated pedal: Pattern Tremolo's editor against the pedal's own on
+    the same block, the values read back from the pedal, the kit's template from the data folder, a `wvui`
+    editor from the data folder, an editor for a later interface (not offered), one that leaves its frame
+    (ended).
 - Not on the pedal yet: see docs/verification.md, "Effect blocks on the pedal".
