@@ -11,6 +11,12 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   asks for the update instead of installing it, and a preset that uses it, opened and saved there, loses the values
   past the 15th. See [Effect blocks](docs/blocks.md#more-than-15-parameters).
 
+- waveod Studio, Effects: `Install modules…` also opens effect packages (`.wvfx`), one file with an effect and, when it
+  has one, its editor for the Studio, which is kept on this computer and goes away when the effect is removed. The
+  effect's page says who made it and which release it is. An effect that would take the place of another author's, or of
+  a later release, is installed only if you tick `Install anyway`. The `.elf` files install as before. See
+  [Effect packages](docs/wvfx_package.md).
+
 - waveod Studio, Effects: a module on the pedal made for a newer version of the module format no longer hides the
   others. It is listed with the reason and can be removed, and stays as it is when other modules are installed or
   removed.

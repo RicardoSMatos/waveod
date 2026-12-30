@@ -203,6 +203,8 @@ export interface FxModule {
   size: number;         // bytes of the module
   problem?: string;     // why this Studio cannot read it ('' = it can); state and buffer are then unknown
   abi?: number | null;  // its version of the module interface, null when that could not be read
+  uid?: string;         // whose block it is (author.effect) and its release: '' when the module does not say them
+  release?: string;
   params: FxParam[];
 }
 export interface FxLibrary { capacity: number; used: number; modules: FxModule[] }
@@ -210,7 +212,18 @@ export interface FxLibrary { capacity: number; used: number; modules: FxModule[]
  *  library (slug, source 'wvlib') */
 export type ModulePick = Partial<FxModule> & {
   path?: string; slug?: string; source?: 'file' | 'wvlib'; file: string; error: string;
+  fate?: FxFate | '';                 // against the pedal's module of the same id; '' when that is not known
+  package?: FxPackage | null;         // from an effect package (.wvfx)
 };
+/** what installing a module does to the pedal's one of the same id (waveod_studio/wvfxpkg.py: fate) */
+export type FxFate = 'new' | 'same' | 'update' | 'replace' | 'rebuilt' | 'back' | 'other' | 'unknown' | 'unnamed';
+/** what an effect package says of itself (docs/wvfx_package.md); its editor for the Studio, when it has one */
+export interface FxPackage {
+  author: string;
+  license: string;
+  description: Record<string, string>;
+  editor: { name: Record<string, string>; abi: number; runs: boolean } | null;
+}
 
 /** an effect of the community's library (wvlib's /api/effects, waveod_studio/wvstore.py) */
 export interface WvlibItem {

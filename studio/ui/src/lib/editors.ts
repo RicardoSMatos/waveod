@@ -10,7 +10,9 @@
  * from: the pedal's editors this Studio carries (the list below; `name` is the word on the pedal's button, the
  * catalog's studio.blocked.*); the web editors built with it (editors/, served beside the page: editors/index.json);
  * and the folders of the Studio's data folder (waveod_studio/editors.py), each with its manifest, which win over the
- * Studio's own for the same block: an editor being written is tried there.
+ * Studio's own for the same block: an editor being written is tried there. An effect package's editor is there too
+ * (docs/wvfx_package.md), with the package's uid: it comes after the others of the folder, and a block whose module is
+ * known to be of another uid does not get it.
  *
  * An editor that draws its block as it runs reads that from the pedal (lib/status.ts; protocol 32): with an older
  * firmware, or none, it shows the block's settings alone.
@@ -32,8 +34,10 @@ interface Common {
   params: number;
   /** the word on the button: the catalog's key, or the manifest's word per language */
   name: MsgKey | Record<string, string>;
-  /** from the data folder, not the Studio's own */
+  /** from the data folder, put there by hand: neither the Studio's own nor a package's */
   local: boolean;
+  /** the package it came in */
+  uid?: string;
 }
 export interface PedalEditor extends Common { kind: 'wvui'; bytes(): Promise<ArrayBuffer> }
 export interface WebEditor extends Common { kind: 'web'; abi: number; code(): Promise<string> }
@@ -51,6 +55,8 @@ export interface EditorInfo {
   params?: number;
   name?: Record<string, string>;
   entry?: string;
+  uid?: string;
+  release?: string;
 }
 export type EditorFile = { kind: 'web'; text: string } | { kind: 'wvui'; data: string };
 
@@ -95,7 +101,7 @@ export function editorWord(e: OwnEditor): string {
 
 function fromInfo(m: EditorInfo, local: boolean, read: () => Promise<EditorFile>): OwnEditor | null {
   if (m.problem || !m.blocks?.length || typeof m.params !== 'number' || !m.name || typeof m.abi !== 'number') return null;
-  const common = { ids: m.blocks.map((b) => b >>> 0), params: m.params, name: m.name, local };
+  const common = { ids: m.blocks.map((b) => b >>> 0), params: m.params, name: m.name, local: local && !m.uid, uid: m.uid };
   if (m.kind === 'web') {
     // made for a later version of the interface than this Studio's: not this Studio's to run (the block keeps its
     // other editor, or its knobs)
@@ -125,7 +131,8 @@ function fromInfo(m: EditorInfo, local: boolean, read: () => Promise<EditorFile>
 export async function loadEditors(backend: Backend): Promise<OwnEditor[]> {
   const out: OwnEditor[] = [];
   try {
-    for (const m of (await backend.editors()).list) {
+    const list = (await backend.editors()).list;
+    for (const m of [...list.filter((x) => !x.uid), ...list.filter((x) => x.uid)]) {
       if (m.problem) console.warn(`[block editor] ${m.dir}: ${m.problem}`);
       const e = fromInfo(m, true, () => backend.editorFile(m.dir));
       if (e) out.push(e);
@@ -144,10 +151,10 @@ export async function loadEditors(backend: Backend): Promise<OwnEditor[]> {
   return out;
 }
 
-/** the editors of a block: `more` is loadEditors()'s list */
-export function editorsFor(blk: Block | null, more: OwnEditor[]): OwnEditors {
+/** the editors of a block: `more` is loadEditors()'s list, `uid` whose module it is ('' or undefined: not known) */
+export function editorsFor(blk: Block | null, more: OwnEditor[], uid?: string): OwnEditors {
   if (!blk || blk.kind === 'missing') return { web: null, pedal: null };
-  const fits = (e: OwnEditor) => e.ids.includes(blk.id >>> 0) && e.params === blk.params;
+  const fits = (e: OwnEditor) => e.ids.includes(blk.id >>> 0) && e.params === blk.params && (!e.uid || !uid || e.uid === uid);
   return {
     web: (more.find((e) => e.kind === 'web' && fits(e)) as WebEditor | undefined) ?? null,
     pedal: (more.find((e) => e.kind === 'wvui' && fits(e)) as PedalEditor | undefined) ?? PEDAL.find(fits) ?? null,

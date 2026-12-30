@@ -109,7 +109,8 @@ effects in one menu, the chance that two of them share an id is about 14 %. So t
 and the `uid` says whose block it is.
 
 - **`uid`** is `author.effect`: two parts of `a-z 0-9 -`, each starting with a letter or a digit, joined by one dot,
-  64 characters at most. It is a valid folder name, and the Studio uses it as one.
+  64 characters at most. The Studio uses it as a folder's name, so the first part cannot be one that Windows keeps for
+  itself (`con`, `prn`, `aux`, `nul`, `com0`-`com9`, `lpt0`-`lpt9`).
 - **`release`** is three numbers of up to four digits, compared as numbers: `1.10.0` is later than `1.9.0`.
 - **From one release to the next** the `uid`, the id and the menu stay. So do the parameters a preset stored: their
   order, their knob words and what their values mean. New parameters go at the end. A block that breaks this is
@@ -140,6 +141,13 @@ its origin is just unknown.
 | the same `uid`, a later release | asks: this goes back |
 | another `uid` | says whose block it would replace, and that presets using it would play this one. Asks |
 | a module with no `uid` | says that its origin is unknown. Asks |
+
+A loose `.elf` is compared the same way. One with no `uid` over a module that has one asks too; when neither has one, it
+replaces the module, as before. Modules that differ only in the section above count as the same: nothing is asked. The
+package's then adds the section to the module in the pedal, and an `.elf` without it does not take it away.
+
+To ask, the Studio leaves the file out of what it installs until **Install anyway** is ticked on it. When the pedal
+already has all the modules chosen, its flash is not written, and the packages' editors are still kept on the computer.
 
 The Studio never changes a block's id to avoid a clash, because presets find the block by it.
 
@@ -172,8 +180,14 @@ module:
 
 - **Installed**, it goes to the Studio's data folder as `editors/<uid>/`, with an `editor.json` made from the entry
   plus `block`, `params`, `uid` and `release`. The Studio of today finds an editor there already.
+  The `editor.json` also has the `crc` of `editor.js`. The Studio writes over that folder, or removes it, only while the
+  file is still the one a package brought. An editor somebody wrote or changed there stays, and the Studio says so.
+- **It goes with its module:** removing the module, installing over it one of another `uid` or of none, or a release
+  that has no editor removes it from this computer.
 - **It is offered** for a block with that id and number of parameters, unless the module in the pedal names another
-  `uid`.
+  `uid`. The Studio knows the module's `uid` once it has read the pedal's library (the Effects tab does); before
+  that, it offers the editor. An editor put in the data folder by hand comes first, then a package's, then the one the
+  Studio carries for that block.
 - **On another computer** the block has its knobs. The Studio can say that an editor exists, by the `uid` in the
   module, and offer to get it.
 - **`web`** runs in the sandboxed frame. That frame was measured on Windows and Linux and not on macOS, so until it
@@ -348,9 +362,10 @@ field, still read the pack.
 | modules, and the Studio installing an `.elf` | in use |
 | `web` editors and the data folder's `editors/` | in use |
 | `tools/wvfx.py pack` and `check`, the `.wvfx.release` section, the preview | built |
-| reading and writing the file (`studio/waveod_studio/wvfxpkg.py`) | built; no screen of the Studio uses it yet |
+| reading and writing the file (`studio/waveod_studio/wvfxpkg.py`) | built |
 | a page that plays previews | a trial outside the tree, with 207 of the tree's effects |
-| the Studio opening a `.wvfx`, `uid` and release shown, clashes told | not built |
+| the Studio's Effects tab opening a `.wvfx`: `uid` and release shown, clashes asked about, the editor kept | built; checked on the emulated pedal |
+| the Studio telling that an editor exists for a module it finds without one | not built |
 | `package` in a `.wvpack` | not built |
 | the community's library taking and serving `.wvfx` | not built; to be agreed with who runs it |
 

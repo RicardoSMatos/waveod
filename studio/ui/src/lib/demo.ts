@@ -719,11 +719,35 @@ export class DemoBackend implements Backend {
     return clone(this.lib);
   }
 
-  /** the demonstration's module files: three modules and one that is not */
-  async pickModules(): Promise<ModulePick[] | null> { return clone(FIX.fx?.picks ?? []); }
+  /** the demonstration's files: a package, two modules and one that is neither, and a package whose block has the id of
+   *  one on the pedal */
+  async pickModules(): Promise<ModulePick[] | null> {
+    const picks = clone(FIX.fx?.picks ?? []);
+    const first = picks.find((p) => !p.error);
+    if (first) {
+      Object.assign(first, {
+        file: 'tremolo.wvfx', uid: 'waveod.tremolo', release: '1.2.0', fate: this.lib.modules.some((m) => m.id === first.id) ? 'same' : 'new',
+        package: {
+          author: 'waveod', license: 'MIT', description: { en: 'The classic volume pulse, in five shapes.', 'pt-BR': 'O pulso de volume clássico, em cinco formas.' },
+          editor: { name: { en: 'Tremolo' }, abi: 1, runs: true },
+        },
+      } satisfies Partial<ModulePick>);
+    }
+    const there = this.lib.modules.find((m) => m.name === 'Stereo Util');
+    if (there) {
+      picks.push({
+        ...clone(there), name: 'Wide Room', uid: 'someone.wide-room', release: '1.0.0', path: 'C:/waveod/fx/wide_room.wvfx', file: 'wide_room.wvfx', error: '',
+        fate: there.uid ? (there.uid === 'someone.wide-room' ? 'same' : 'other') : 'unknown',
+        package: { author: 'Someone', license: '', description: {}, editor: null },
+      });
+    }
+    this.fxPicks = clone(picks);
+    return picks;
+  }
+  private fxPicks: ModulePick[] = [];
 
   async installModules(paths: string[]) {
-    const add = (FIX.fx?.picks ?? []).filter((p) => p.path !== undefined && paths.includes(p.path) && !p.error) as unknown as FxModule[];
+    const add = this.fxPicks.filter((p) => p.path !== undefined && paths.includes(p.path) && !p.error) as unknown as FxModule[];
     for (const m of add) this.lib.modules = [...this.lib.modules.filter((x) => x.id !== m.id), clone(m)];
     this.lib.used = this.lib.modules.reduce((n, m) => n + m.size + 256, 0);
     await this.slowly('Gravando os efeitos', Math.ceil(this.lib.used / 1024));

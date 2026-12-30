@@ -5,11 +5,16 @@ the Studio's data folder, `editors/<name>/`, with the editor's manifest (editor.
     kind "wvui"   editor.wasm: the pedal's editor (sdk/wvui.h) built for the Studio (tools/wvui_wasm.py)
 
 Nothing of an editor runs here: this module lists the folders and hands a file's bytes to the page.
+
+An editor that came in an effect package (docs/wvfx_package.md) is in `editors/<uid>/`; its manifest has the package's
+`uid` and `release`, and the `crc` of its file. install() and remove() touch only those, and only while the file is the
+one the package brought: a folder somebody wrote, or changed, stays as it is.
 """
 import base64
 import json
 import os
 import re
+import zlib
 
 MANIFEST = 'editor.json'
 FORMAT = 1                                      # the manifest's "waveod-editor"
@@ -68,8 +73,12 @@ def manifest(d):
     entry = d.get('entry', KINDS[kind])
     if not isinstance(entry, str) or not NAME.match(entry) or entry == MANIFEST:
         raise EditorError('entry: a file name')
-    return dict(kind=kind, abi=abi, blocks=[_block(b) for b in blocks], params=params,
-                name={k: v.strip()[:24] for k, v in name.items()}, entry=entry)
+    out = dict(kind=kind, abi=abi, blocks=[_block(b) for b in blocks], params=params,
+               name={k: v.strip()[:24] for k, v in name.items()}, entry=entry)
+    for k in ('uid', 'release'):                        # it came in a package
+        if isinstance(d.get(k), str) and NAME.match(d[k]):
+            out[k] = d[k]
+    return out
 
 
 def listing(root):
@@ -119,3 +128,54 @@ def read(root, name):
         except UnicodeDecodeError:
             raise EditorError('%s: not UTF-8 text' % m['entry'])
     return dict(kind='wvui', data=base64.b64encode(data).decode('ascii'))
+
+
+# ---------------------------------------------------------------- the editors of effect packages
+
+def _state(root, uid):
+    """'free' (nothing there), 'package' (what install() left) or 'own' (somebody's work)"""
+    folder = os.path.join(root, uid)
+    if not os.path.isdir(folder) or not os.listdir(folder):
+        return 'free'
+    try:
+        with open(os.path.join(folder, MANIFEST), encoding='utf-8') as f:
+            d = json.load(f)
+        with open(os.path.join(folder, KINDS['web']), 'rb') as f:
+            data = f.read()
+    except (OSError, ValueError):
+        return 'own'
+    ours = isinstance(d, dict) and d.get('uid') == uid and d.get('crc') == zlib.crc32(data) and \
+        set(os.listdir(folder)) == {MANIFEST, KINDS['web']}
+    return 'package' if ours else 'own'
+
+
+def install(root, uid, release, block, params, editor):
+    """a package's web editor ({abi, name, data}) in its folder. False: the folder has somebody's own editor, left as
+    it is. OSError when it cannot be written."""
+    if _state(root, uid) == 'own':
+        return False
+    folder = os.path.join(root, uid)
+    os.makedirs(folder, exist_ok=True)
+    man = {'waveod-editor': FORMAT, 'kind': 'web', 'abi': editor['abi'], 'block': '0x%08X' % block, 'params': params,
+           'name': editor['name'], 'entry': KINDS['web'], 'uid': uid, 'release': release,
+           'crc': zlib.crc32(editor['data'])}
+    manifest(man)                                       # EditorError before anything is written
+    for name, data in ((KINDS['web'], editor['data']),
+                       (MANIFEST, (json.dumps(man, indent=2, ensure_ascii=False) + '\n').encode('utf-8'))):
+        path = os.path.join(folder, name)
+        with open(path + '.tmp', 'wb') as f:
+            f.write(data)
+        os.replace(path + '.tmp', path)
+    return True
+
+
+def remove(root, uid):
+    """the editor install() left for a package, taken away with its module. False: there is none, or it is
+    somebody's own."""
+    if _state(root, uid) != 'package':
+        return False
+    folder = os.path.join(root, uid)
+    for name in (MANIFEST, KINDS['web']):
+        os.remove(os.path.join(folder, name))
+    os.rmdir(folder)
+    return True

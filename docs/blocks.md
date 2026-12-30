@@ -201,15 +201,16 @@ python tools/wvfx.py show out/wvlib.bin
   each run against a reference: the cycles per block on the pedal, and the output's CRC (the same means the same
   output, bit for bit: an optimisation that keeps it changed nothing audible). From a terminal:
   `python tools/bench.py my_block.c --watch`. Nothing is written to the flash; the module runs from RAM.
-- **The Studio:** the Effects tab installs `.elf` files and removes modules. It reads the pedal's library,
+- **The Studio:** the Effects tab installs `.elf` files and effect packages (`.wvfx`), and removes modules. It reads the pedal's library,
   changes it and writes it whole (`studio/waveod_studio/wvlib.py`, also used by `tools/wvfx.py`).
   It installs modules of the `WVFX_ABI`s it knows (1 and 2), and those of 2 only on a firmware that runs them. A module
   already on the pedal that it cannot read (another ABI, a damaged one) is listed with the reason and can be removed;
   its library entry is written back byte for byte when other modules change. waveod Studio 0.6.0 and earlier know ABI 1
   only and refuse the whole library when it holds another.
 - **To give to others:** `python tools/wvfx.py pack my_block.c` makes an effect package (`.wvfx`): the module, its editor
-  for the Studio and a preview that a web page can play ([wvfx_package.md](wvfx_package.md#making-one)). The Studio
-  does not open one yet, so for now the `.elf` is what is installed.
+  for the Studio and a preview that a web page can play ([wvfx_package.md](wvfx_package.md#making-one)). The Effects
+  tab installs it, and asks before it takes the place of another author's block with the same id. waveod Studio 0.6.0
+  and earlier take only the `.elf`.
 - **Emulator only:** `WAVEOD_EMU_WVLIB=LIB.bin python -m waveod_studio --emu FW.bin` starts the emulated pedal
   with a library in its flash.
 
@@ -806,7 +807,8 @@ itself shows a `web`-only block's knobs.
   3. the pedal's editors the Studio carries (`lib/editors.ts`).
 
   An editor travels with its module in an effect package, a `.wvfx` file ([wvfx_package.md](wvfx_package.md)). The
-  Studio does not open one yet.
+  Studio keeps it in the data folder under the package's `uid`, without the **Local** mark, and removes it with the
+  module. To work on an editor, use a folder of your own: it comes before a package's.
 - **The interface** (`studio/ui/editor-kit/template/src/kit/waveod-editor.d.ts`), version 1. The module's default
   export is `{ abi: 1, mount(target, host) }`; `host` mirrors the pedal's table:
 

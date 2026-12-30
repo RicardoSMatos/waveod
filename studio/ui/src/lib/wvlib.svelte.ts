@@ -131,6 +131,7 @@ class Wvlib {
     const name = pick.name ?? mod.name;
     const menu = pick.menu ?? mod.menu;
     studio.libraryGen++;
+    studio.reloadEditors();                       // (the editor of a package it replaced is gone)
     try {
       if (menu >= 0) await studio.reloadCatalogs([menu]);
       if (!test) {

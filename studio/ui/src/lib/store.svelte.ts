@@ -136,8 +136,13 @@ class Studio {
     this.rail = prefs.presetRail === true;
     if (EDITOR_SIZES.includes(prefs.editorSize as number)) this.editorSize = prefs.editorSize as number;
     if (prefs.editorView === 'pedal') this.editorView = 'pedal';
-    void loadEditors(b).then((list) => (this.ownEditors = list));
+    this.reloadEditors();
     void this.watchLink();
+  }
+
+  /** the editors beside the Studio's own, read again (a package installed or removed one) */
+  reloadEditors() {
+    if (this.backend) void loadEditors(this.backend).then((list) => (this.ownEditors = list));
   }
 
   /** a block with both editors shows this one from now on */

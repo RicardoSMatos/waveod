@@ -142,7 +142,7 @@
 {#if wvlib.picks}
   <ModuleSheet picks={wvlib.picks} title={t('wvlib.confirm_title')} hint={t('wvlib.confirm_hint')}
                note={t('wvlib.confirm_notice')}
-               installLabel={wvlib.test ? t('wvlib.install_test') : t('wvlib.install')}
+               installLabel={() => (wvlib.test ? t('wvlib.install_test') : t('wvlib.install'))}
                onInstall={() => void wvlib.install()} onCancel={() => (wvlib.picks = null)} />
 {/if}
 

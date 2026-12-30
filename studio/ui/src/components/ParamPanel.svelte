@@ -5,6 +5,7 @@
   import BlockEditor from './BlockEditor.svelte';
   import { menuInfo } from '../lib/menus';
   import { editorWord, editorsFor } from '../lib/editors';
+  import { effects } from '../lib/fx.svelte';
   import { meters } from '../lib/meters.svelte';
   import { paramKey, sceneDiff } from '../lib/scenes';
   import { studio } from '../lib/store.svelte';
@@ -25,7 +26,7 @@
   let micOpen = $state(false);
   $effect(() => { if (!hasMic) micOpen = false; });
   /** the block's own editors: the Studio's and the pedal's (lib/editors.ts) */
-  const owns = $derived(editorsFor(blk, studio.ownEditors));
+  const owns = $derived(editorsFor(blk, studio.ownEditors, blk ? effects.uidOf(blk.id >>> 0) : undefined));
   const own = $derived(owns.web ?? owns.pedal);
   let ownOpen = $state(false);
   $effect(() => { void blk?.slot; if (!own) ownOpen = false; });

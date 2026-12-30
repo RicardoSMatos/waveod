@@ -80,7 +80,7 @@ export interface Backend {
   // the effects screen
   library(): Promise<FxLibrary>;
   pickModules(): Promise<ModulePick[] | null>;
-  installModules(paths: string[]): Promise<FxLibrary>;
+  installModules(paths: string[]): Promise<FxLibrary & { notes?: string[] }>;
   removeModules(ids: number[]): Promise<FxLibrary>;
   // the community's library (wvlib): list, check a module, install it
   wvlibList(q: string, menu: string): Promise<WvlibList>;
@@ -210,7 +210,7 @@ interface PyApi {
   block_paste(slot: number, cell: number): Promise<number>;
   library(): Promise<FxLibrary>;
   pick_modules(): Promise<ModulePick[] | null>;
-  install_modules(paths: string[]): Promise<FxLibrary>;
+  install_modules(paths: string[]): Promise<FxLibrary & { notes?: string[] }>;
   remove_modules(ids: number[]): Promise<FxLibrary>;
   wvlib_list(q: string, menu: string): Promise<WvlibList>;
   wvlib_preview(slug: string, file: string): Promise<ModulePick>;

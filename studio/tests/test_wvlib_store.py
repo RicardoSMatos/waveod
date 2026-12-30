@@ -91,7 +91,7 @@ def install_cases(srv, tmp):
     srv.elf = elf
     api._wvlib.clear()
 
-    small = FakePedal(capacity=2048); api._pedal = small; api._wvlib.clear()
+    small = FakePedal(capacity=2048); api._pedal = small; api._wvlib.clear(); api._lib_cache = None
     try:
         api.wvlib_install('pack-test'); check(False, 'flash cheia recusa')
     except RuntimeError as e:

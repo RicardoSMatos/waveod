@@ -33,6 +33,7 @@ PREVIEW_ABI = 1
 PREVIEW_EXPORTS = ('fx_abi', 'fx_block', 'fx_desc', 'fx_io', 'fx_knobs', 'fx_start', 'fx_status', 'fx_status_at')
 PREVIEW_PAGES = 1024                            # 64 MB
 UID = re.compile(r'[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*')
+RESERVED = re.compile(r'(con|prn|aux|nul|com[0-9]|lpt[0-9])\.')      # not a folder's name on Windows (editors/<uid>/)
 RELEASE = re.compile(r'(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})')
 PART = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
 INFO = ('uid', 'release', 'author', 'license', 'description', 'homepage', 'source', 'requires')
@@ -58,6 +59,49 @@ def origin(elf):
     except (ValueError, struct.error, IndexError):
         return None
     return (uid, release) if not end and is_uid(uid) and RELEASE.fullmatch(release) else None
+
+
+def body(elf):
+    """a number for what the pedal runs of a module: the same with and without the note of its origin"""
+    elf = bytes(elf)
+    try:
+        names, secs = wvlib._elf_sections(elf)
+        c = 0
+        for i, (name, s) in enumerate(zip(names, secs)):
+            if name != SECTION and i != struct.unpack_from('<H', elf, 50)[0]:      # (nor the sections' names)
+                c = zlib.crc32(repr((name, s[1], s[2], s[3], s[5])).encode(), c)
+                c = zlib.crc32(elf[s[4]:s[4] + s[5]] if s[1] != 8 else b'', c)
+        return c
+    except (ValueError, struct.error, IndexError):
+        return zlib.crc32(elf)
+
+
+# what installing a module does to the one of the same id in the pedal (docs/wvfx_package.md, "Installing over another
+# block"); ASKS: only after the user says so
+ASKS = ('rebuilt', 'back', 'other', 'unknown', 'unnamed')
+
+
+def fate(elf, installed):
+    """`installed`: the ELF in the pedal, None when the id is free.
+    new      nothing is there
+    same     the same module (at most the note of its origin is new)
+    update   the same uid, an earlier release
+    rebuilt  the same uid and release, another module
+    back     the same uid, a later release
+    other    another uid
+    unknown  the one there does not say its origin, this one does
+    unnamed  the other way round
+    replace  neither says it"""
+    if installed is None:
+        return 'new'
+    a, b = origin(elf), origin(installed)
+    same = body(elf) == body(installed)
+    if not a or not b:
+        return 'same' if same else 'unknown' if a else 'unnamed' if b else 'replace'
+    if a[0] != b[0]:
+        return 'other'
+    x, y = release_key(a[1]), release_key(b[1])
+    return 'update' if x > y else 'back' if x < y else 'same' if same else 'rebuilt'
 
 
 def with_origin(elf, uid, release):
@@ -151,7 +195,7 @@ def check_preview(b):
 # ---------------------------------------------------------------- the manifest
 
 def is_uid(v):
-    return isinstance(v, str) and len(v) <= 64 and bool(UID.fullmatch(v))
+    return isinstance(v, str) and len(v) <= 64 and bool(UID.fullmatch(v)) and not RESERVED.match(v)
 
 
 def is_path(v):
