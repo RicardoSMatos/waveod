@@ -361,6 +361,7 @@
   "studio.py.pack_member_size": "{name} hat die falsche Größe ({size} Bytes)",
   "studio.py.pack_member_crc": "{name} ist beschädigt (CRC stimmt nicht)",
   "studio.py.pack_module_bad": "das Modul „{name}“ ist unbrauchbar: {error}",
+  "studio.py.pack_package_other": "das beiliegende Effektpaket enthält ein anderes Modul",
   "studio.py.pack_manifest": "das Manifest des Pakets ist beschädigt ({error})",
   "studio.py.native_too_big": "zu groß für eine Preset-Datei des Original-Editors (mehr als {kb} KB)",
   "studio.py.native_not_prst": "keine Preset-Datei des Original-Editors ({error})",

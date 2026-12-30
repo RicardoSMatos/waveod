@@ -26,6 +26,7 @@ A zip:
 | `clone/NN.bin` | a Clone slot's bytes: a NAM capture (`src/nam/capture.h`, 7620 bytes) or the original's capture (8192 bytes) |
 | `ir/NN.bin` | a user IR slot's 4096 bytes |
 | `modules/XXXXXXXX.elf` | a module of waveod's library (`tools/wvfx.py build`), named by its id |
+| `modules/XXXXXXXX.wvfx` | the same module as an [effect package](wvfx_package.md) with its editor for waveod Studio, when there is one |
 
 Each entry has its slot (or id), name, kind, the preset slots that use it, and the file's size and CRC-32. Factory
 Clone captures, empty slots and effects the firmware has (`kind` `factory`, `empty`, `firmware`) are named, never
@@ -33,6 +34,20 @@ packed; an effect neither the pedal nor its library had is `missing`, and so is 
 (made for another version of the module format). Reading a pack checks the format, every
 file's size and CRC, the preset's format and each module's descriptor and id; only the files the manifest names
 are read.
+
+## The modules' editors
+
+The pedal does not keep a module's editor for waveod Studio, so the pack takes it from the computer that writes it:
+
+- **Written:** when the module says its `uid` and release, and the data folder has the editor that came in that same
+  package (`editors/<uid>/`), unchanged. The module's entry then has `package`, the path of a `.wvfx` made of the module
+  and that editor, with the author, licence and description the package had, and without its preview. An editor
+  somebody wrote or changed in the folder is not taken.
+- **The `.elf` stays** beside it, and the pack's version is still 1: waveod Studio 0.6.0 ignores the field and reads the
+  pack as before.
+- **Read:** the package is checked as any `.wvfx`, and it must hold the same module as the `.elf`. One that is no good
+  is left out, with the reason shown, and the module can still be installed.
+- **The command line** writes packs without editors and keeps none.
 
 ## What a preset refers to
 
@@ -58,7 +73,16 @@ The plan (`pack.plan`, nothing written) puts each capture and IR:
 A factory capture is `factory` when the receiving pedal still has it in that slot (no file system entry), else
 `changed`: the preset will play what the slot holds now. A module is installed only when the user ticks it
 (`install`: it is native code from whoever made the pack); one with the same id and other code stays (`keep`)
-unless the user asks for the pack's (`replace`); `no_room` when the library would not fit.
+unless the user asks for the pack's (`replace`); `no_room` when the library would not fit. A `keep` or `replace` item
+says what the pack's would do (`fate`: [Installing over another block](wvfx_package.md#installing-over-another-block)),
+so another author's effect with the same id is named instead of being called another version. Modules that differ only
+in the note of their origin count as the same (`installed`).
+
+A module that is installed brings its editor along, to this computer's data folder. When the pedal has the module
+already, the editor is kept only if the user ticks **Keep its editor here**, and never over one of the same `uid` that is
+there: whoever made the pack need not be who made the effect. A pack without the editor leaves the one that is there,
+since its maker may just not have had it. An editor of the same `uid` made for another block is not written over
+either. On macOS no editor is kept.
 
 `pack.apply` makes the plan again against what the pedal holds at that moment and writes nothing when it blocks.
 Otherwise it writes the library once (the modules asked for), then the captures and IRs that need a slot, then the

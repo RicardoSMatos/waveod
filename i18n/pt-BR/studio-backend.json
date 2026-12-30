@@ -361,6 +361,7 @@
   "studio.py.pack_member_size": "{name} tem o tamanho errado ({size} bytes)",
   "studio.py.pack_member_crc": "{name} está danificado (o CRC não confere)",
   "studio.py.pack_module_bad": "o módulo “{name}” não serve: {error}",
+  "studio.py.pack_package_other": "o pacote de efeito que o acompanha tem outro módulo",
   "studio.py.pack_manifest": "o manifesto do pacote está danificado ({error})",
   "studio.py.native_too_big": "grande demais para um arquivo de preset do editor original (mais de {kb} KB)",
   "studio.py.native_not_prst": "não é um arquivo de preset do editor original ({error})",

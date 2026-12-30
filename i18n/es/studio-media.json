@@ -27,7 +27,7 @@
   "studio.fx.pick_info": "{menu} · {knobs} perillas · {size} · {file}",
   "studio.fx.replaces": "reemplaza al instalado",
   "studio.fx.new": "nuevo",
-  "studio.fx.update": "actualiza la {old}",
+  "studio.fx.update": "actualización de la {old}",
   "studio.fx.same": "ya instalado",
   "studio.fx.ask_rebuilt": "La versión {release} ya está instalada, pero el módulo de este archivo no es el mismo.",
   "studio.fx.ask_back": "El pedal tiene una versión posterior, la {old}. Esto vuelve a la {release}.",

@@ -10,6 +10,7 @@ module cases are left out.
 import argparse
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -196,7 +197,7 @@ class FakePedal:
     def library_info(self):
         return dict(capacity=self.capacity, total=len(self.lib.pack()) if len(self.lib) else 0, crc=0, offset=0)
 
-    def write_library(self, img):
+    def write_library(self, img, progress=None):
         self.lib = wvlib.Library.parse(img)
         self.writes.append(('library', len(self.lib)))
 
@@ -343,7 +344,7 @@ def test_python(tmp):
     if elf:
         e = FakePedal(builtin={3: [builtin_id]})
         other_elf = bytearray(elf)
-        other_elf[-1] ^= 0xff
+        other_elf[elf.index(b'Pack Test')] ^= 0x20    # another name in its descriptor: another module
         e.lib.add(bytes(other_elf))
         k = 'module:%08x' % mod.id
         check(by(pack.plan(pk, pack.survey(e, pk)), k)['action'] == 'keep', 'plan: another version installed: keep')
@@ -471,6 +472,204 @@ def test_web(tmp):
               'web import: the library cache is what was written')
 
 
+def test_editors(tmp):
+    """the modules' editors for the Studio: along in the pack (an effect package beside the .elf), and kept on the
+    computer that imports it only with a module that is installed or when asked"""
+    from waveod_studio import editors, webapp, wvfxpkg
+    elf = module_elf(tmp)
+    if not elf:
+        print('     (no module: the editors skipped)')
+        return
+    mod, builtin_id = wvlib.describe(elf), 0x57030001
+    other = bytearray(elf)
+    other[elf.index(b'Pack Test')] ^= 0x20
+    other = bytes(other)
+    mine = wvfxpkg.with_origin(elf, 'me.fx', '1.2.0')
+    js = b'export default { abi: 1 };\n'
+    editor = dict(kind='web', abi=1, name={'en': 'Steps'}, data=js)
+    info = dict(uid='me.fx', release='1.2.0', author='Me', license='MIT', description={'en': 'A test'})
+    webapp.Api._watch = lambda self: None
+    runs, webapp.package_editors = webapp.package_editors, lambda: True
+    here = os.path.join(tmp, 'here')
+    root = os.path.join(here, 'editors')
+    key = 'module:%08x' % mod.id
+
+    def pedal(*elfs):
+        f = FakePedal(builtin={3: [builtin_id]})
+        f.name, f.close = 'fake', lambda: None
+        f.factory.add(2)
+        for e in elfs:
+            f.lib.add(e)
+        return f
+
+    def studio(ped, folder=here):
+        webapp.LOG_DIR = folder
+        api = webapp.Api()
+        api._pedal = ped
+        return api
+
+    def pack_of(ped, name):
+        ped.clone[11] = ('Lead', nam_capture(1))
+        ped.ir[3], ped.ir[5] = ('V30', ir_bytes(1)), ('Greenback', ir_bytes(2))
+        ped.store[0] = preset_bytes(mod.id, builtin_id, 0x57080999)
+        api, out = studio(ped), os.path.join(tmp, name)
+        api._ask_path = lambda *a, **k: out
+        return out, api.export_preset(0)
+
+    # ---- written
+    _, r = pack_of(pedal(mine), 'plain.wvpack')
+    check(r['editors'] == 0 and r['modules'] == 1, 'export: no editor on this computer, the module alone')
+    editors.install(root, 'me.fx', '1.2.0', mod.id, len(mod.params), editor, info)
+    path, r = pack_of(pedal(mine), 'ed.wvpack')
+    with zipfile.ZipFile(path) as z:
+        man, names = json.loads(z.read('manifest.json')), z.namelist()
+        entry = next(m for m in man['modules'] if m['id'] == mod.id)
+        body = z.read(entry['package'])
+    check(r['editors'] == 1 and entry['package'] == 'modules/%08x.wvfx' % mod.id and entry['file'] in names and
+          man['version'] == 1, 'export: the package beside the .elf: %s' % r)
+    whole = os.path.join(tmp, 'whole.wvfx')
+    with open(whole, 'wb') as f:
+        f.write(body)
+    w = wvfxpkg.read(whole)
+    check(w.elf == mine and w.editors[0]['data'] == js and w.preview is None and
+          (w.manifest['author'], w.manifest['license'], w.manifest['description']) == ('Me', 'MIT', {'en': 'A test'}),
+          'export: with its author and licence')
+    _, r = pack_of(pedal(elf), 'loose.wvpack')
+    check(r['editors'] == 0, 'export: a module that does not say its origin takes no editor')
+    _, r = pack_of(pedal(wvfxpkg.with_origin(elf, 'me.fx', '1.3.0')), 'later.wvpack')
+    check(r['editors'] == 0, 'export: nor does one of another release')
+    with open(os.path.join(root, 'me.fx', 'editor.js'), 'ab') as f:
+        f.write(b'// changed\n')
+    _, r = pack_of(pedal(mine), 'changed.wvpack')
+    check(r['editors'] == 0, 'export: an editor somebody changed is not given as the package\'s')
+    for bad in ('nothing', dict(author=5, homepage='ftp://x', junk=1)):
+        shutil.rmtree(root)
+        editors.install(root, 'me.fx', '1.2.0', mod.id, len(mod.params), editor, info)
+        mf = os.path.join(root, 'me.fx', 'editor.json')
+        d = json.load(open(mf, encoding='utf-8'))
+        d['package'] = bad
+        json.dump(d, open(mf, 'w', encoding='utf-8'))
+        _, r = pack_of(pedal(mine), 'odd.wvpack')
+        check(r['editors'] == 1, 'export: what the editor says of its package is spoiled (%s): it goes without it' % type(bad).__name__)
+
+    # ---- read on another computer
+    def there(n, *elfs):
+        folder = os.path.join(tmp, 'there%d' % n)
+        shutil.rmtree(folder, ignore_errors=True)
+        return studio(pedal(*elfs), folder), os.path.join(folder, 'editors', 'me.fx')
+
+    def item(api, choices, p=path):
+        return by(api.pack_plan(9, p, choices, True)['items'], key)
+    api, kept = there(1)
+    it = item(api, {})
+    check(it['action'] == 'skip' and it['editor'] == dict(abi=1, runs=True, here=False, keep=False, error=''),
+          'plan: not installed, its editor stays in the pack')
+    api.import_pack(9, path, {})
+    check(not os.path.exists(kept), 'import without the module: no editor')
+    check(item(api, {key: 'install'})['editor']['keep'], 'plan: installed: with its editor')
+    r = api.import_pack(9, path, {key: 'install'})
+    json.dumps(r)
+    check(r['notes'] == [] and api.editor_file('me.fx')['text'] == js.decode() and
+          api._pedal.lib.find(mod.id).elf == mine, 'import: the module on the pedal, its editor here')
+    d = json.load(open(os.path.join(kept, 'editor.json'), encoding='utf-8'))
+    check(d['package'].get('author') == 'Me', '... which can be given on, with its author')
+
+    api, kept = there(2, mine)
+    it = item(api, {})
+    check(it['action'] == 'installed' and not it['editor']['keep'], 'plan: the module is there, the editor only when asked')
+    api.import_pack(9, path, {})
+    check(not os.path.exists(kept), '... not asked: not kept')
+    api.import_pack(9, path, {key: 'editor'})
+    check(os.path.isfile(os.path.join(kept, 'editor.js')) and not any(x[0] == 'library' for x in api._pedal.writes), '... asked: kept')
+    evil = dict(editor, data=b'// another\n')
+    with open(os.path.join(kept, 'editor.js'), 'rb') as f:
+        was = f.read()
+    ev = os.path.join(tmp, 'evil.wvpack')
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(ev, 'w') as zout:
+        for zi in zin.infolist():
+            b = zin.read(zi)
+            zout.writestr(zi.filename, wvfxpkg.build(info, mine, [evil]) if zi.filename.endswith('.wvfx') else b)
+    it = item(api, {key: 'editor'}, ev)
+    api.import_pack(9, ev, {key: 'editor'})
+    with open(os.path.join(kept, 'editor.js'), 'rb') as f:
+        check(it['editor']['here'] and not it['editor']['keep'] and f.read() == was,
+              'a pack never puts its editor over the one that is here')
+
+    # ---- another effect with the id
+    api, kept = there(3, wvfxpkg.with_origin(other, 'you.fx', '1.0.0'))
+    yours = os.path.join(os.path.dirname(kept), 'you.fx')
+    editors.install(os.path.dirname(kept), 'you.fx', '1.0.0', mod.id, len(mod.params), editor)
+    it = item(api, {})
+    check(it['action'] == 'keep' and it['fate'] == 'other' and it['old']['uid'] == 'you.fx' and it['uid'] == 'me.fx',
+          'plan: another author\'s effect with the id stays, and is named: %s' % it['old'])
+    api.import_pack(9, path, {key: 'replace'})
+    check(os.path.isdir(kept) and not os.path.exists(yours) and api._pedal.lib.find(mod.id).elf == mine and 9 in api._pedal.store,
+          'import: replaced when asked, the editors too, and the preset is there')
+    api, kept = there(4, elf)
+    check(item(api, {})['action'] == 'installed', 'plan: the same module without the note of its origin is there')
+    webapp.package_editors = lambda: False
+    api, kept = there(5)
+    it = item(api, {key: 'install'})
+    api.import_pack(9, path, {key: 'install'})
+    check(it['editor']['runs'] is False and not it['editor']['keep'] and not os.path.exists(kept), 'macOS: the module alone')
+    webapp.package_editors = lambda: True
+
+    # ---- all the way: a .wvfx installed here, a pack given on, and given on again from there
+    full = os.path.join(tmp, 'full.wvfx')
+    wvfxpkg.write(full, dict(info, homepage='https://example.org/fx'), elf, [editor])
+    first, kept1 = there(7)
+    first.install_modules([full])
+    packs = []
+    for n, ped in ((8, first._pedal), (9, None)):
+        src = ped or second._pedal
+        webapp.LOG_DIR = os.path.join(tmp, 'there%d' % (n - 1))
+        src.clone[11], src.ir[3], src.ir[5] = ('Lead', nam_capture(1)), ('V30', ir_bytes(1)), ('Greenback', ir_bytes(2))
+        src.store[0] = preset_bytes(mod.id, builtin_id, 0x57080999)
+        giver, out = webapp.Api(), os.path.join(tmp, 'hop%d.wvpack' % n)
+        giver._pedal, giver._ask_path = src, lambda *a, **k: out
+        packs.append(giver.export_preset(0)['editors'])
+        second, kept2 = there(n)
+        second.import_pack(9, out, {key: 'install'})
+    d = json.load(open(os.path.join(kept2, 'editor.json'), encoding='utf-8'))
+    with open(os.path.join(kept2, 'editor.js'), 'rb') as f:
+        check(packs == [1, 1] and f.read() == js and
+              [d['package'].get(k) for k in ('author', 'license', 'homepage')] == ['Me', 'MIT', 'https://example.org/fx'],
+              'from a .wvfx, over two packs: the same editor, author and licence')
+
+    # a uid claimed for another block does not take that block's editor
+    folder = os.path.join(tmp, 'claim')
+    editors.install(folder, 'me.fx', '1.0.0', 0x57030001, 3, editor)
+    try:
+        editors.install(folder, 'me.fx', '9.0.0', mod.id, len(mod.params), editor); check(False, 'a uid of another block')
+    except editors.EditorError as e:
+        check(editors.listing(folder)[0]['release'] == '1.0.0', 'a uid of another block: refused, that editor stays (%s)' % e)
+
+    # ---- a package that is no good leaves the pack good
+    def spoiled(name, body=None, path_=None):
+        out = os.path.join(tmp, name)
+        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(out, 'w') as zout:
+            for zi in zin.infolist():
+                b = zin.read(zi)
+                if zi.filename.endswith('.wvfx'):
+                    b = body
+                if zi.filename == 'manifest.json' and path_ is not None:
+                    m = json.loads(b)
+                    next(x for x in m['modules'] if x['id'] == mod.id)['package'] = path_
+                    b = json.dumps(m).encode()
+                if b is not None:
+                    zout.writestr(zi.filename, b)
+        return out
+    another = wvfxpkg.build(info, other, [editor])
+    for what, p in (('damaged', spoiled('s1.wvpack', w.elf[:200])), ('missing', spoiled('s2.wvpack')),
+                    ('of another module', spoiled('s3.wvpack', another)), ('not a path', spoiled('s4.wvpack', b'x', 7))):
+        api, kept = there(6)
+        it = item(api, {key: 'install'}, p)
+        r = api.import_pack(9, p, {key: 'install'})
+        check(it['editor']['error'] and api._pedal.lib.find(mod.id).elf == mine and not os.path.exists(kept) and r['notes'] == [],
+              'a package %s: the module goes in without it: %s' % (what, it['editor']['error']))
+    webapp.package_editors = runs
+
+
 def test_emulator(fw, tmp):
     sys.path.insert(0, os.path.join(WAVEOD, 'tools'))
     sys.path.insert(0, HERE)
@@ -541,6 +740,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix='wvpack_')
     test_python(tmp)
     test_web(tmp)
+    test_editors(tmp)
     if a.emu:
         test_emulator(a.emu, tmp)
     print('%d failed' % failed if failed else 'all ok')

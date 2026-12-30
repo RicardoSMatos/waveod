@@ -1191,7 +1191,8 @@ class Studio {
         return;
       }
       const parts = [r.clones ? tn('store.pack_n_clones', r.clones) : '', r.irs ? tn('store.pack_n_irs', r.irs) : '',
-                     r.modules ? tn('store.pack_n_modules', r.modules) : ''].filter(Boolean);
+                     r.modules ? tn('store.pack_n_modules', r.modules) : '',
+                     r.editors ? tn('store.pack_n_editors', r.editors) : ''].filter(Boolean);
       this.say(t('store.exported_pack', { label: presetLabel(index), file: r.file,
                                           what: parts.length ? parts.join(', ') : t('store.pack_preset_only') }) +
                (r.missing.length ? ' ' + t('store.export_missing', { list: r.missing.join(', ') }) : ''));
@@ -1237,9 +1238,11 @@ class Studio {
     this.epoch++;
     const wrote = pk.plan.items.filter((it) => ['write', 'replace', 'install'].includes(it.action));
     try {
-      await this.withProgress(t('store.pack_importing'), () => this.backend!.importPack(pk.index, pk.path, pk.choices));
+      const r = await this.withProgress(t('store.pack_importing'), () => this.backend!.importPack(pk.index, pk.path, pk.choices));
       this.pack = null;
-      this.say(t('store.pack_imported', { name: pk.plan.name || t('ctl.unnamed'), label: presetLabel(pk.index) }));
+      const done = t('store.pack_imported', { name: pk.plan.name || t('ctl.unnamed'), label: presetLabel(pk.index) });
+      this.say([done, ...(r.notes ?? [])].join(' '), r.notes?.length ? 'error' : 'info');
+      this.reloadEditors();
     } catch (e) {
       this.say(errorText(e), 'error');
       // part of it may be written: the dialog shows the pedal as it is now

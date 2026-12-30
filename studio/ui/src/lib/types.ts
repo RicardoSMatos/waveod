@@ -136,7 +136,7 @@ export interface NativeBlock {
 }
 
 /** what Exportar wrote: the preset alone (.wvp) or a pack with what it uses (.wvpack) */
-export interface ExportDone { file: string; pack: boolean; clones: number; irs: number; modules: number; missing: string[] }
+export interface ExportDone { file: string; pack: boolean; clones: number; irs: number; modules: number; editors: number; missing: string[] }
 
 /** where one thing a pack brings goes (waveod_studio/pack.py plan) */
 export type PackAction =
@@ -154,8 +154,15 @@ export interface PackItem {
   options?: PackSlotOption[];           // the slots it may go to
   size: number;
   category?: string;
+  // a module: against the pedal's one of the same id (keep, replace), whose the pack's is, and what was there
+  fate?: FxFate | '';
+  uid?: string;
+  release?: string;
+  old?: { name: string; uid: string; release: string } | null;
+  /** its editor for the Studio, when the pack has one (webapp.Api._pack_editors) */
+  editor?: { abi: number; runs: boolean; here: boolean; keep: boolean; error: string } | null;
 }
-export type PackChoice = number | 'skip' | 'install' | 'replace' | 'keep';
+export type PackChoice = number | 'skip' | 'install' | 'replace' | 'keep' | 'editor';
 export interface PackPlan {
   file: string; name: string; label: string; created: string; firmware: string;
   items: PackItem[];

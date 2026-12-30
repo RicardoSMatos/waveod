@@ -431,12 +431,13 @@ def file_name(text):
 
 
 def pack_choices(choices):
-    """the pack import dialog's choices from the page: {key: slot (int) | 'skip' | 'install' | 'replace' | 'keep'}"""
+    """the pack import dialog's choices from the page: {key: slot (int) | 'skip' | 'install' | 'replace' | 'keep' |
+    'editor'}; 'editor': only the editor of a module the pedal has is kept, on this computer"""
     out = {}
     for k, v in dict(choices or {}).items():
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             out[str(k)] = int(v)
-        elif v in ('skip', 'install', 'replace', 'keep'):
+        elif v in ('skip', 'install', 'replace', 'keep', 'editor'):
             out[str(k)] = v
     return out
 
@@ -824,7 +825,7 @@ class Api:
     def export_preset(self, index):
         """a stored preset into a file the user names: a pack (.wvpack, the preset and the captures, IRs and modules
         it uses: pack.py) or the preset alone (.wvp), by the name's extension. dict(file, pack, clones, irs, modules,
-        missing (the effects it uses that neither the firmware nor the pack has)), or None when cancelled"""
+        editors (modules that take their editor along), missing (the effects it uses that neither the firmware nor the pack has)), or None when cancelled"""
         i = int(index)
         origin, data = self._call(lambda p: p.get(i))
         name = WP.Preset.decode(data).name.strip()
@@ -835,14 +836,15 @@ class Api:
         if path.lower().endswith('.wvp'):
             with open(path, 'wb') as f:
                 f.write(data)
-            return dict(file=os.path.basename(path), pack=False, clones=0, irs=0, modules=0, missing=[])
+            return dict(file=os.path.basename(path), pack=False, clones=0, irs=0, modules=0, editors=0, missing=[])
         if not path.lower().endswith(PK.EXT):
             path += PK.EXT
         label = tr('py.task_pack_export')
-        m = self._long(label, lambda p, prog: PK.export(p, i, path, prog, self._lib_reader(p, label)),
+        m = self._long(label, lambda p, prog: PK.export(p, i, path, prog, self._lib_reader(p, label), self._editor_of),
                        unit=tr('py.unit_items'))
         return dict(file=os.path.basename(path), pack=True, clones=sum(1 for c in m['clones'] if c.get('file')),
                     irs=sum(1 for c in m['irs'] if c.get('file')), modules=sum(1 for c in m['modules'] if c.get('file')),
+                    editors=sum(1 for c in m['modules'] if c.get('package')),
                     missing=[c['name'] or '%#010x' % c['id'] for c in m['modules'] if c['kind'] == 'missing'])
 
     def pick_preset(self):
@@ -888,6 +890,32 @@ class Api:
             self._progress = dict(label=label, done=done_kb, total=total_kb, unit='KB')
         return lambda: self._lib_now(p, prog)
 
+    @staticmethod
+    def _editor_of(uid, release, block, params):
+        """a module's editor that came in its package, for a pack to take along (pack.export)"""
+        return ED.packaged(os.path.join(LOG_DIR, 'editors'), uid, release, block, params)
+
+    def _pack_editors(self, pk, items, choices):
+        """the items of a plan with what becomes of each module's editor, `editor`: None (the pack has none for this
+        Studio), else dict(abi, runs (not on macOS), here (this computer has one of that uid), keep, error). It goes
+        with a module that is installed. For one the pedal has already, only when asked, and never over the one that
+        is here: whoever made the pack need not be who made the effect."""
+        errors = {m['id']: m.get('package_error') for m in pk.manifest['modules']}
+        for it in items:
+            if it['type'] != 'module':
+                continue
+            p = pk.packages.get(it['src'])
+            web = self._web(p) if p else None
+            it['editor'] = None
+            if web:
+                here = ED.state(os.path.join(LOG_DIR, 'editors'), p.uid) != 'free'
+                keep = it['action'] in ('install', 'replace') or \
+                    it['action'] == 'installed' and not here and choices.get(it['key']) == 'editor'
+                it['editor'] = dict(abi=web['abi'], runs=package_editors(), here=here, keep=keep and package_editors(), error='')
+            elif errors.get(it['src']):
+                it['editor'] = dict(abi=0, runs=False, here=False, keep=False, error=errors[it['src']])
+        return items
+
     def pack_plan(self, index, path, choices=None, fresh=False):
         """what importing a pack at `index` would do, nothing written: dict(file, name, label (where it was made),
         created, firmware, items (pack.plan), ready)"""
@@ -895,14 +923,16 @@ class Api:
             pk, t = self._pack_state(path, bool(fresh))
         except (OSError, PK.PackError) as e:
             raise RuntimeError('%s: %s' % (os.path.basename(path), e)) from None
-        items = PK.plan(pk, t, pack_choices(choices))
+        ch = pack_choices(choices)
+        items = self._pack_editors(pk, PK.plan(pk, t, ch), ch)
         m = pk.manifest
         return dict(file=os.path.basename(path), name=pk.name, label=m['preset'].get('label', ''),
                     created=m.get('created', ''), firmware=m.get('firmware', ''), items=items, ready=PK.ready(items))
 
     def import_pack(self, index, path, choices=None):
         """a pack into the pedal (pack.apply): its modules, captures and IRs where pack_plan put them, then the
-        preset at `index`. The items as written."""
+        preset at `index`; last, the editors of its modules, on this computer. dict(items (as written), notes: [text]
+        about an editor that was not kept)"""
         i, ch = int(index), pack_choices(choices)
         try:
             pk = PK.read(path)
@@ -921,7 +951,11 @@ class Api:
             items = self._long(label, go, unit=tr('py.unit_items'))
         except PK.PackError as e:
             raise RuntimeError(str(e)) from None
-        return dict(items=items)
+        self._drop_editors([it['old']['uid'] for it in items if it['type'] == 'module' and it['action'] == 'replace' and
+                            it['old'] and it['old']['uid'] and it['old']['uid'] != it['uid']])
+        self._pack_editors(pk, items, ch)
+        notes = [self._keep_editor(pk.packages[it['src']]) for it in items if it.get('editor') and it['editor']['keep']]
+        return dict(items=items, notes=[n for n in notes if n])
 
     def _native(self, path):
         """(the record's fields, native.survey) of an original editor's .prst, against the pedal's catalogs"""
@@ -1300,7 +1334,8 @@ class Api:
         try:
             if web is None:
                 ED.remove(root, pk.uid)
-            elif package_editors() and not ED.install(root, pk.uid, pk.release, pk.module.id, len(pk.module.params), web):
+            elif package_editors() and not ED.install(root, pk.uid, pk.release, pk.module.id, len(pk.module.params), web,
+                                                      {k: pk.manifest[k] for k in FXP.INFO if k in pk.manifest}):
                 return tr('py.fx_editor_own', name=pk.module.name, folder=os.path.join(root, pk.uid))
         except (OSError, ED.EditorError) as e:
             return tr('py.fx_editor_lost', name=pk.module.name, error=str(e))

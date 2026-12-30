@@ -10,7 +10,8 @@ of waveod's library it uses.
 
 A pack is a zip: manifest.json, preset.wvp (waveod's preset format, as the pedal gave it), clone/NN.bin (a Clone
 slot's bytes: a NAM capture, src/nam/capture.h, or the original's capture), ir/NN.bin (a user IR slot's 4096 bytes)
-and modules/<id>.elf (a module of waveod's library, tools/wvfx.py build). Factory captures and effects the firmware
+and modules/<id>.elf (a module of waveod's library, tools/wvfx.py build), with modules/<id>.wvfx beside it when it has
+an editor for the Studio (an effect package, wvfxpkg.py, without its preview). Factory captures and effects the firmware
 has are named in the manifest, never packed.
 
 A preset refers to a Clone or user IR slot by its id (fw/catalog.h) and to MIC B's user IR by its place in MIC B's
@@ -22,12 +23,13 @@ only when the user asks for it (it is native code), and one installed with the s
 asks for the pack's.
 """
 import datetime
+import io
 import json
 import struct
 import zipfile
 import zlib
 
-from waveod_studio import irs, nam, wvlib
+from waveod_studio import irs, nam, wvfxpkg, wvlib
 from waveod_studio import protocol as P
 from waveod_studio import wvpreset as WP
 from waveod_studio.i18n import tr
@@ -139,9 +141,27 @@ def _clone_data(pedal, wanted, state=None):
 
 
 # ---------------------------------------------------------------------- export
-def export(pedal, index, path, progress=None, library=None):
+def _with_editor(m, editor_of):
+    """module `m` as an effect package with its editor for the Studio, or None: it does not say its origin, or its
+    package's editor is not here. The pack is made all the same."""
+    origin = wvfxpkg.origin(m.elf)
+    got = origin and editor_of and editor_of(origin[0], origin[1], m.id, len(m.params))
+    if not got:
+        return None
+    info, editor = got
+    info = {k: v for k, v in info.items() if k in wvfxpkg.INFO}
+    for about in (info, {}):                            # (what it said of itself, unless somebody spoiled that)
+        try:
+            return wvfxpkg.build(dict(about, uid=origin[0], release=origin[1]), bytes(m.elf), [editor])
+        except wvfxpkg.PackageError:
+            continue
+    return None
+
+
+def export(pedal, index, path, progress=None, library=None, editor_of=None):
     """Stored preset `index` and what it uses into a pack at `path`; the manifest. progress(done, total) counts the
-    things read; library() gives the pedal's effect library (default pedal.library: a cached copy saves reading it)."""
+    things read; library() gives the pedal's effect library (default pedal.library: a cached copy saves reading it);
+    editor_of(uid, release, id, params) gives a module's editor kept on this computer (editors.packaged)."""
     info = pedal.info()
     _origin, data = pedal.get(index)
     pr = WP.Preset.decode(data)
@@ -216,6 +236,10 @@ def export(pedal, index, path, progress=None, library=None):
                     item.update(kind='module', name=m.name, category=m.category, file='modules/%08x.elf' % id_,
                                 size=len(m.elf), crc32=zlib.crc32(m.elf))
                     files[item['file']] = bytes(m.elf)
+                    package = _with_editor(m, editor_of)
+                    if package:                         # beside the .elf, which readers from before it take
+                        item['package'] = 'modules/%08x.wvfx' % id_
+                        files[item['package']] = package
             else:
                 item['kind'] = 'firmware'
             man['modules'].append(item)
@@ -230,8 +254,9 @@ def export(pedal, index, path, progress=None, library=None):
 
 # ---------------------------------------------------------------------- reading a pack
 class Pack:
-    def __init__(self, manifest, preset, files):
+    def __init__(self, manifest, preset, files, packages=None):
         self.manifest, self.preset, self.files = manifest, preset, files
+        self.packages = packages or {}              # module id: its wvfxpkg.Package
 
     @property
     def name(self):
@@ -243,7 +268,9 @@ class Pack:
 
 def read(path):
     """a pack checked: the manifest's format, every file's size and CRC, the preset's format, each module's
-    descriptor and id (PackError when anything is wrong). Only the files the manifest names are read."""
+    descriptor and id (PackError when anything is wrong). Only the files the manifest names are read. A module's
+    effect package that does not read, or holds another module, is left out: the module is there without it, and
+    `package_error` in its entry says why."""
     try:
         z = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as e:
@@ -272,7 +299,7 @@ def read(path):
         try:
             preset = member(man['preset']['file'], MAX_PRESET)
             WP.Preset.decode(preset)
-            files = {}
+            files, packages = {}, {}
             for group in ('clones', 'irs', 'modules'):
                 if not isinstance(man.setdefault(group, []), list) or \
                         not all(isinstance(x, dict) for x in man[group]):
@@ -311,6 +338,16 @@ def read(path):
                         raise PackError(tr('py.pack_module_bad', name=item['name'], error='id %#x' % m.id))
                     files[item['file']] = elf
                     item['kind'] = 'module'
+                    item['package_error'] = ''
+                    if item.get('package') is not None:
+                        try:
+                            pk = wvfxpkg.read(io.BytesIO(member(str(item['package']), wvfxpkg.MAX_FILE)))
+                            if pk.elf != elf:
+                                raise PackError(tr('py.pack_package_other'))
+                            packages[m.id] = pk
+                        except (PackError, wvfxpkg.PackageError, zipfile.BadZipFile, zlib.error, RuntimeError,
+                                NotImplementedError) as e:
+                            item['package_error'] = str(e)
                 else:
                     item['kind'] = item.get('kind') if item.get('kind') in ('firmware', 'missing') else 'missing'
             man['cabs'] = int(man.get('cabs') or 0)
@@ -320,7 +357,7 @@ def read(path):
             if isinstance(e, PackError):
                 raise
             raise PackError(tr('py.pack_manifest', error=e)) from None
-    return Pack(man, preset, files)
+    return Pack(man, preset, files, packages)
 
 
 # ---------------------------------------------------------------------- the receiving pedal
@@ -386,7 +423,7 @@ def plan(pk, t, choices=None):
     preset plays that), empty (the slot was empty when the pack was made), skip (left out: the preset's reference
     stays as it was), pick (no free slot: the user must choose; blocks), conflict (two things for one slot; blocks);
     modules: firmware (the receiving firmware has the effect), installed (the same module is there), keep (another
-    version with the same id is there and stays), install (the user asked for it), replace (the pack's replaces the
+    version with the same id, or another effect, is there and stays: `fate`, wvfxpkg.fate, and `old` say which), install (the user asked for it), replace (the pack's replaces the
     other version), skip (not installed: the block shows as missing), missing (in neither), no_room (the library
     would not fit; blocks)."""
     choices = choices or {}
@@ -451,7 +488,7 @@ def plan(pk, t, choices=None):
     for m in man['modules']:
         key = 'module:%08x' % m['id']
         it = dict(key=key, type='module', src=m['id'], name=m.get('name', ''), kind=m['kind'], menu=m['menu'],
-                  size=m.get('size', 0), dst=None, category=m.get('category', ''))
+                  size=m.get('size', 0), dst=None, category=m.get('category', ''), fate='', uid='', release='', old=None)
         have = t['modules'].get((m['menu'], m['id']))
         if have == 'missing':
             have = None
@@ -465,12 +502,12 @@ def plan(pk, t, choices=None):
         elif have == 'module':
             if old is None:                         # not the flash library's: the update file's effect library
                 it['action'] = 'firmware'
-            elif bytes(old.elf) == elf:
-                it['action'] = 'installed'
-            elif pick == 'replace':
-                it['action'] = 'replace'
             else:
-                it['action'] = 'keep'
+                it['fate'] = wvfxpkg.fate(elf, old.elf)
+                it['uid'], it['release'] = wvfxpkg.origin(elf) or ('', '')
+                was = wvfxpkg.origin(old.elf) or ('', '')
+                it['old'] = dict(name=old.name, uid=was[0], release=was[1])
+                it['action'] = 'installed' if it['fate'] == 'same' else 'replace' if pick == 'replace' else 'keep'
         else:
             it['action'] = 'install' if pick == 'install' else 'skip'
         if it['action'] in ('install', 'replace'):
@@ -549,7 +586,7 @@ def apply(pedal, pk, index, choices=None, progress=None, library=None):
     items = plan(pk, t, choices)
     if not ready(items):
         raise PackError(tr('py.pack_not_ready'))
-    writes = [it for it in items if it['action'] in ('write', 'replace')]
+    writes = [it for it in items if it['type'] != 'module' and it['action'] in ('write', 'replace')]
     mods = [it for it in items if it['type'] == 'module' and it['action'] in ('install', 'replace')]
     total = len(writes) + len(mods) + 1
     done = [0]

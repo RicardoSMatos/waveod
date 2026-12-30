@@ -27,7 +27,7 @@
   "studio.fx.pick_info": "{menu} · {knobs} knobs · {size} · {file}",
   "studio.fx.replaces": "substitui o instalado",
   "studio.fx.new": "novo",
-  "studio.fx.update": "atualiza a {old}",
+  "studio.fx.update": "atualização da {old}",
   "studio.fx.same": "já instalado",
   "studio.fx.ask_rebuilt": "A versão {release} já está instalada, mas o módulo deste arquivo não é igual ao dela.",
   "studio.fx.ask_back": "O pedal tem uma versão mais nova, a {old}. Isto volta para a {release}.",

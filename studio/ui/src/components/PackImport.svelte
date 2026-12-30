@@ -6,6 +6,7 @@
   import Icon from './Icon.svelte';
   import { presetLabel, studio, isVacant } from '../lib/store.svelte';
   import { t, tn } from '../lib/i18n.svelte';
+  import { HOST_ABI } from '../lib/webeditor/host';
   import type { PackItem, PackChoice } from '../lib/types';
 
   const pk = $derived(studio.pack!);
@@ -14,7 +15,7 @@
   const modules = $derived(plan.items.filter((it) => it.type === 'module'));
   const to = $derived(studio.presets[pk.index]);
   const live = $derived(studio.rig?.index === pk.index && studio.rig.dirty);
-  const writes = $derived(plan.items.filter((it) => it.action === 'write' || it.action === 'replace').length);
+  const writes = $derived(things.filter((it) => it.action === 'write' || it.action === 'replace').length);
   const installs = $derived(modules.filter((it) => it.action === 'install' || it.action === 'replace').length);
 
   const typeLabel = (it: PackItem) =>
@@ -25,12 +26,35 @@
     return o?.name || (it.type === 'ir' ? `User IR ${n + 1}` : `Clone ${n + 1}`);
   };
 
+  /** what the pack's module does to the pedal's of the same id, once its box is ticked */
+  function replacing(it: PackItem): string {
+    const v = { name: it.old?.name ?? '', uid: it.old?.uid ?? '', old: it.old?.release ?? '', release: it.release ?? '' };
+    switch (it.fate) {
+      case 'update': return t('fx.update', v);
+      case 'back': return t('fx.ask_back', v);
+      case 'other': return t('fx.ask_other', v);
+      case 'unknown': return t('fx.ask_unknown', v);
+      case 'unnamed': return t('fx.ask_unnamed', v);
+      default: return t('fx.replaces');
+    }
+  }
+  /** the module's editor for the Studio: a line under its state ('' when there is nothing to say) */
+  function editorLine(it: PackItem): string {
+    const e = it.editor;
+    if (!e) return '';
+    if (e.error) return t('pack.editor_bad', { error: e.error });
+    if (!e.runs) return t('fx.editor_macos');
+    if (it.action === 'installed') return e.here ? '' : t('fx.with_editor');
+    return e.abi > HOST_ABI ? t('fx.editor_newer') : t('fx.with_editor');
+  }
+
   function status(it: PackItem): { text: string; tone: 'ok' | 'warn' | 'lost' | 'muted' } {
     const n = it.dst === null ? 0 : it.dst + 1;
     switch (it.action) {
       case 'reuse': return { text: t('pack.reuse', { n }), tone: 'ok' };
       case 'write': return { text: t('pack.write', { n }), tone: 'ok' };
-      case 'replace': return { text: t('pack.replace', { n, name: slotName(it, it.dst) }), tone: 'lost' };
+      case 'replace': if (it.type === 'module') return { text: replacing(it), tone: it.fate === 'update' ? 'ok' : 'lost' };
+                      return { text: t('pack.replace', { n, name: slotName(it, it.dst) }), tone: 'lost' };
       case 'factory': return { text: t('pack.factory', { n }), tone: 'ok' };
       case 'changed': return { text: t('pack.changed', { n, name: slotName(it, it.dst) }), tone: 'warn' };
       case 'empty': return { text: t('pack.empty', { n }), tone: 'muted' };
@@ -40,7 +64,8 @@
       case 'conflict': return { text: t('pack.conflict', { n }), tone: 'lost' };
       case 'firmware': return { text: t('pack.firmware'), tone: 'ok' };
       case 'installed': return { text: t('pack.installed'), tone: 'ok' };
-      case 'keep': return { text: t('pack.keep'), tone: 'muted' };
+      case 'keep': return it.fate === 'other' ? { text: t('pack.keep_other', { name: it.old?.name ?? '', uid: it.old?.uid ?? '' }), tone: 'warn' }
+                                              : { text: t('pack.keep'), tone: 'muted' };
       case 'install': return { text: t('pack.install'), tone: 'ok' };
       case 'missing': return { text: t('pack.missing'), tone: 'warn' };
       case 'no_room': return { text: t('pack.no_room'), tone: 'lost' };
@@ -120,7 +145,7 @@
           <li>
             <span class="kind">{t('pack.type_module')}</span>
             <span class="name" title={it.category ? `${it.category} › ${it.name}` : it.name}>{it.name || `0x${it.src.toString(16).padStart(8, '0')}`}</span>
-            <span class="state {s.tone}">{s.text}</span>
+            <span class="state {s.tone}">{s.text}{#if editorLine(it)}<small>{editorLine(it)}</small>{/if}</span>
             {#if it.action === 'install' || (it.action === 'skip' && it.kind === 'module')}
               <label class="tick">
                 <input type="checkbox" checked={it.action === 'install'} disabled={pk.busy}
@@ -131,7 +156,13 @@
               <label class="tick">
                 <input type="checkbox" checked={it.action === 'replace'} disabled={pk.busy}
                        onchange={(e) => studio.packChoose(it.key, e.currentTarget.checked ? 'replace' : null)} />
-                {t('pack.use_pack_version')}
+                {it.fate === 'other' ? t('fx.ask_ok') : t('pack.use_pack_version')}
+              </label>
+            {:else if it.action === 'installed' && it.editor?.runs && !it.editor.here}
+              <label class="tick">
+                <input type="checkbox" checked={it.editor.keep} disabled={pk.busy}
+                       onchange={(e) => studio.packChoose(it.key, e.currentTarget.checked ? 'editor' : null)} />
+                {t('pack.keep_editor')}
               </label>
             {:else if it.action === 'no_room'}
               <label class="tick">
@@ -210,6 +241,7 @@
   .kind { font: 600 11.5px var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--label); }
   .name { font: 600 15.5px var(--f-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .state { font-size: 13.5px; line-height: 1.35; }
+  .state small { display: block; margin-top: 2px; font-size: 13px; color: var(--label); overflow-wrap: anywhere; }
   .state.ok { color: var(--text); }
   .state.muted { color: var(--label); }
   .state.warn { color: var(--problem); }

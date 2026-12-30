@@ -4,7 +4,7 @@ a web page.
     pk = wvfxpkg.read('tremolo.wvfx')               # checked: PackageError says what is wrong
     pk.uid, pk.release, pk.module, pk.elf           # .module: a wvlib.Module; .elf: its bytes, ready to install
     pk.editors, pk.preview                          # [{kind, abi, name, data}], bytes or None
-    wvfxpkg.write(path, info, elf, editors, preview)
+    wvfxpkg.write(path, info, elf, editors, preview)        # or build(info, elf, ...): its bytes
     wvfxpkg.origin(elf)                             # (uid, release) a module carries, or None
 
 A file may come from anyone: only the members the manifest names are read, each up to its limit. Nothing of a package
@@ -360,10 +360,9 @@ def _module(elf):
         raise PackageError('the module: %s' % e) from None
 
 
-def write(path, info, elf, editors=(), preview=None):
-    """a package at `path`, and read back: its Package. `info`: the fields of INFO; `editors`: [{kind, abi, name,
-    data}]; the module gets its origin here. The same contents give the same bytes. On an error nothing is left (and
-    what was there stays)."""
+def build(info, elf, editors=(), preview=None):
+    """a package's bytes, checked by reading them. `info`: the fields of INFO; `editors`: [{kind, abi, name, data}];
+    the module gets its origin here. The same contents give the same bytes."""
     unknown = [k for k in info if k not in INFO]
     if unknown:
         raise PackageError('not a field of a package: %s' % ', '.join(unknown))
@@ -385,11 +384,18 @@ def write(path, info, elf, editors=(), preview=None):
             i = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             i.create_system, i.external_attr = 3, 0o100644 << 16
             z.writestr(i, body, zipfile.ZIP_DEFLATED, 9)
-    pk = read(io.BytesIO(b.getvalue()))
+    read(io.BytesIO(b.getvalue()))
+    return b.getvalue()
+
+
+def write(path, info, elf, editors=(), preview=None):
+    """a package (build()) at `path`: its Package. On an error nothing is left (and what was there stays)."""
+    data = build(info, elf, editors, preview)
+    pk = read(io.BytesIO(data))
     tmp = '%s.tmp' % path
     try:
         with open(tmp, 'wb') as f:
-            f.write(b.getvalue())
+            f.write(data)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):

@@ -45,7 +45,7 @@ export interface Backend {
   pickPreset(): Promise<PresetFile | null>;
   importPreset(index: number, path: string): Promise<void>;
   packPlan(index: number, path: string, choices: Record<string, PackChoice>, fresh?: boolean): Promise<PackPlan>;
-  importPack(index: number, path: string, choices: Record<string, PackChoice>): Promise<{ items: PackItem[] }>;
+  importPack(index: number, path: string, choices: Record<string, PackChoice>): Promise<{ items: PackItem[]; notes?: string[] }>;
   backup(): Promise<BackupInfo | null>;
   pickBackup(): Promise<BackupInfo | null>;
   restore(path: string): Promise<number>;
@@ -181,7 +181,7 @@ interface PyApi {
   pick_preset(): Promise<PresetFile | null>;
   import_preset(index: number, path: string): Promise<null>;
   pack_plan(index: number, path: string, choices: Record<string, PackChoice>, fresh: boolean): Promise<PackPlan>;
-  import_pack(index: number, path: string, choices: Record<string, PackChoice>): Promise<{ items: PackItem[] }>;
+  import_pack(index: number, path: string, choices: Record<string, PackChoice>): Promise<{ items: PackItem[]; notes?: string[] }>;
   backup(): Promise<BackupInfo | null>;
   pick_backup(): Promise<BackupInfo | null>;
   restore(path: string): Promise<number>;

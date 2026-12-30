@@ -17,6 +17,14 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
   a later release, is installed only if you tick `Install anyway`. The `.elf` files install as before. See
   [Effect packages](docs/wvfx_package.md).
 
+- waveod Studio, preset packs (`.wvpack`): an effect that came in an effect package takes its editor along. Whoever
+  imports the pack gets it with the effect, or with `Keep its editor here` when the pedal has the effect already. An
+  installed effect of another author with the same id is now named, instead of being called another version. Earlier
+  versions of the Studio open these packs too, without the editors. See [Preset packs](docs/preset_pack.md).
+
+- Fix: importing a preset pack with `Use the pack's version` ticked installed the effect and then stopped with an error,
+  without storing the preset.
+
 - waveod Studio, Effects: a module on the pedal made for a newer version of the module format no longer hides the
   others. It is listed with the reason and can be removed, and stays as it is when other modules are installed or
   removed.

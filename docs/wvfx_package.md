@@ -180,8 +180,9 @@ module:
 
 - **Installed**, it goes to the Studio's data folder as `editors/<uid>/`, with an `editor.json` made from the entry
   plus `block`, `params`, `uid` and `release`. The Studio of today finds an editor there already.
-  The `editor.json` also has the `crc` of `editor.js`. The Studio writes over that folder, or removes it, only while the
-  file is still the one a package brought. An editor somebody wrote or changed there stays, and the Studio says so.
+  The `editor.json` also has the `crc` of `editor.js`, and in `package` the fields of the manifest that say whose it is
+  (author, licence, description), so that a preset pack can give the editor on with them. The Studio writes over that folder, or removes it, only while the
+  file is still the one a package brought, and only for the same block. An editor somebody wrote or changed there stays, and the Studio says so.
 - **It goes with its module:** removing the module, installing over it one of another `uid` or of none, or a release
   that has no editor removes it from this computer.
 - **It is offered** for a block with that id and number of parameters, unless the module in the pedal names another
@@ -351,7 +352,7 @@ A library that takes uploads should run each preview before it publishes it, wit
 ## Preset packs
 
 A `.wvpack` ([preset_pack.md](preset_pack.md)) carries the modules a preset uses, as `modules/XXXXXXXX.elf`. To carry
-their editors too, a module's entry gets one more field, `package`, with the path of a `.wvfx` in the pack
+their editors too, the entry of a module that has one gets one more field, `package`, with the path of a `.wvfx` in the pack
 (`modules/XXXXXXXX.wvfx`), written without its preview. The `.elf` stays, so today's readers, which ignore the
 field, still read the pack.
 
@@ -366,7 +367,7 @@ field, still read the pack.
 | a page that plays previews | a trial outside the tree, with 207 of the tree's effects |
 | the Studio's Effects tab opening a `.wvfx`: `uid` and release shown, clashes asked about, the editor kept | built; checked on the emulated pedal |
 | the Studio telling that an editor exists for a module it finds without one | not built |
-| `package` in a `.wvpack` | not built |
+| `package` in a `.wvpack` | built ([preset_pack.md](preset_pack.md#the-modules-editors)) |
 | the community's library taking and serving `.wvfx` | not built; to be agreed with who runs it |
 
 What was measured:

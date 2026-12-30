@@ -27,7 +27,7 @@
   "studio.fx.pick_info": "{menu} · {knobs} manopole · {size} · {file}",
   "studio.fx.replaces": "sostituisce quello installato",
   "studio.fx.new": "nuovo",
-  "studio.fx.update": "aggiorna la {old}",
+  "studio.fx.update": "aggiornamento della {old}",
   "studio.fx.same": "già installato",
   "studio.fx.ask_rebuilt": "La versione {release} è già installata, ma il modulo di questo file non è lo stesso.",
   "studio.fx.ask_back": "Il pedale ha una versione successiva, la {old}. Così si torna alla {release}.",
