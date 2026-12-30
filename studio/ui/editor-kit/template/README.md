@@ -26,7 +26,7 @@ You need Node 20.19 or later (or 22.12 or later).
 
 3. `npm install`, then `npm run build`. The result is `dist/editor.js` and `dist/editor.json`.
    (To give the editor to others, name this folder as `"editor"` in the effect's `.wvfx.json`: `tools/wvfx.py pack` builds
-   it and puts it in the package. See `docs/tutorial_effect.md`, step 10.)
+   it and puts it in the package. See `docs/tutorial_effect.md`, step 11.)
 4. Put those two files in a folder of any name under the Studio's data folder:
 
    | system | folder |

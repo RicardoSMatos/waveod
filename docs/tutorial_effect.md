@@ -14,8 +14,8 @@ You need to know a little C: functions, structs, pointers. You do not need to bu
 7. [Try it on the pedal](#7-try-it-on-the-pedal)
 8. [Pack it](#8-pack-it)
 9. [Install and share it](#9-install-and-share-it)
-10. [Add an editor to the Studio (optional)](#10-add-an-editor-to-the-studio-optional)
-11. [Draw a screen on the pedal (optional)](#11-draw-a-screen-on-the-pedal-optional)
+10. [Draw a screen on the pedal (optional)](#10-draw-a-screen-on-the-pedal-optional)
+11. [Make a page for the Studio (optional)](#11-make-a-page-for-the-studio-optional)
 
 [When something goes wrong](#when-something-goes-wrong) lists the errors you are most likely to see.
 
@@ -29,8 +29,8 @@ Linux.
 | this repository | the SDK and the tools | `git clone https://github.com/zxmarcos/waveod` |
 | Python 3.10 or later | the tools | [python.org](https://www.python.org) |
 | Arm Toolchain for Embedded 23.1.0 | building for the pedal | [its releases](https://github.com/arm/arm-toolchain/releases), the file `ATfE-23.1.0-...` for your system |
-| Zig | building the preview for web pages, and a screen (step 11) for the Studio | [ziglang.org](https://ziglang.org/download/) (tried with 0.14.0-dev.1722) |
-| Node | running those two when they are checked, and building an editor (step 10) | [nodejs.org](https://nodejs.org) (tried with 24) |
+| Zig | building the preview for web pages, and a screen (step 10) for the Studio | [ziglang.org](https://ziglang.org/download/) (tried with 0.14.0-dev.1722) |
+| Node | running those two when they are checked, and building a page for the Studio (step 11) | [nodejs.org](https://nodejs.org) (tried with 24) |
 | `unicorn` | an ARM emulator, to run your effect on the computer | `pip install unicorn` |
 | ffmpeg | converting sound files, in step 6 only | [ffmpeg.org](https://ffmpeg.org/download.html) |
 
@@ -349,40 +349,7 @@ Once others have your effect, their presets depend on it:
 A block may have up to 32 parameters. One with more than 15 needs a firmware later than 0.6.0; the build tells you when
 that is the case.
 
-## 10. Add an editor to the Studio (optional)
-
-On the pedal and in the Studio your effect already has its knobs. You can also give it a page of its own in the Studio,
-made with Svelte or plain JavaScript. It travels in the `.wvfx` and needs a waveod Studio later than 0.6.0. (Step 11 is
-about a screen on the pedal itself.)
-
-1. Copy the folder `studio/ui/editor-kit/template` to `../my-effects/first-drive-editor`.
-2. In its `editor.json`, set your block's id and its number of parameters:
-
-   ```json
-   { "waveod-editor": 1, "kind": "web", "abi": 1, "block": "0x5703EC42", "params": 4,
-     "name": { "en": "Editor" } }
-   ```
-
-3. In that folder, run `npm install`, once.
-4. Add the folder to `first_drive.wvfx.json`, with a comma after the line before it:
-
-   ```json
-   "editor": "first-drive-editor"
-   ```
-
-5. Run `pack` again. It builds the editor too, and lists one more line:
-
-   ```
-     editor   web, "Editor", interface 1, 68771 bytes
-   ```
-
-As it comes, the template shows every parameter as a slider or a list. waveod Studio does not show editors that come in a
-package on macOS yet.
-
-The [template's README](../studio/ui/editor-kit/template/README.md) explains how to write the page and how to try it in
-the Studio before packing.
-
-## 11. Draw a screen on the pedal (optional)
+## 10. Draw a screen on the pedal (optional)
 
 ![First Drive's own screen on the pedal: its curve, with Drive, Tone and Level under it](images/tutorial_editor.png)
 
@@ -543,8 +510,7 @@ Studio's once, turns its knobs and touches it, and writes no package if it stops
 Install the package from the **Effects** tab, as in step 9, and select First Drive in the chain:
 
 - **On the pedal,** open the block's edit screen and tap **Curve**. EXIT goes back to the knobs.
-- **In the Studio,** the block's panel has a **Curve** button. The mouse is the finger. If you also made the editor of
-  step 10, a **Studio / Pedal** switch changes between the two.
+- **In the Studio,** the block's panel has a **Curve** button. The mouse is the finger.
 
 If your screen stops the pedal, it starts again, says whose screen failed and leaves that screen off. Correct it and
 install the package again: that turns it on.
@@ -570,6 +536,197 @@ Start the Studio again after each build. This folder comes before the package's 
 `src/ui/editors/graphic_eq_editor.c` is a short one. An editor can also show the block as it runs, such as a meter:
 see `status` and `live` there.
 
+## 11. Make a page for the Studio (optional)
+
+![First Drive's page in waveod Studio: a large drawing of its curve, with Drive, Tone, Level and Shape beside it](images/tutorial_page.png)
+
+The Studio already shows the screen of step 10, so you may not need this one. Make a page when a computer can do more for
+your effect than a small screen with three cards. Here that is a larger drawing with all four knobs beside it.
+
+The page is made with [Svelte](https://svelte.dev) and runs only in waveod Studio, later than 0.6.0. It travels in the
+`.wvfx` too. When a package has both, the Studio opens the page, and a **Studio / Pedal** switch changes to the screen.
+You can also make the page without step 10.
+
+### Start from the template
+
+```powershell
+Copy-Item -Recurse studio/ui/editor-kit/template ../my-effects/first-drive-editor
+npm install --prefix ../my-effects/first-drive-editor
+```
+
+In the new folder, replace `editor.json` with your block's id, its number of parameters, and the word for the button:
+
+```json
+{ "waveod-editor": 1, "kind": "web", "abi": 1, "block": "0x5703EC42", "params": 4,
+  "name": { "en": "Curve" } }
+```
+
+The template already works: it shows every parameter as a slider or a row of choices.
+
+### Write the page
+
+Replace everything in `../my-effects/first-drive-editor/src/Editor.svelte` with this:
+
+```svelte
+<!--
+  First Drive's page in the Studio (docs/tutorial_effect.md): what comes out for what goes in, with every knob beside
+  it. A drag up or down on the drawing turns Drive.
+-->
+<script lang="ts">
+  import { drag, useBlock } from './kit/block.svelte';
+
+  const DRIVE = 0, SHAPE = 3;                           // places in the block's list of parameters
+  const W = 560, H = 340, PAD = 14;                     // the drawing, in its own units
+  const POINTS = 560;                                   // of the curve
+  const DB_PER_PIXEL = 0.15;
+
+  const block = useBlock();
+  const shape = $derived(block.params[SHAPE]);
+  const hard = $derived(shape.value >= 0.5);
+
+  /** the block's own clipper, without the tone and the level */
+  function clip(x: number): number {
+    return hard ? Math.min(1, Math.max(-1, x)) : x / (1 + Math.abs(x));
+  }
+  const px = (x: number) => (((x + 1) / 2) * W).toFixed(1);
+  const py = (y: number) => (PAD + ((1 - y) / 2) * (H - 2 * PAD)).toFixed(1);
+
+  const curve = $derived.by(() => {
+    const pre = 10 ** (block.value(DRIVE) / 20);
+    const points: string[] = [];
+    for (let i = 0; i <= POINTS; i++) {
+      const x = (2 * i) / POINTS - 1;
+      points.push(`${px(x)},${py(clip(pre * x))}`);
+    }
+    return points.join(' ');
+  });
+
+  let fromY = 0, fromDrive = 0;                         // where the drag began
+  const turnDrive = drag((e) => {
+    if (e.type === 'pointerdown') {
+      fromY = e.clientY;
+      fromDrive = block.value(DRIVE);
+    }
+    block.set(DRIVE, fromDrive + (fromY - e.clientY) * DB_PER_PIXEL);
+  });
+</script>
+
+<div class="page">
+  <div class="plot" use:turnDrive>
+    <svg viewBox="0 0 {W} {H}" aria-hidden="true">
+      <path class="axis" d="M0 {H / 2}H{W}M{W / 2} 0V{H}" />
+      <path class="clean" d="M{px(-1)} {py(-1)}L{px(1)} {py(1)}" />
+      <polyline class="curve" points={curve} />
+    </svg>
+  </div>
+
+  <div class="knobs">
+    {#each block.params.slice(0, SHAPE) as p, i (i)}
+      <label class="card">
+        <span class="name">{p.name}</span>
+        <span class="value">{p.text}</span>
+        <input type="range" min={p.min} max={p.max} step={p.step} value={p.value}
+               onpointerdown={() => block.hold(true)} onpointerup={() => block.hold(false)}
+               oninput={(e) => block.set(i, +e.currentTarget.value)} />
+      </label>
+    {/each}
+    <div class="card" role="group" aria-label={shape.name}>
+      <span class="name">{shape.name}</span>
+      <span class="choices">
+        {#each shape.options as option, n (n)}
+          <button class={{ on: hard === (n === 1) }} aria-pressed={hard === (n === 1)}
+                  onclick={() => block.set(SHAPE, n)}>{option}</button>
+        {/each}
+      </span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+  .plot {
+    display: grid; align-items: center; border-radius: 12px; background: var(--sunk); cursor: ns-resize;
+    touch-action: none;
+  }
+  svg { display: block; width: 100%; }
+  path, polyline { fill: none; vector-effect: non-scaling-stroke; }
+  .axis { stroke: var(--edge); }
+  .clean { stroke: var(--faint); stroke-dasharray: 4 6; }
+  .curve { stroke: var(--block); stroke-width: 4; stroke-linejoin: round; }
+
+  .knobs { display: grid; gap: 10px; }
+  .card {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 16px;
+    border-radius: 12px; background: var(--surface);
+  }
+  .name { color: var(--second); font-weight: 600; }
+  .value { font-size: 20px; font-weight: 600; }
+  input, .choices { grid-column: 1 / 3; }
+  input { width: 100%; margin: 0; accent-color: var(--block); }
+  .choices { display: flex; gap: 2px; padding: 2px; border-radius: 16px; background: var(--sunk); }
+  .choices button { flex: 1; height: 28px; border-radius: 14px; color: var(--second); font-weight: 600; }
+  .choices button.on { background: var(--block-dim); color: var(--block); }
+</style>
+```
+
+- **`useBlock()`** gives you the block. `block.params` is the list of its parameters, in the order of your C file. Each
+  has its `name`, `value`, `min`, `max`, `step`, `options`, and `text`, the value as the pedal writes it.
+- **You read, and the page follows.** What you make with `$derived` is worked out again when a parameter changes, whether
+  from this page, a knob on the pedal, a scene or another preset. There is nothing to refresh by hand.
+- **`block.set(i, value)`** sets a parameter. The Studio brings the value into its range and step, so a drag may ask for
+  more than there is.
+- **`block.hold(true)`** tells the Studio that a control is being held, and `hold(false)` that it was let go. In between,
+  the Studio does not read the block again and pull the slider from under the mouse. **`drag`** does this for you, and
+  calls your function at the press and at every move.
+- **Colours** are the Studio's own: `var(--surface)`, `var(--second)`, and `var(--block)` for the colour of your block's
+  menu. They follow the light and dark themes.
+- **The page is on its own.** It cannot use the network or keep anything: put what it needs in the page, and what it
+  should remember in a parameter.
+- As on the pedal's screen, `clip` repeats the block's sum: if you change one, change the other.
+
+### Try it in the Studio
+
+Install the effect first (step 7 or 9). Then build the page and copy it to the Studio's folder for editors:
+
+```powershell
+npm run build --prefix ../my-effects/first-drive-editor
+mkdir "$env:APPDATA/waveodStudio/editors/first-drive-page" -Force
+Copy-Item ../my-effects/first-drive-editor/dist/* "$env:APPDATA/waveodStudio/editors/first-drive-page"
+```
+
+A recent Svelte warns that `use:` is deprecated. The page works all the same.
+
+Start the Studio again, select First Drive in the chain and press **Curve**. The page is marked **Local**, because it
+comes from your folder. Repeat this after each change.
+
+`npm run check --prefix ../my-effects/first-drive-editor` finds mistakes in the types, such as a misspelled name.
+
+### Pack it with the rest
+
+Add the folder to `first_drive.wvfx.json`, with a comma after the line before it:
+
+```json
+"editor": "first-drive-editor"
+```
+
+Then run `pack` as in step 8. It builds the page as well, and the list at the end has one more line:
+
+```
+out/fx/first_drive.wvfx: 26199 bytes, your-name.first-drive 1.0.0
+  module   First Drive, DRV (0x5703ec42), 4 parameters, abi 1, 3508 bytes
+  editor   web, "Curve", interface 1, 64892 bytes
+  editor   wvui, "Curve", interface 1, 4212 bytes
+  preview  interface 1, 2485 bytes
+```
+
+The `wvui` line is the screen of step 10. Delete your `first-drive-page` folder when you are done: it comes before the
+package's page.
+
+The Studio does not show editors that come in a package on macOS yet, neither this page nor the screen of step 10.
+
+The [template's README](../studio/ui/editor-kit/template/README.md) has the rest: every function, the list of colours, and
+how to show the block as it runs. `studio/ui/editors/pattern-tremolo` is a larger page to read.
+
 ## When something goes wrong
 
 | Message | What it means |
@@ -580,8 +737,8 @@ see `status` and `live` there.
 | `undefined symbol: renamed_block` | The descriptor must be called like the file: `renamed.c` needs `renamed_block` |
 | `...clang.exe não encontrado: defina ATFE_ROOT` | The Arm toolchain was not found. Set `ATFE_ROOT` (step 1) |
 | `clang não encontrado: ... defina WAVEOD_HOST_CC` | The compiler for the preview was not found. Set `WAVEOD_HOST_CC` (step 1) |
-| `the editor in ... has no packages yet` | Run `npm install` in the editor's folder, once (step 10) |
-| `the pedal editor is for block ...` | The id in `WVUI_ENTRY` is not the block's (step 11) |
+| `the editor in ... has no packages yet` | Run `npm install` in the page's folder, once (step 11) |
+| `the pedal editor is for block ...` | The id in `WVUI_ENTRY` is not the block's (step 10) |
 | `No module named 'unicorn'` | `pip install unicorn`, or pack with `--no-preview` |
 | `first_drive.wvfx.json is not there` | Write that file (step 8). The message shows an example to copy |
 | `the preview does not sound as the module` | The two compilers did a sum differently. One cause: a `float` too large for the `int` it is converted to |

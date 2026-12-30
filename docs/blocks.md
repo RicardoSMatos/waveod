@@ -730,7 +730,7 @@ editor: the edit screen then has a pill for it.
     there the trace is the real one, from a WAV on the input (`wav=`), with no `status:` bytes given to it.
 ### An editor from outside the tree
 
-The tutorial makes one, [step by step](tutorial_effect.md#11-draw-a-screen-on-the-pedal-optional), and puts it in the
+The tutorial makes one, [step by step](tutorial_effect.md#10-draw-a-screen-on-the-pedal-optional), and puts it in the
 block's module, which needs no build of the firmware ("A module with its own editor", above).
 
 The same source can also be given to the firmware's and the simulator's build, which link it in. The simulator is the
@@ -843,7 +843,8 @@ itself shows a `web`-only block's knobs.
   `--block-dim`, the block's colours), kept up when the theme changes, and its typeface is loaded in the frame.
   An editor made for a later `abi` than the Studio's is not offered (the block keeps its other editor, or its
   knobs), and the frame refuses one whose module says a later one than its manifest did.
-- **Making one:** copy `studio/ui/editor-kit/template` (its `README.md` is the author's guide), set `editor.json`,
+- **Making one:** the tutorial does it [step by step](tutorial_effect.md#11-make-a-page-for-the-studio-optional). In short:
+  copy `studio/ui/editor-kit/template` (its `README.md` is the author's guide), set `editor.json`,
   `npm install`, `npm run build`: `dist/editor.js` and `dist/editor.json` are the two files for the data folder.
   `src/kit/block.svelte.ts` is a small reactive client for Svelte (`useBlock()`, `useStatus(size)`, a `drag`
   action); the contract itself needs none of it.
