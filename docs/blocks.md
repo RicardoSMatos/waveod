@@ -802,8 +802,8 @@ itself shows a `web`-only block's knobs.
      files; `npm run build` does it first);
   3. the pedal's editors the Studio carries (`lib/editors.ts`).
 
-  Where an editor travels with its module (in the module's file, or beside it in the library) is not decided: it
-  belongs to the module format.
+  An editor travels with its module in an effect package, a `.wvfx` file ([wvfx_package.md](wvfx_package.md), a
+  draft: nothing writes or reads one yet).
 - **The interface** (`studio/ui/editor-kit/template/src/kit/waveod-editor.d.ts`), version 1. The module's default
   export is `{ abi: 1, mount(target, host) }`; `host` mirrors the pedal's table:
 
