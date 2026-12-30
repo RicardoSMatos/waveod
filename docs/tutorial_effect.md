@@ -3,7 +3,8 @@
 You will write a small overdrive in C, hear it on your computer, try it on the pedal, and pack it into one file that
 others can install. It has four knobs (Drive, Tone, Level, Shape) and about 100 lines.
 
-You need to know a little C: functions, structs, pointers. You do not need to build the firmware.
+You need to know a little C: functions, structs, pointers. You do not need to build the firmware,
+except for the last step, which is optional.
 
 1. [Set up](#1-set-up)
 2. [Start the block](#2-start-the-block)
@@ -14,7 +15,8 @@ You need to know a little C: functions, structs, pointers. You do not need to bu
 7. [Try it on the pedal](#7-try-it-on-the-pedal)
 8. [Pack it](#8-pack-it)
 9. [Install and share it](#9-install-and-share-it)
-10. [Add an editor (optional)](#10-add-an-editor-optional)
+10. [Add an editor to the Studio (optional)](#10-add-an-editor-to-the-studio-optional)
+11. [Draw a screen on the pedal (optional)](#11-draw-a-screen-on-the-pedal-optional)
 
 [When something goes wrong](#when-something-goes-wrong) lists the errors you are most likely to see.
 
@@ -348,10 +350,11 @@ Once others have your effect, their presets depend on it:
 A block may have up to 32 parameters. One with more than 15 needs a firmware later than 0.6.0; the build tells you when
 that is the case.
 
-## 10. Add an editor (optional)
+## 10. Add an editor to the Studio (optional)
 
 On the pedal and in the Studio your effect already has its knobs. You can also give it a page of its own in the Studio,
-made with Svelte or plain JavaScript.
+made with Svelte or plain JavaScript. It travels in the `.wvfx` and needs a waveod Studio later than 0.6.0. (Step 11 is
+about a screen on the pedal itself.)
 
 1. Copy the folder `studio/ui/editor-kit/template` to `../my-effects/first-drive-editor`.
 2. In its `editor.json`, set your block's id and its number of parameters:
@@ -380,6 +383,192 @@ waveod Studio does not show editors that come in a package on macOS yet.
 The [template's README](../studio/ui/editor-kit/template/README.md) explains how to write the page and how to try it in
 the Studio before packing.
 
+## 11. Draw a screen on the pedal (optional)
+
+![First Drive's own screen on the pedal: its curve, with Drive, Tone and Level under it](images/tutorial_editor.png)
+
+A block can also have a screen of its own on the pedal, opened from a button on the edit screen. It is written in C, like
+the effect.
+
+**This screen cannot travel in the `.wvfx` yet.** It is built into the firmware, so it shows only on a pedal that runs a
+firmware you built with it. Everyone else gets your effect with its knobs, as before. waveod Studio can show it too, and
+that is the quickest way to work on it.
+
+### Write it
+
+Save this as `../my-effects/first_drive_editor.c`:
+
+```c
+/*
+ * First Drive's screen on the pedal (docs/tutorial_effect.md): what comes out for what goes in, from silence at the
+ * left to full scale at the right. A drag up or down turns Drive, a tap changes Shape.
+ */
+#include "sdk/wvfx.h"
+#include "sdk/wvui.h"
+
+enum { DRIVE, TONE, LEVEL, SHAPE, PARAMS };     /* the block's parameters, in its descriptor's order */
+
+#define POINTS 61                               /* of the curve */
+#define PAD    10                               /* over and under it */
+#define DB_PER_PIXEL 0.25f
+
+struct my_ui {
+    wvui_obj *plot;
+    int page;                                   /* the dock: 0 = Drive, Tone, Level; 1 = Shape */
+    float value[PARAMS];
+    float start;                                /* Drive when the finger came down */
+    int16_t y[POINTS];
+};
+
+/* every text has a name: one written where it is used goes to the pedal's fast memory, which is almost full */
+static const char W_SOFT[] = "Soft";
+static const char W_HARD[] = "Hard";
+static const char W_PILL[] = "Curve";
+
+static void draw(void *state, const struct wvui *ui, wvui_gfx *g, int w, int h)
+{
+    const struct my_ui *s = state;
+    ui->line(g, 0, h - PAD, w, PAD, 1, WVUI_C_FAINT);               /* a clean sound, to compare with */
+    ui->curve(g, 0, s->y, POINTS, w, 3, WVUI_C_BLOCK);
+    ui->word(g, w - 60, h - 30, 50, s->value[SHAPE] >= 0.5f ? W_HARD : W_SOFT, WVUI_F_BODY, WVUI_C_PRIMARY);
+}
+
+static void touch(void *state, const struct wvui *ui, const struct wvui_touch *t)
+{
+    struct my_ui *s = state;
+    if (t->kind == WVUI_TAP)
+        ui->set(SHAPE, s->value[SHAPE] >= 0.5f ? 0.0f : 1.0f);
+    if (t->kind != WVUI_DRAG)
+        return;
+    if (t->first)
+        s->start = s->value[DRIVE];
+    ui->set(DRIVE, s->start - (float)t->dy * DB_PER_PIXEL);         /* up is less y */
+}
+
+static void create(void *state, const struct wvui *ui, int w, int h)
+{
+    struct my_ui *s = state;
+    s->plot = ui->box(0, WVUI_GUTTER, 0, w - 2 * WVUI_GUTTER, h, WVUI_C_SUNK, WVUI_R_CARD);
+    ui->on_draw(s->plot, draw);
+    ui->on_touch(s->plot, touch, 0);
+}
+
+static void refresh(void *state, const struct wvui *ui)
+{
+    struct my_ui *s = state;
+    struct wvui_param p;
+    for (int i = 0; i < PARAMS; i++) {
+        if (ui->param(i, &p) != 0)
+            return;                             /* not this block's list */
+        s->value[i] = p.value;
+    }
+
+    /* the block's own clipper, without the tone and the level */
+    float pre = wvfx_db(s->value[DRIVE]), height = (float)(WVUI_H - WVUI_PILLS_H - 2 * PAD);
+    for (int i = 0; i < POINTS; i++) {
+        float x = pre * (float)i / (float)(POINTS - 1);
+        float out = s->value[SHAPE] >= 0.5f ? wvfx_clamp(x, 0.0f, 1.0f) : x / (1.0f + x);
+        s->y[i] = (int16_t)((float)PAD + (1.0f - out) * height);
+    }
+
+    if (s->page == 0) {
+        ui->dock_param(0, DRIVE, WVUI_VALUE, 0);
+        ui->dock_param(1, TONE, WVUI_VALUE, 0);
+        ui->dock_param(2, LEVEL, WVUI_VALUE, 0);
+    } else {
+        ui->dock_param(0, SHAPE, WVUI_OPTIONS, 0);
+        ui->dock_param(1, -1, WVUI_VALUE, 0);                       /* an empty card */
+        ui->dock_param(2, -1, WVUI_VALUE, 0);
+    }
+    ui->redraw(s->plot);
+}
+
+static int input(void *state, const struct wvui *ui, const struct wvui_input *in)
+{
+    struct my_ui *s = state;
+    if (in->control != WVUI_MENU || in->kind != WVUI_TURN)
+        return 0;                               /* not used: the firmware turns the dock's parameters itself */
+    s->page = in->delta > 0;
+    ui->changed();
+    return 1;
+}
+
+static const struct wvui_editor editor = {
+    WVUI_EDITOR, .state_size = sizeof(struct my_ui), .flags = WVUI_PILLS,
+    .create = create, .refresh = refresh, .input = input,
+};
+
+/* the block's id, the word on its button, the editor */
+const struct wvui_entry WVUI_ENTRY = { WVFX_ID(WVFX_DRV, 0xEC42), W_PILL, &editor };
+```
+
+- **`ui`** is all the editor has of the pedal: a table of functions to make things, draw them, and read and set the
+  block's parameters. [`src/sdk/wvui.h`](../src/sdk/wvui.h) lists them all.
+- **`create`** makes the things on the screen, here one box. **`refresh`** runs whenever something changed: a knob, a
+  scene, the preset. It reads the parameters again and shows them. **`input`** gets the turns and presses of the
+  controls first, and returns 1 for those it used.
+- **The dock** is the row of three cards at the bottom. After `dock_param`, the firmware shows the parameter there and
+  turns it with the knob.
+- **Colours are roles** (`WVUI_C_BLOCK`, `WVUI_C_PRIMARY`), so the screen follows the theme the player chose.
+- **Parameters go by their place** in the block's list, 0 for the first. The curve repeats the sum of the block's `clip`:
+  if you change one, change the other.
+- The rules for variables are the block's: what changes lives in the state.
+
+### See it in the Studio
+
+This needs the Zig of step 1 and a waveod Studio later than 0.6.0. Build the editor for the Studio:
+
+```powershell
+python tools/wvui_wasm.py build ../my-effects/first_drive_editor.c --entry -o "$env:APPDATA/waveodStudio/editors/first-drive/editor.wasm"
+```
+
+Beside that `editor.wasm`, save this as `editor.json`:
+
+```json
+{ "waveod-editor": 1, "kind": "wvui", "abi": 1, "block": "0x5703EC42", "params": 4,
+  "name": { "en": "Curve" } }
+```
+
+Start the Studio again and select First Drive in the chain. Its panel has a **Curve** button, which opens the screen. The
+mouse is the finger. After a change, build it and start the Studio again.
+
+Use this folder only to try the screen. Do not name it in `first_drive.wvfx.json`: `pack` accepts it, but the Studio
+does not use a `wvui` editor that comes in a package.
+
+### Put it on the pedal
+
+Now you do build the firmware. You also need [CMake](https://cmake.org) 3.25 or later and
+[Ninja](https://ninja-build.org), both on the `PATH` (Visual Studio 2022 brings them), two Python packages and the
+graphics library:
+
+```powershell
+pip install unicorn numpy
+git submodule update --init third_party/lvgl
+```
+
+Then build the firmware with your editor in it, and make the update file:
+
+```powershell
+cmake --preset fw "-DWAVEOD_EDITORS=../my-effects/first_drive_editor.c"
+cmake --build --preset fw
+python tools/portfw.py blobs/QME-200_FW_USB_V1.2.2.bin out/my_waveod.bin
+```
+
+Keep the quotes: without them PowerShell cuts the first command in two. For more than one editor, separate the files
+with `;`.
+
+To install it, open **Pedal** in the Studio, make a backup, and under **Update the firmware** choose
+`out/my_waveod.bin`. The effect itself still comes from **Effects** (step 7 or 9). On the edit screen of First Drive, tap
+**Curve**. EXIT goes back to the knobs.
+
+- After a change to the editor, run the last two commands and install again.
+- CMake remembers the editor. To build without it, run `cmake --preset fw "-DWAVEOD_EDITORS="` first.
+- A waveod release installed later replaces your firmware, and the screen goes with it. The effect stays.
+
+[blocks.md](blocks.md#a-blocks-own-editor-srcsdkwvuih) describes the editors waveod has, which are good ones to read:
+`src/ui/editors/graphic_eq_editor.c` is a short one. An editor can also show the block as it runs, such as a meter:
+see `status` and `live` there.
+
 ## When something goes wrong
 
 | Message | What it means |
@@ -390,6 +579,7 @@ the Studio before packing.
 | `undefined symbol: renamed_block` | The descriptor must be called like the file: `renamed.c` needs `renamed_block` |
 | `...clang.exe não encontrado: defina ATFE_ROOT` | The Arm toolchain was not found. Set `ATFE_ROOT` (step 1) |
 | `clang não encontrado: ... defina WAVEOD_HOST_CC` | The compiler for the preview was not found. Set `WAVEOD_HOST_CC` (step 1) |
+| `File not found:` ... `CMakePresets.json` | The quotes around `-DWAVEOD_EDITORS=...` are missing (step 11) |
 | `No module named 'unicorn'` | `pip install unicorn`, or pack with `--no-preview` |
 | `first_drive.wvfx.json is not there` | Write that file (step 8). The message shows an example to copy |
 | `the preview does not sound as the module` | The two compilers did a sum differently. One cause: a `float` too large for the `int` it is converted to |

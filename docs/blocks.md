@@ -719,6 +719,8 @@ editor: the edit screen then has a pill for it.
     there the trace is the real one, from a WAV on the input (`wav=`), with no `status:` bytes given to it.
 ### An editor from outside the tree
 
+The tutorial makes one, [step by step](tutorial_effect.md#11-draw-a-screen-on-the-pedal-optional).
+
 For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's
 and the simulator's build, and is linked into them. The module itself still comes from the library.
 
