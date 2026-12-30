@@ -35,7 +35,7 @@ steps by a fixed amount per read, so its cycles mean nothing.
 --watch: after the first measurement the file targets (.c, .elf) are watched; whenever one is saved (for a .c,
 also any .c / .h beside it) it is built again and measured again, each run against the first one: the median's
 change and whether the CRC (the output) is the same. A source that does not build shows the compiler's words and
-the watch goes on. Ctrl+C ends it. The same loop is the Studio's Desempenho tab with Vigiar.
+the watch goes on. Ctrl+C ends it. The same loop is the Studio's Performance tab with Watch.
 """
 import argparse
 import json
@@ -50,7 +50,9 @@ sys.path.insert(0, os.path.join(ROOT, 'studio'))
 from waveod_studio import wvlib                                     # noqa: E402
 from waveod_studio.protocol import Pedal                            # noqa: E402
 
-from waveod_studio import bench as B                                # noqa: E402
+from waveod_studio import bench as B, i18n                          # noqa: E402
+
+i18n.set_language('en')                             # the Studio's texts in here (sections, errors) as this tool's
 
 SOURCE_CATALOG, SOURCE_ELF, KNOBS, FS, FRAMES, NAN = B.SOURCE_CATALOG, B.SOURCE_ELF, B.KNOBS, B.FS, B.FRAMES, B.NAN
 SECTIONS, CHAIN_SECTION = B.SECTIONS, B.CHAIN_SECTION
@@ -63,7 +65,7 @@ def menu_number(tag):
     try:
         return int(t, 0)
     except ValueError:
-        sys.exit('menu desconhecido: %s (%s)' % (tag, ' '.join(wvlib.MENU_TAGS)))
+        sys.exit('unknown menu: %s (%s)' % (tag, ' '.join(wvlib.MENU_TAGS)))
 
 
 def file_target(spec):
@@ -95,7 +97,7 @@ def add_target(pedal, spec, out, cats):
         out.append(file_target(spec))
         return
     if ':' not in spec:
-        sys.exit('alvo não entendido: %s' % spec)
+        sys.exit('not a target: %s (a .c, a .elf, MENU:NAME or id:0x...)' % spec)
     tag, what = spec.split(':', 1)
     if tag.lower() == 'id':                                     # id:0x0700002A, in whichever menu has it
         want = int(what, 16)
@@ -104,7 +106,7 @@ def add_target(pedal, spec, out, cats):
             if any(it['id'] == want for it in items):
                 break
         else:
-            sys.exit('id %#010x em nenhum menu' % want)
+            sys.exit('id %#010x is in no menu' % want)
         what = '0x%x' % want
     else:
         menu = menu_number(tag)
@@ -119,7 +121,7 @@ def add_target(pedal, spec, out, cats):
         pick = [it for it in items if it['name'].lower() == what.lower()] or \
                [it for it in items if what.lower() in it['name'].lower()]
     if not pick:
-        sys.exit('nada em %s com %r' % (wvlib.MENU_TAGS[menu] if menu < len(wvlib.MENU_TAGS) else menu, what))
+        sys.exit('nothing in %s matches %r' % (wvlib.MENU_TAGS[menu] if menu < len(wvlib.MENU_TAGS) else menu, what))
     for it in pick:
         out.append(('%s %s [%s %#010x]' % (wvlib.MENU_TAGS[menu], it['name'], it['kind'], it['id']),
                     SOURCE_CATALOG, menu, it['index'], None, [NAN] * KNOBS))
@@ -143,7 +145,7 @@ def measure(pedal, t, a):
 
 def report(res, emu):
     block = None
-    print('%-46s %9s %9s %9s %7s %10s  %s' % ('', 'mediana', 'p99', 'máx', 'CPU', 'load', 'CRC'))
+    print('%-46s %9s %9s %9s %7s %10s  %s' % ('', 'median', 'p99', 'max', 'CPU', 'load', 'CRC'))
     for r in res:
         if r['status'] != 0:
             print('%-46s %s' % (r['label'][:46], r['status_text']))
@@ -153,9 +155,9 @@ def report(res, emu):
         print('%-46s %9d %9d %9d %s %10d  %s' % (r['label'][:46], r['median'], r['p99'], r['max'], share, r['load'],
                                                  r['crc']))
     if block and not emu:
-        print('(um bloco de %d frames a %.0f MHz = %d ciclos)' % (FRAMES, res[0]['core_hz'] / 1e6, block))
+        print('(a block of %d frames at %.0f MHz = %d cycles)' % (FRAMES, res[0]['core_hz'] / 1e6, block))
     if emu:
-        print('(emulador: os ciclos não valem nada, só o CRC)')
+        print('(emulator: the cycles mean nothing, only the CRC does)')
 
 
 read_profile = B.read_profile
@@ -173,7 +175,7 @@ def profile(pedal, seconds, emu_board):
     p = read_profile(pedal, False)
     names = {}
     budget = p['core_hz'] * FRAMES / FS if p['core_hz'] else 0
-    print('%-4s %-34s %8s %9s %9s %9s %7s' % ('slot', '', 'blocos', 'média', 'máx', 'último', 'CPU'))
+    print('%-4s %-34s %8s %9s %9s %9s %7s' % ('slot', '', 'blocks', 'mean', 'max', 'last', 'CPU'))
     total = 0
     for s in p['slots']:
         if s['menu'] not in names:
@@ -188,17 +190,17 @@ def profile(pedal, seconds, emu_board):
         print('%4d %-34s %8d %9d %9d %9d %s' % (s['slot'], label[:34], s['blocks'], s['mean'], s['max'], s['last'],
                                                share))
     if budget:
-        print('soma dos slots: %d ciclos = %.1f%% de um bloco (%d ciclos a %.0f MHz); bloco inteiro %.3f ms, pior '
+        print('the slots together: %d cycles = %.1f%% of a block (%d cycles at %.0f MHz); whole block %.3f ms, worst '
               '%.3f ms' % (total, 100.0 * total / budget, budget, p['core_hz'] / 1e6, p['block_ms'], p['worst_ms']))
     if p['sections']:
-        print('o resto da interrupção, por seção (ciclos médios por bloco):')
+        print('the rest of the interrupt, by section (mean cycles per block):')
         whole = sum(p['sections'])
         for k, c in enumerate(p['sections']):
             print('  %-24s %9d' % (SECTIONS[k] if k < len(SECTIONS) else str(k), c))
         if len(p['sections']) > CHAIN_SECTION:
-            print('  %-24s %9d   (a cadeia menos a soma dos slots)'
-                  % ('entre os slots', p['sections'][CHAIN_SECTION] - total))
-        print('  %-24s %9d   (sem a soma dos slots: %d)' % ('total', whole, whole - total))
+            print('  %-24s %9d   (the chain less the slots together)'
+                  % ('between the slots', p['sections'][CHAIN_SECTION] - total))
+        print('  %-24s %9d   (without the slots: %d)' % ('total', whole, whole - total))
     return p
 
 
@@ -207,9 +209,9 @@ def watch(pedal, a, tl, first):
     beside it count), each run against the first: the median's change and whether the CRC is the same"""
     files = [(k, t) for k, t in enumerate(tl) if len(t) > 6]
     if not files:
-        sys.exit('--watch: nenhum alvo é um arquivo (.c / .elf)')
+        sys.exit('--watch: no target is a file (.c / .elf)')
     seen = {k: B.stamp(t[6]) for k, t in files}
-    print('vigiando %s; Ctrl+C sai' % ', '.join(os.path.basename(t[6]) for _, t in files))
+    print('watching %s; Ctrl+C ends it' % ', '.join(os.path.basename(t[6]) for _, t in files))
     try:
         while True:
             time.sleep(0.5)
@@ -232,8 +234,8 @@ def watch(pedal, a, tl, first):
                     print('%s  %s: %s' % (when, r['label'], r['status_text']))
                     continue
                 d = 100.0 * (r['median'] / f['median'] - 1) if f['median'] else 0.0
-                same = 'CRC igual' if r['crc'] == f['crc'] else 'CRC DIFERENTE (%s, antes %s)' % (r['crc'], f['crc'])
-                print('%s  %-40s mediana %9d  p99 %9d  %+6.1f%% contra a primeira  %s' % (
+                same = 'same CRC' if r['crc'] == f['crc'] else 'CRC DIFFERS (%s, was %s)' % (r['crc'], f['crc'])
+                print('%s  %-40s median %9d  p99 %9d  %+6.1f%% against the first  %s' % (
                     when, r['label'][:40], r['median'], r['p99'], d, same))
     except KeyboardInterrupt:
         pass
@@ -272,7 +274,7 @@ def main():
     ap.add_argument('--watch', action='store_true', help='measure the file targets again whenever they change')
     a = ap.parse_args()
     if not a.targets and not a.list and not a.profile:
-        ap.error('nada a medir')
+        ap.error('nothing to measure')
 
     board = None
     if a.emu:
@@ -285,7 +287,7 @@ def main():
         pedal = Pedal(port=a.port, timeout=10).__enter__()
     info = pedal.info()
     if info.get('protocol', 0) < 11:
-        sys.exit('o firmware do pedal não tem o protocolo 11 (tem %s): grave um firmware waveod novo'
+        sys.exit('the pedal\'s firmware has no protocol 11 (it has %s): flash a newer waveod firmware'
                  % info.get('protocol'))
 
     if a.list:
@@ -317,8 +319,8 @@ def main():
                 continue
             same = e['crc'] == r['crc']
             bad += not same
-            print('%-5s %s: CRC %s, antes %s' % ('ok' if same else 'DIFF', r['label'], r['crc'], e['crc']))
-        print('%d diferença(s) de CRC' % bad)
+            print('%-5s %s: CRC %s, was %s' % ('ok' if same else 'DIFF', r['label'], r['crc'], e['crc']))
+        print('CRCs that differ: %d' % bad)
     if a.json:
         json.dump(dict(emu=bool(a.emu), blocks=a.blocks, skip=a.skip, cold=a.cold, bypass=a.bypass, level=a.level,
                        seed=a.seed, info={k: v for k, v in info.items() if isinstance(v, (int, float, str))},

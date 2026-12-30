@@ -369,9 +369,9 @@ TEMPLATE = r'''/*
  *
  * Measure it on the pedal while you work (cycles per 64-frame block, the output's CRC; nothing is written to the
  * flash, docs/bench.md):
- *     waveod Studio, Desempenho > Arquivo .elf / .c > {file} > Vigiar     (measured again at every save)
+ *     waveod Studio, Performance > Choose file > {file} > Watch     (measured again at every save)
  *     python tools/bench.py {file} --watch
- * Build it as a module, then install it from the Studio's Efeitos tab:
+ * Build it as a module, then install it from the Studio's Effects tab:
  *     python tools/wvfx.py build {file}
  *
  * Rules: everything an instance keeps lives in its state (or its buffer); no mutable statics (the same code runs in
@@ -459,17 +459,18 @@ def new(a):
     import zlib
     name = a.name.strip()
     if not name or len(name) > 23 or '"' in name or '\\' in name:
-        sys.exit('o nome vai de 1 a 23 caracteres, sem aspas nem barra invertida')
+        sys.exit('the name takes 1 to 23 characters, with no quotes or backslashes')
     tag = a.menu.upper()
     tag = 'CLONE' if tag == 'CLN' else tag
     if tag not in MENU_ENUM:
-        sys.exit('menu desconhecido: %s (%s)' % (a.menu, ' '.join(MENU_ENUM)))
+        sys.exit('unknown menu: %s (%s)' % (a.menu, ' '.join(MENU_ENUM)))
     out = a.o or re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') + '.c'
     stem = os.path.splitext(os.path.basename(out))[0]
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', stem):
-        sys.exit('o nome do arquivo (%s) vira o do descritor (%s_block): use letras, números e _' % (out, stem))
+        sys.exit('the file\'s name (%s) becomes the descriptor\'s (%s_block): use letters, digits and _, '
+                 'not a digit first' % (out, stem))
     if os.path.exists(out) and not a.force:
-        sys.exit('%s já existe (--force para substituir)' % out)
+        sys.exit('%s already exists (--force replaces it)' % out)
     n = a.id if a.id is not None else 0x8000 | (zlib.crc32(name.encode()) & 0x7FFF)   # 0x8000..: users' own
     with open(out, 'w', encoding='utf-8', newline='\n') as f:
         f.write(TEMPLATE.format(name=name, tag=tag, file=os.path.basename(out), stem=stem, n=n,
