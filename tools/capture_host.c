@@ -42,9 +42,9 @@ static void dump_heap(void);
 #include "blocks/clone/clone.c"
 
 /* the pedal's areas (board/qme200/qme200.ld, engine/pools.c): the looper buffer (.looper, 15.1 MB in the firmware's map), the module buffer pool 0x81321000 and the
-   unused SDRAM after it to the frame buffers at 0x81F00000 */
+   unused SDRAM after it to the room of a module's editor at 0x81EF8000 (POOL_BUFFER_FREE_END) */
 #define PEDAL_LOOPER  0x00F14000u
-#define PEDAL_POOL    (0x81F00000u - 0x81321000u)
+#define PEDAL_POOL    (0x81EF8000u - 0x81321000u)
 #define PEDAL_STATE   0x00044000u
 
 static uint32_t host_ms(void) { return (uint32_t)((double)clock() * 1000.0 / CLOCKS_PER_SEC); }

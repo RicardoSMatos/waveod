@@ -17,6 +17,7 @@
   "fw.sys.safe_manual": "EXIT held at power-up: preset %s was not loaded. Choose a preset to continue.",
   "fw.sys.safe_crash": "The pedal restarted after a fault%s: %s. This preset was not loaded; choose another or fix it in the editor.",
   "fw.sys.crash": "The pedal restarted after a fault%s: %s.%s",
+  "fw.sys.editor_crash": "The pedal restarted because the screen of %s failed: %s. That screen is now off: the effect plays as before and you edit it with the knobs. To turn the screen back on, remove the effect in waveod Studio and install it again.",
   "fw.sys.crash_again": " If it happens again soon, the preset will not be loaded.",
   "fw.sys.clock_off": " The %d MHz overclock was turned off: the CPU is back at 600 MHz.",
   "fw.sys.cause_temp": "the CPU overheated and the chip's temperature protection restarted it",

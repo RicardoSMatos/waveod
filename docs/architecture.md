@@ -120,6 +120,8 @@ Protocol 24 is for editing the sound from the Studio:
 - Protocol 32: `0x1F00002F` {slot, size} answers with what the block in the slot shows of itself as it runs (its
   `status`, [blocks.md](blocks.md#the-pedals-editors-in-waveod-studio)), for the Studio to give the block's
   own editor: {slot, the block's id, the rig's loads, n, n bytes}, at most 256 (`editor/wv_status_msgs.c`).
+- Protocol 33: no new message. The firmware shows the editor a block's module carries
+  ([blocks.md](blocks.md#a-module-with-its-own-editor)); a lower number plays the module without it.
 
 **Reading the flash from a PC** (for analysis): in the same group,
 `0x1F000000` {u32 offset, u32 length ≤ 0x2000} answers {offset, length, the bytes} from anywhere in the 8 MB

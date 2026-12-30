@@ -56,3 +56,4 @@ void host_time_advance(uint32_t ms) { now_ms += ms; }
 uint32_t cpu_irq_disable(void) { return 0; }
 void cpu_irq_restore(uint32_t state) { (void)state; }
 void cpu_dcache_flush(void) {}
+void cpu_code_written(const void *p, uint32_t n) { (void)p; (void)n; }

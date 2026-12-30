@@ -29,6 +29,7 @@ MAX_MANIFEST, MAX_ELF, MAX_EDITOR, MAX_PREVIEW = 64 << 10, 512 << 10, ed.MOST, 1
 MAX_AUTHOR, MAX_TEXT = 80, 600
 REQUIRES = ()                                   # the features of `requires` this reader knows
 SECTION = '.wvfx.release'                       # in the module: uid NUL release NUL
+SCREEN = '.wvui'                                # in the module: its screen on the pedal (src/sdk/wvui_image.h)
 PREVIEW_ABI = 1
 PREVIEW_EXPORTS = ('fx_abi', 'fx_block', 'fx_desc', 'fx_io', 'fx_knobs', 'fx_start', 'fx_status', 'fx_status_at')
 PREVIEW_PAGES = 1024                            # 64 MB
@@ -105,18 +106,24 @@ def fate(elf, installed):
 
 
 def with_origin(elf, uid, release):
-    """the module with its note: one more section, not loaded, after all the others"""
-    names, secs = wvlib._elf_sections(elf)
-    if SECTION in names:
+    """the module with its note"""
+    if SECTION in wvlib._elf_sections(elf)[0]:
         if origin(elf) == (uid, release):
             return bytes(elf)
         raise PackageError('the module already says it is %s %s' % (origin(elf) or ('?', '?')))
+    return with_section(elf, SECTION, uid.encode() + b'\0' + release.encode() + b'\0')
+
+
+def with_section(elf, name, data, align=1):
+    """the module with one more section, not loaded, after all the others"""
+    names, secs = wvlib._elf_sections(elf)
+    if name in names:
+        raise PackageError('the module already has a section %s' % name)
     shoff, = struct.unpack_from('<I', elf, 32)
     count, shstr = struct.unpack_from('<HH', elf, 48)
     secs = [list(s) for s in secs]
     s = secs[shstr]
     text = elf[s[4]:s[4] + s[5]]
-    note = uid.encode() + b'\0' + release.encode() + b'\0'
     out = bytearray(elf[:shoff])                # (tools/wvfx.py build writes the section headers last)
     if len(elf) != shoff + 40 * count:
         raise PackageError('not a module of tools/wvfx.py build')
@@ -125,10 +132,34 @@ def with_origin(elf, uid, release):
         out.extend(b'\0' * (-len(out) % 4))
         out.extend(data)
         return len(out) - len(data)
-    s[4], s[5] = put(text + SECTION.encode() + b'\0'), len(text) + len(SECTION) + 1
-    secs.append([len(text), 1, 0, 0, put(note), len(note), 0, 0, 1, 0])
+    s[4], s[5] = put(text + name.encode() + b'\0'), len(text) + len(name) + 1
+    secs.append([len(text), 1, 0, 0, put(data), len(data), 0, 0, align, 0])
     struct.pack_into('<I', out, 32, put(b''.join(struct.pack('<10I', *x) for x in secs)))
     struct.pack_into('<H', out, 48, count + 1)
+    return bytes(out)
+
+
+
+def without_screen(elf):
+    """the module without its screen on the pedal: what plays is the same"""
+    names, secs = wvlib._elf_sections(elf)
+    if SCREEN not in names:
+        return bytes(elf)
+    gone = names.index(SCREEN)
+    at, size = secs[gone][4], secs[gone][5]
+    if size % 4 or secs[gone][2]:               # (whole words, so nothing after it moves off its alignment; not loaded)
+        return bytes(elf)
+    out = bytearray(elf[:at] + elf[at + size:])
+    shoff, = struct.unpack_from('<I', elf, 32)
+    shoff -= size if shoff > at else 0
+    struct.pack_into('<I', out, 32, shoff)
+    for i, s in enumerate(secs):
+        s = list(s)
+        if i == gone:
+            s[1:6] = [0] * 5
+        elif s[4] > at:
+            s[4] -= size
+        struct.pack_into('<10I', out, shoff + 40 * i, *s)
     return bytes(out)
 
 

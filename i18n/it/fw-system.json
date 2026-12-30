@@ -17,6 +17,7 @@
   "fw.sys.safe_manual": "EXIT premuto all'accensione: il preset %s non è stato caricato. Scegli un preset per continuare.",
   "fw.sys.safe_crash": "Il pedale si è riavviato dopo un errore%s: %s. Questo preset non è stato caricato; scegline un altro o correggilo nell'editor.",
   "fw.sys.crash": "Il pedale si è riavviato dopo un errore%s: %s.%s",
+  "fw.sys.editor_crash": "Il pedale si è riavviato perché la schermata di %s ha avuto un errore: %s. Quella schermata ora è disattivata: l'effetto suona come prima e si modifica con le manopole. Per riattivarla, rimuovi l'effetto in waveod Studio e installalo di nuovo.",
   "fw.sys.crash_again": " Se si ripete a breve, il preset non verrà caricato.",
   "fw.sys.clock_off": " L'overclock a %d MHz è stato disattivato: la CPU è tornata a 600 MHz.",
   "fw.sys.cause_temp": "la CPU si è surriscaldata e la protezione termica del chip ha riavviato il pedale",

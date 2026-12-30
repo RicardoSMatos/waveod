@@ -5,7 +5,7 @@ import importlib.util, io, json, os, shutil, struct, subprocess, sys, tempfile, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
-from waveod_studio import wvfxpkg as W, wvlib  # noqa: E402
+from waveod_studio import bench, wvfxpkg as W, wvlib  # noqa: E402
 import test_pack  # noqa: E402
 
 failed = 0
@@ -77,6 +77,38 @@ def previews():
             pass
     check(not taken, 'cut short anywhere: refused')
 
+def with_screen(elf, noted):
+    """the module's screen on the pedal (src/sdk/wvui_image.h) is a section nothing else minds"""
+    screen = b'WVUI' + bytes(range(256)) * 4
+    drawn = W.with_section(elf, W.SCREEN, screen, 4)
+    both = W.with_origin(drawn, INFO['uid'], '1.2.0')
+    say = lambda e: {k: v for k, v in vars(wvlib.describe(e)).items() if k != 'elf'}
+    check(say(both) == say(elf), 'a module with a screen and a note reads as the one without')
+    check(W.origin(both) == (INFO['uid'], '1.2.0'), '... its note read')
+    check(W.fate(both, W.with_origin(elf, INFO['uid'], '1.2.0')) == 'rebuilt' and W.fate(both, drawn) == 'same'
+          and W.body(both) == W.body(drawn) != W.body(elf), 'the screen is part of the module, its note is not')
+    lib = wvlib.Library(); lib.add(both)
+    check(wvlib.Library.parse(lib.pack()).modules[0].elf == both, "both in the pedal's library")
+    for what, e, want in (('drawn', drawn, elf), ('drawn and noted', both, noted)):
+        bare = W.without_screen(e)
+        names, secs = wvlib._elf_sections(bare)
+        old, was = wvlib._elf_sections(want)
+        same = all(bare[secs[names.index(n)][4]:][:s[5]] == want[s[4]:][:s[5]] and secs[names.index(n)][1:4] == s[1:4]
+                   for n, s in zip(old, was) if n and s[1] != 8 and n != '.shstrtab')
+        check(same and say(bare) == say(elf) and len(bare) <= len(e) - len(screen) and screen[:64] not in bare,
+              'the screen taken out (%s): the rest as it was' % what)
+    check(W.without_screen(elf) == elf, 'none to take out')
+
+    sent = []
+    class Pedal:
+        def request(self, cmd, body, timeout=0):
+            sent.append(body[12:])
+            return body[:4] + bytes(4)
+    large = W.with_section(elf, W.SCREEN, bytes(bench.ELF_MAX - len(elf)), 4)
+    bench.send_elf(Pedal(), large)
+    check(len(large) > bench.ELF_MAX and len(b''.join(sent)) <= bench.ELF_MAX and say(b''.join(sent)) == say(elf),
+          'too large for the bench only with its screen: sent without it')
+
 def packages(elf, tmp):
     m, path = wvlib.describe(elf), os.path.join(tmp, 'x.wvfx')
     pk = W.write(path, INFO, elf, [WEB], wasm())
@@ -90,6 +122,7 @@ def packages(elf, tmp):
           "... and does in the pedal's library")
     check(W.with_origin(pk.elf, INFO['uid'], '1.2.0') == pk.elf, 'said once')
     refused('another origin over it', lambda: W.with_origin(pk.elf, 'x.y', '1.0.0'), 'already')
+    with_screen(elf, pk.elf)
     first = open(path, 'rb').read()
     W.write(path, INFO, elf, [WEB], wasm())
     check(open(path, 'rb').read() == first, 'the same contents, the same bytes')

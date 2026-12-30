@@ -45,6 +45,7 @@ struct crash_info {
     uint32_t detail;                /* CFSR for faults, the interrupt number for CRASH_IRQ */
     uint32_t uptime_s;              /* seconds since that start-up */
     uint8_t clock;                  /* the core clock choice then (safety_note_clock; 0 = 600 MHz) */
+    uint32_t editor;                /* the block whose module's editor was running (safety_editor), 0 = none */
 };
 
 /* Read the record left by the previous run and clear it; 1 when that run ended in a crash. */
@@ -83,6 +84,9 @@ uint32_t safety_reset_status(void);
    a write at all: which copy survives a reset on the pedal, for the diagnostics. */
 unsigned safety_record_places(void);
 extern volatile uint8_t safety_slot_main, safety_slot_audio;
+
+/* ... and the id of the block whose editor runs, code of its module (ui/block_ui.c); 0 = none. */
+extern volatile uint32_t safety_editor;
 
 /* Watchdog state for the diagnostics: 0 = off, else the RTWDOG clock measured at start-up in Hz. */
 uint32_t safety_watchdog_hz(void);

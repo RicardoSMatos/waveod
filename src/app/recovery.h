@@ -24,6 +24,9 @@ int recovery_avoid(void);
 struct settings;
 void recovery_clock(struct settings *s);
 
+/* A crash in the editor a module carries (ui/block_ui.c): that editor off, stored; the preset is not to blame and loads. */
+void recovery_editor(struct settings *s);
+
 /* After the UI is up: explain a crash reset or the safe mode (`started_safe` = rig_init returned 1). */
 void recovery_report(const struct rig *r, int started_safe);
 

@@ -440,11 +440,11 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--theme") == 0 && i + 1 < argc)
             theme = atoi(argv[++i]);
         else if (strcmp(argv[i], "--crash") == 0 && i + 1 < argc) {
-            unsigned v[6] = { 0, 0, SAFETY_NONE, 0, 1, 0 };
-            sscanf(argv[++i], "%u,%u,%u,%u,%u,%u", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]);
+            unsigned v[7] = { 0, 0, SAFETY_NONE, 0, 1, 0, 0 };
+            sscanf(argv[++i], "%u,%u,%u,%u,%u,%u,%i", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], (int *)&v[6]);
             struct crash_info c = { .cause = (uint8_t)v[0], .preset = (uint8_t)v[1], .slot = (uint8_t)v[2],
                                     .uptime_s = v[3], .count = (uint8_t)v[4], .in_audio = (uint8_t)v[5],
-                                    .pc = 0x0005a1c2u, .detail = 0x00010000u };
+                                    .pc = 0x0005a1c2u, .detail = 0x00010000u, .editor = v[6] };
             host_crash_set(&c);
         }
         else {

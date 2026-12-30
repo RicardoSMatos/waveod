@@ -15,6 +15,8 @@
  *   3  uptime in s << 16 | slot << 12 | in audio << 11 | core clock choice << 8 | check (8-bit sum of the other
  *      15 bytes ^ 0xA5)
  *
+ * The RAM copies (keep_at) also have ~word 0, then the block whose module's editor was running and its complement.
+ *
  * Watchdogs: the software one runs in the SysTick interrupt (time.c, highest priority), so it sees a main loop
  * stopped by the audio interrupt or by itself; the RTWDOG is the backstop. Its clock ("LPO", 32 kHz in the
  * reference manual, 40.8 kHz on the pedal) is measured against the cycle counter before it is armed, and the
@@ -51,6 +53,7 @@
 #define CS_CMD32EN      (1u << 13)
 
 volatile uint8_t safety_slot_main = SAFETY_NONE, safety_slot_audio = SAFETY_NONE;
+volatile uint32_t safety_editor;
 
 static struct crash_info last;                  /* what the previous run left */
 static int last_valid;
@@ -79,21 +82,25 @@ static uint8_t check_of(const uint32_t w[4])
 
 /* Where the record goes: the SNVS registers and two RAM blocks outside every section (qme200.ld), which a warm
    reset should keep too; on the pedal the SNVS registers came back empty after a reset (2026-11-26), so all three
-   are written and the start-up takes the first valid one. RAM copies carry a fifth word, ~word 0. */
+   are written and the start-up takes the first valid one. RAM copies carry three more words: ~word 0, the block whose
+   module's editor was running (0 = none) and its complement. */
 #define KEEP_OCRAM      0x2027ffc0u             /* the end of OCRAM, non-cacheable (MPU R9) */
 #define KEEP_SDRAM      0x81fff000u             /* after the frame buffers, write-through (MPU R8) */
 static const uint32_t keep_at[3] = { SNVS_LPGPR(0), KEEP_OCRAM, KEEP_SDRAM };
 static uint8_t kept_in;                         /* bit per place holding a valid record at start-up */
 static uint8_t snvs_writes;                     /* 1 when an SNVS register reads back what was written */
 
-static void record_store(const uint32_t w[4])
+static void record_store(const uint32_t w[4], uint32_t editor)
 {
     for (int p = 0; p < 3; p++) {
         volatile uint32_t *k = (volatile uint32_t *)(uintptr_t)keep_at[p];
         for (int i = 0; i < 4; i++)
             k[i] = w[i];
-        if (p)
+        if (p) {
             k[4] = ~w[0];
+            k[5] = editor;
+            k[6] = ~editor;
+        }
     }
     dsb();
 }
@@ -101,7 +108,7 @@ static void record_store(const uint32_t w[4])
 static void record_clear(void)
 {
     static const uint32_t zero[4];
-    record_store(zero);
+    record_store(zero, 0);
 }
 
 static void record_write(const struct crash_info *c)
@@ -115,7 +122,7 @@ static void record_write(const struct crash_info *c)
     w[3] = up << 16 | (uint32_t)(c->slot < 12 ? c->slot : 0xf) << 12 | (uint32_t)(c->in_audio ? 1 : 0) << 11 |
            (uint32_t)(c->clock & 7u) << 8;
     w[3] |= check_of(w);
-    record_store(w);
+    record_store(w, c->editor);
 }
 
 static int record_read(struct crash_info *c)
@@ -129,6 +136,8 @@ static int record_read(struct crash_info *c)
         if (w[0] >> 16 != RECORD_MAGIC || (w[3] & 0xffu) != check_of(w) || (p && k[4] != ~w[0]))
             continue;
         kept_in |= (uint8_t)(1u << p);
+        if (p && k[6] == ~k[5])                 /* (a record of an earlier firmware has something else there) */
+            c->editor = k[5];
         if (!any)
             for (int i = 0; i < 4; i++)
                 found[i] = w[i];
@@ -228,8 +237,11 @@ __attribute__((noreturn)) static void crash(uint8_t cause, const uint32_t *frame
     __asm volatile("cpsid i" ::: "memory");
     audio_silence();
     struct crash_info c = { .cause = cause, .preset = preset_now, .detail = detail, .clock = clock_now };
+    c.editor = safety_editor;
     if (in_ram(frame)) {
         c.pc = frame[6];
+        if (frame[7] & 0x1ffu)                  /* an interrupt's code, over the editor's */
+            c.editor = 0;
         c.in_audio = (frame[7] & 0x1ffu) == 16u;   /* IPSR of the interrupted code: IRQ 0 = the audio DMA */
     }
     c.slot = c.in_audio ? safety_slot_audio : safety_slot_main;

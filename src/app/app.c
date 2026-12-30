@@ -72,6 +72,7 @@ void app_init(void)
     theme_set(settings.theme);
     boot_texts(boot);
     recovery_clock(&settings);              /* after a crash with the CPU overclocked: back to 600 MHz */
+    recovery_editor(&settings);             /* after a crash in a module's editor: that editor off */
     settings_apply(&settings);
     if (!cabir_in_use())
         rig_rebuild(&rig);                  /* the preset was loaded with waveod's Cab / IR engine */

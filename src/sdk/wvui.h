@@ -2,11 +2,11 @@
  * waveod block editors: a screen of a block's own on the pedal, for the firmware and for the editor.
  *
  * An editor is drawn with the pedal's own pieces and knows nothing of what draws them: it gets a table of functions
- * (struct wvui) and calls nothing else of the firmware's UI. Like sdk/wvfx.h this header depends on nothing, so that
- * an editor's source could one day be built into its block's module (which will then be WVFX_ABI 2: docs/blocks.md,
- * "Which version a module is"); today every editor is built into the firmware (ui/block_ui.c has their list,
- * ui/editors/ their sources) and still takes from it what is not the UI: its texts in the player's language, its
- * block's maths, the C library.
+ * (struct wvui) and calls nothing else of the firmware's UI. Like sdk/wvfx.h this header depends on nothing, so an
+ * editor's source goes into its block's module (tools/wvfx.py --pedal-editor; sdk/wvui_image.h) or into the firmware
+ * (ui/block_ui.c has their list, ui/editors/ their sources). One in the firmware may take from it what is not the UI:
+ * its texts in the player's language, its block's maths, the C library. One in a module has what tools/wvfx.py puts
+ * there for a block, and nothing else.
  *
  * The screen: the top bar (the editor gives its title), the editor's area of WVUI_W x WVUI_H under it, and the dock
  * with what knobs 1-3 turn. An editor that is one more view of the edit screen keeps that screen's line of buttons
@@ -235,7 +235,7 @@ struct wvui_editor {
 /*
  * An editor and its block, by the block's id (sdk/wvfx.h): how the firmware knows an editor that is not in its own
  * list (ui/block_ui.c). `name` is the word on the edit screen's button that opens it. A source given to the
- * firmware's build as one more editor (docs/blocks.md) defines one, named WVUI_ENTRY:
+ * firmware's build as one more editor (docs/blocks.md), or to its block's module, defines one, named WVUI_ENTRY:
  *
  *     const struct wvui_entry WVUI_ENTRY = { MY_BLOCK_ID, "Path", &my_editor };
  */

@@ -3,6 +3,7 @@
 #include "platform/safety.h"
 
 volatile uint8_t safety_slot_main = SAFETY_NONE, safety_slot_audio = SAFETY_NONE;
+volatile uint32_t safety_editor;
 
 static struct crash_info last;
 static int last_valid;

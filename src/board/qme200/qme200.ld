@@ -14,6 +14,7 @@
  *                      firmware), LVGL and fonts' .bss, LVGL heap, then the looper buffer (15.5 MB, not cleared)
  *                      until 0x81300000
  *          0x81301000  module constant pool, 0x81321000 module buffer pool (engine/pools.c)
+ *          0x81EF8000  the code of the editor a module carries, while its screen is built (32 KB, engine/pools.h)
  *          0x81F00000  two frame buffers (write-through)
  *
  * The bootloader loads the two images (ITCM and SDRAM) and jumps to the reset vector; everything else is

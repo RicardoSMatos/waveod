@@ -115,6 +115,7 @@ CLOCK_PLLS = (0x400d8000, 0x400d8010, 0x400d8020, 0x400d8030, 0x400d8070, 0x400d
 FLEXSPI_PLAIN = tuple(0x402a8000 + o for o in (0x04, 0x08, 0x0c, 0x60, 0x70, 0x80, 0x94, 0xc0))
 ANA1_CAL = 0x5A0 << 20 | 0x4A0 << 8 | 105
 WARM_KEPT = (0x400d4100, 0x400d4104, 0x400d4108, 0x400d410c, 0x400a4000, SRC_SRSR)   # SNVS LPGPR0-3, request word
+WARM_RAM = ((0x2027ffc0, 0x40), (0x81fff000, 0x40))    # ... and the crash record's copies in RAM (board/qme200/safety.c)
 # footswitch LEDs: (red, green, blue) virtual pins of the shift register outputs (board/qme200/leds.c), active low
 LED_PINS = {'A': (0x09, 0x0a, 0x0b), 'B': (0x0e, 0x0d, 0x0c), 'C': (0x03, 0x02, 0x01), 'D': (0x04, 0x05, 0x06),
             'BANK-': (0x11, 0x12, 0x13), 'BANK+': (0x16, 0x15, 0x14), 'EXP': (0x1d, 0x1c, None)}
@@ -971,12 +972,15 @@ def png(path, rgb, w=480, h=272):
 
 def warm_reset(b, fw, elf, boot_ms):
     """the chip restarted (AIRCR or RTWDOG): the firmware boots again on the same flash; the SNVS general
-    purpose registers, the bootloader's request word and the reset status survive"""
+    purpose registers, the bootloader's request word, the reset status and the record's copies in RAM survive"""
     print('reset: %s at %.0f ms' % (b.reset_req, b.emu_ms))
     areas = [(lo, bytes(b.uc.mem_read(FLASH + lo, hi - lo))) for lo, hi in WRITE_AREAS]
     kept = {a: b.regs[a] for a in WARM_KEPT if a in b.regs}
     log = b.flash_log
+    ram = [(at, bytes(b.uc.mem_read(at, n))) for at, n in WARM_RAM]
     nb = Board(fw, elf)
+    for at, data in ram:
+        nb.uc.mem_write(at, data)
     for lo, data in areas:
         nb.uc.mem_write(FLASH + lo, data)
     nb.regs.update(kept)

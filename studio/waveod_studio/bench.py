@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 
+from waveod_studio import wvfxpkg
 from waveod_studio.i18n import tr
 from waveod_studio.i18n_lazy import TextList, Texts
 
@@ -101,6 +102,8 @@ def block_cycles(core_hz):
 
 def send_elf(pedal, data):
     """a module ELF into the pedal's RAM for the next bench (never the flash)"""
+    if len(data) > ELF_MAX:
+        data = wvfxpkg.without_screen(data)     # which the bench does not run
     if not data or len(data) > ELF_MAX:
         raise BenchError(tr('py.bench_elf_size', size=len(data), max=ELF_MAX // 1024))
     for off in range(0, len(data), ELF_CHUNK):

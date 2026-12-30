@@ -17,6 +17,7 @@
   "fw.sys.safe_manual": "EXIT segurado ao ligar: o preset %s não foi carregado. Escolha um preset para continuar.",
   "fw.sys.safe_crash": "O pedal reiniciou depois de uma falha%s: %s. Este preset não foi carregado; escolha outro ou corrija este pelo editor.",
   "fw.sys.crash": "O pedal reiniciou depois de uma falha%s: %s.%s",
+  "fw.sys.editor_crash": "O pedal reiniciou porque a tela do efeito %s falhou: %s. Essa tela agora está desligada: o efeito toca como antes e você o edita pelos knobs. Para religar a tela, remova o efeito no waveod Studio e instale-o de novo.",
   "fw.sys.crash_again": " Se acontecer de novo logo, o preset não será carregado.",
   "fw.sys.clock_off": " O overclock de %d MHz foi desligado: a CPU voltou a 600 MHz.",
   "fw.sys.cause_temp": "a CPU esquentou demais e a proteção de temperatura do chip reiniciou o pedal",

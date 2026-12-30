@@ -414,6 +414,36 @@ static void test_hold(void)
     CHECK(io_volume_knob(&s, 0.01f) == 1, "held at 0: not taken over at the bottom");
 }
 
+/* The blocks whose module's editor stopped the pedal (settings.editor_off): stored past the record's other bytes, and
+   only when there is one, so the record of a pedal without one is the older firmwares' */
+static void test_editors_off(void)
+{
+    struct settings s = fresh(), t;
+    settings_editor_off(&s, 0);
+    CHECK(settings_save(&s, 0) == 0 && record_len < 0 && !settings_editor_is_off(&s, 0), "block 0 taken for one");
+    s.stomp_view = 2;
+    settings_editor_off(&s, 0x57017e00u);
+    settings_editor_off(&s, 0x57017e01u);
+    settings_editor_off(&s, 0x57017e00u);       /* once is enough */
+    settings_save(&s, 0);
+    settings_load(&t, 0);
+    CHECK(record_len > 30 && t.stomp_view == 2 && t.editor_off[2] == 0, "a record of %d", record_len);
+    CHECK(settings_editor_is_off(&t, 0x57017e00u) && settings_editor_is_off(&t, 0x57017e01u) &&
+          !settings_editor_is_off(&t, 0x57017e02u), "the two not read back");
+    int writes = record_writes;
+    settings_save(&t, 0);
+    CHECK(record_writes == writes, "the same stored again");
+    for (uint32_t i = 2; i < 2 + SETTINGS_EDITORS_OFF - 1; i++)
+        settings_editor_off(&t, 0x57017e00u + i);
+    CHECK(!settings_editor_is_off(&t, 0x57017e00u) && settings_editor_is_off(&t, 0x57017e01u),
+          "a full list drops another than the oldest");
+    settings_editors_on(&t);
+    settings_save(&t, 0);
+    CHECK(record_len == 30, "all on again: a record of %d", record_len);
+    settings_load(&t, 0);
+    CHECK(!settings_editor_is_off(&t, 0x57017e01u) && t.stomp_view == 2, "one still off, or more lost");
+}
+
 /* The start-up animation's switch (settings.boot_anim_off) is stored in the byte that padded the record: every record
    stored before it reads as the animation on, and the record is no longer */
 static void test_boot_anim(void)
@@ -715,6 +745,7 @@ int main(void)
     test_hold();
     test_stomp_view();
     test_boot_anim();
+    test_editors_off();
     test_preset_meter();
     test_spill_fit();
     test_spill_overload();

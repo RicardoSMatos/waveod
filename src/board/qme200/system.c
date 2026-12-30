@@ -18,6 +18,7 @@
 #include "board/qme200/board.h"
 #include "board/qme200/regs.h"
 #include "platform/cpu.h"
+#include "platform/sdram.h"
 
 static const uint32_t mpu_map[][2] = {
     { 0x00000010u, 0x1310003fu },
@@ -127,6 +128,20 @@ void cpu_dcache_flush(void)
         dcache_by_set_way(1);
         isb();
     }
+}
+
+/* the lines of [p, p + n) written back one by one (the audio keeps the rest of its data cache), then the whole
+   instruction cache dropped: it fills again as the code runs */
+SDRAM_FUNC void cpu_code_written(const void *p, uint32_t n)
+{
+    uint32_t a = (uint32_t)(uintptr_t)p & ~31u, end = (uint32_t)(uintptr_t)p + n;
+    dsb();
+    for (; a < end; a += 32u)
+        R32(SCB_DCCMVAC) = a;
+    dsb();
+    R32(SCB_ICIALLU) = 0;
+    dsb();
+    isb();
 }
 
 /* FUN_00030020: caches off (the data written back first), the bootloader's request word, a system reset */

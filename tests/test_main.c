@@ -85,6 +85,7 @@ int main(int argc, char **argv)
     test_studio_comp();
     test_gate_sc();
     test_wvui();
+    test_editor_image();
     test_spatial_reverb();
     test_graphic_eq();
     test_pattern_tremolo();

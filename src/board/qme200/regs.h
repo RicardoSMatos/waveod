@@ -17,6 +17,7 @@
 #define SCB_CPACR   0xe000ed88u
 #define SCB_ICIALLU 0xe000ef50u
 #define SCB_DCISW   0xe000ef60u
+#define SCB_DCCMVAC 0xe000ef68u
 #define SCB_DCCISW  0xe000ef74u
 #define MPU_CTRL    0xe000ed94u
 #define MPU_RBAR    0xe000ed9cu

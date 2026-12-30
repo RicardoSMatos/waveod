@@ -5,6 +5,7 @@
 #include "platform/time.h"
 #include "platform/controls.h"
 #include "platform/safety.h"
+#include "platform/sdram.h"
 #include "ui/i18n.h"
 #include "ui/ui.h"
 #include "lvgl.h"                     /* lv_snprintf: there is no printf on the pedal */
@@ -30,6 +31,8 @@ int recovery_avoid(void)
     struct crash_info c;
     if (!safety_last_crash(&c) || c.preset == SAFETY_NONE)
         return RIG_AVOID_NONE;
+    if (c.editor)                           /* the code of an editor, not the preset's: recovery_editor */
+        return RIG_AVOID_NONE;
     /* a module of that preset failed soon after the start-up, or the pedal keeps crashing with it loaded */
     int in_module = c.slot != SAFETY_NONE;
     return (in_module && c.uptime_s < EARLY_S) || c.count >= 2 ? c.preset : RIG_AVOID_NONE;
@@ -48,6 +51,13 @@ void recovery_clock(struct settings *s)
         s->cpu_clock = 0;
         settings_touch();               /* stored after the start-up */
     }
+}
+
+SDRAM_FUNC void recovery_editor(struct settings *s)
+{
+    struct crash_info c;
+    if (safety_last_crash(&c) && c.editor)
+        settings_editor_off(s, c.editor);
 }
 
 static const char *cause_text(int cause)
@@ -97,7 +107,8 @@ static void append_clock_off(char *text, unsigned size)
         lv_snprintf(text + n, size - n, T(MSG_SYS_CLOCK_OFF), settings_cpu_mhz[clock_off]);
 }
 
-void recovery_report(const struct rig *r, int started_safe)
+/* (once, in the start-up: not worth the fast memory) */
+SDRAM_FUNC void recovery_report(const struct rig *r, int started_safe)
 {
     char text[420], where[96], label[8];
     preset_label(r->index, label);
@@ -110,6 +121,16 @@ void recovery_report(const struct rig *r, int started_safe)
     struct crash_info c;
     if (!safety_last_crash(&c))
         return;
+    if (c.editor) {
+        struct catalog_item item;
+        int menu = (int)(c.editor >> 16 & 0xffu), index;
+        const int found = catalog_resolve(&r->cat, &menu, c.editor, &index) == RESOLVE_EXACT &&
+                          catalog_item(&r->cat, menu, index, &item) == 0;
+        lv_snprintf(text, sizeof text, T(MSG_SYS_EDITOR_CRASH), found ? item.name : "?", cause_text(c.cause));
+        append_clock_off(text, sizeof text);
+        ui_problem(T(clock_off ? MSG_SYS_CLOCK_OFF_HEAD : MSG_SYS_RESTARTED_HEAD), text);
+        return;
+    }
     where_text(r, &c, where, sizeof where);
     if (started_safe) {
         lv_snprintf(text, sizeof text, T(MSG_SYS_SAFE_CRASH), where, cause_text(c.cause));

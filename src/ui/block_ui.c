@@ -6,6 +6,11 @@
  * (entries[]: struct wvui_entry, by the block's id; CMakeLists.txt's WAVEOD_EDITORS). One built for more of the
  * table than this firmware has is not run (editors.h's editor_runs): its block is edited with its rows.
  *
+ * And the one a block's module carries (sdk/wvui_image.h), which goes before the firmware's own for that block. Its code
+ * is copied to a place of its own in the SDRAM (engine/pools.h EDITOR_CODE) when its screen is built, so nothing of it
+ * reads the flash, and stays there until another editor is built. While it runs safety_editor says whose it is: a crash
+ * in it turns that editor off and leaves the preset alone (app/recovery.c).
+ *
  * The screen: the top bar with the editor's title and the scene, the editor's area, the dock. An editor with
  * WVUI_PILLS is one more view of the edit screen: that screen's title and its line of pills (widgets/edit_bar.h)
  * stay on top, the editor's own pill lit (a tap = back to the rows; Spectrum = back to the rows with it), and the
@@ -28,8 +33,14 @@
 #include "engine/cabir.h"
 #include "engine/chain_status.h"
 #include "model/control.h"
+#include "engine/pools.h"
+#include "fw/bytes.h"
+#include "platform/cpu.h"
+#include "platform/safety.h"
 #include "platform/time.h"
 #include "sdk/wvfx.h"
+#include "sdk/wvui_image.h"
+#include "ui/editor_image.h"
 #include "ui/editors/editors.h"
 #include "ui/i18n.h"
 #include "ui/theme.h"
@@ -167,7 +178,10 @@ static const struct wvui_entry *const entries[] = { WVUI_ENTRIES(X) 0 };
 
 /* the editor of a block */
 struct found {
-    const struct wvui_editor *editor;
+    const struct wvui_editor *editor;           /* 0 = the module's: */
+    const struct editor_image *image;
+    uint32_t id;                                /* ... and its block */
+    uint32_t state_size;
     const char *pill, *hint;                    /* block_ui_info */
     int first, count;                           /* its parameters in the slot's (rig_param order) */
 };
@@ -196,6 +210,7 @@ static struct {
     uint32_t step_tint[DOCK_CELLS];
     int knob;                                   /* the card whose parameter was turned last */
     const struct wvui_editor *ed;               /* the editor built (its state kept), 0 = none */
+    uint32_t module, crc;                       /* it is the one in this block's module (0 = the firmware's), this one */
     void *state;
     int slot, first, count;                     /* its block, its parameters in the slot's */
     uint32_t loads;                             /* rig->loads when it was built: another preset's slot is another block */
@@ -215,27 +230,99 @@ static int selected_slot(const struct ui_ctx *ui)
     return ui->sel < ui->topo.count ? ui->topo.node[ui->sel].slot : -1;
 }
 
+#ifndef WAVEOD_HOST
+/* the editor in the module of `item`, 0 = none that runs here. Asked at every refresh: the last answer is kept (the
+   library's own CRC says when another one is in the flash) */
+static const struct editor_image *module_editor(const struct ui_ctx *ui, const struct catalog_item *item)
+{
+    static struct {
+        const uint8_t *elf;
+        uint32_t id, library;
+        int there;
+        struct editor_image image;
+    } last SDRAM_BSS;
+    const struct library *l = &ui->rig->cat.wvl;
+    const uint32_t library = l->base ? rd32(l->base + 0x10) : 0;
+    if (!item->engine.elf || item->block || !WVFX_IS_ID(item->id) || settings_editor_is_off(ui->settings, item->id))
+        return 0;
+    if (item->engine.elf != last.elf || item->id != last.id || library != last.library) {
+        last.elf = item->engine.elf;
+        last.id = item->id;
+        last.library = library;
+        last.there = editor_image_find(item->engine.elf, item->engine.elf_size, item->id, table.size, &last.image);
+    }
+    return last.there ? &last.image : 0;
+}
+
+/* its code where it runs: the editor there, 0 = the image is damaged */
+static const struct wvui_editor *code_in_place(const struct editor_image *im)
+{
+    _Static_assert(EDITOR_CODE_SIZE == WVUI_IMAGE_MAX, "the room there is and what a module may bring");
+    if (editor_image_load(im, (uint8_t *)EDITOR_CODE, EDITOR_CODE) != 0)
+        return 0;
+    cpu_code_written((const void *)EDITOR_CODE, im->size);
+    return (const struct wvui_editor *)(EDITOR_CODE + im->editor);
+}
+#else
+/* (the simulator runs no module: their code is the pedal's) */
+static const struct editor_image *module_editor(const struct ui_ctx *ui, const struct catalog_item *item)
+{
+    (void)ui;
+    (void)item;
+    return 0;
+}
+
+static const struct wvui_editor *code_in_place(const struct editor_image *im)
+{
+    (void)im;
+    return 0;
+}
+#endif
+
+/* a call into the editor built, which may be a module's code */
+#define RUN(call) do { \
+        const uint32_t was_ = safety_editor; \
+        safety_editor = s.module; \
+        call; \
+        safety_editor = was_; \
+    } while (0)
+
 static int find(const struct ui_ctx *ui, int slot, struct found *out)
 {
     struct catalog_item item;
     if (slot < 0)
         return 0;
+    const int known = rig_slot_item(ui->rig, slot, &item) == 0;
+    const struct editor_image *im = known ? module_editor(ui, &item) : 0;
+    if (im) {
+        *out = (struct found){ .image = im, .id = item.id, .state_size = im->state_size, .pill = im->name,
+                               .count = item.nparams };
+        return 1;
+    }
     for (unsigned i = 0; i < sizeof editors / sizeof editors[0]; i++) {
         int k = editors[i].first(ui->rig, slot);
         if (k >= 0 && editor_runs(editors[i].editor, table.size)) {
-            *out = (struct found){ editors[i].editor, T(editors[i].pill), editors[i].hint ? T(editors[i].hint) : 0, k,
-                                   editors[i].count };
+            *out = (struct found){ .editor = editors[i].editor, .state_size = editors[i].editor->state_size,
+                                   .pill = T(editors[i].pill), .hint = editors[i].hint ? T(editors[i].hint) : 0,
+                                   .first = k, .count = editors[i].count };
             return 1;
         }
     }
-    if (!entries[0] || rig_slot_item(ui->rig, slot, &item) != 0)
+    if (!entries[0] || !known)
         return 0;
     for (int i = 0; entries[i]; i++)
         if (entries[i]->id == item.id && editor_runs(entries[i]->editor, table.size)) {
-            *out = (struct found){ entries[i]->editor, entries[i]->name, 0, 0, item.nparams };
+            *out = (struct found){ .editor = entries[i]->editor, .state_size = entries[i]->editor->state_size,
+                                   .pill = entries[i]->name, .count = item.nparams };
             return 1;
         }
     return 0;
+}
+
+/* the editor built is this one: a module's by its block and its bytes (its code is a copy), the firmware's by itself */
+static int is_built(const struct found *f)
+{
+    return s.ed && (f->image ? s.module == f->id && s.crc == f->image->crc : !s.module && s.ed == f->editor);
 }
 
 int block_ui_info(const struct ui_ctx *ui, int slot, struct block_ui_info *out)
@@ -610,7 +697,7 @@ static void draw_cb(lv_event_t *e)
     lv_area_t a;
     lv_obj_get_coords(t->obj, &a);
     struct wvui_gfx g = { lv_event_get_layer(e), a.x1, a.y1 };
-    t->draw(s.state, &table, &g, lv_area_get_width(&a), lv_area_get_height(&a));
+    RUN(t->draw(s.state, &table, &g, lv_area_get_width(&a), lv_area_get_height(&a)));
 }
 
 static void t_on_draw(wvui_obj *box, wvui_draw_fn fn)
@@ -639,7 +726,7 @@ static void touched(struct ui_ctx *ui, const struct gesture *g)
         .dx = (int16_t)g->dx,
         .dy = (int16_t)g->dy,
     };
-    t->touch(s.state, &table, &w);
+    RUN(t->touch(s.state, &table, &w));
 }
 
 static void t_on_touch(wvui_obj *box, wvui_touch_fn fn, int tag)
@@ -889,22 +976,29 @@ static void enter(struct ui_ctx *ui)
     s.close = !find(ui, slot, &f);
     if (s.close)
         return;
-    if (f.editor != s.ed || slot != s.slot || ui->rig->loads != s.loads) {      /* another block: its own state */
-        void *state = lv_malloc(f.editor->state_size ? f.editor->state_size : 1);
+    if (!is_built(&f) || slot != s.slot || ui->rig->loads != s.loads) {         /* another block: its own state */
+        void *state = lv_malloc(f.state_size ? f.state_size : 1);
         if (!state) {
             s.close = 1;
             return;
         }
-        memset(state, 0, f.editor->state_size);
+        memset(state, 0, f.state_size);
         if (s.state)
             lv_free(s.state);
         s.state = state;
-        s.ed = f.editor;
-        s.slot = slot;
-        s.loads = ui->rig->loads;
-        if (s.made) {
+        if (s.made) {                           /* first: its things call the code that is about to go */
             lv_obj_clean(s.area);
             s.made = 0;
+            s.nthings = 0;
+        }
+        s.module = f.image ? f.id : 0;
+        s.crc = f.image ? f.image->crc : 0;
+        s.ed = f.image ? code_in_place(f.image) : f.editor;
+        s.slot = slot;
+        s.loads = ui->rig->loads;
+        if (!s.ed) {
+            s.close = 1;
+            return;
         }
     }
     s.first = f.first;
@@ -922,10 +1016,10 @@ static void enter(struct ui_ctx *ui)
         s.knob = 0;
         s.nthings = 0;
         s.made = 1;
-        s.ed->create(s.state, &table, WVUI_W, h);
+        RUN(s.ed->create(s.state, &table, WVUI_W, h));
     }
     if (opened && s.ed->open)
-        s.ed->open(s.state, &table, s.param);
+        RUN(s.ed->open(s.state, &table, s.param));
 }
 
 /* the editor built is the selected block's still */
@@ -933,7 +1027,7 @@ static int showing(const struct ui_ctx *ui)
 {
     struct found f;
     return s.ed && s.made && !s.close && selected_slot(ui) == s.slot && ui->rig->loads == s.loads &&
-           find(ui, s.slot, &f) && f.editor == s.ed && f.first == s.first;
+           find(ui, s.slot, &f) && is_built(&f) && f.first == s.first;
 }
 
 static void refresh(struct ui_ctx *ui)
@@ -946,7 +1040,7 @@ static void refresh(struct ui_ctx *ui)
         edit_bar_title(ui, s.slot);
         edit_bar_set(&s.bar, ui, s.slot, PILLS_Y, 0, 1, EDIT_BAR_OWN);
     }
-    s.ed->refresh(s.state, &table);
+    RUN(s.ed->refresh(s.state, &table));
     top_bar_scene();
 }
 
@@ -971,8 +1065,12 @@ static int input(struct ui_ctx *ui, const struct input_event *ev)
     }
     in.delta = ev->delta;
     in.fast = ev->fast;
-    if (known && s.ed->input(s.state, &table, &in))
-        return 1;
+    if (known) {
+        int used;
+        RUN(used = s.ed->input(s.state, &table, &in));
+        if (used)
+            return 1;
+    }
 
     /* what the editor left: the parameter on a knob's card, then the edit screen's buttons */
     if (knob >= 0 && s.bound[knob] >= 0) {
@@ -1022,7 +1120,7 @@ static void tick(struct ui_ctx *ui)
         return;
     s.live_at = now;
     if (showing(ui))
-        s.ed->live(s.state, &table);
+        RUN(s.ed->live(s.state, &table));
 }
 
 const struct screen screen_block = { create, enter, refresh, input, 0, tick };
