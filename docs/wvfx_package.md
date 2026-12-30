@@ -260,7 +260,7 @@ its output equals the module's bit for bit.** The packing tool checks that befor
 
 1. The descriptors of the two say the same: id, ABI, menu, flags, name, category and every parameter.
 2. Both play the same 65,536 frames, the module in the emulator (`tools/wvfx_emu.py`): defaults; from block 150 every
-   parameter at 70 % of its range; from block 350 the defaults again; bypassed from block 450 to 499.
+   parameter at 70 % of its range (a time tied to the tempo at 1/4); from block 350 the defaults again; bypassed from block 450 to 499.
 3. The outputs are compared as bytes. One different bit and there is no package.
 
 The input is a signal the tool generates, with notes, a rest and a loud passage, so that anyone can repeat the check
@@ -272,6 +272,38 @@ preview is honest: for that, the site runs the check itself.
 To get there the source is built without contraction of multiply and add (`-ffp-contract=off`) and with the firmware's
 own math functions. WebAssembly has no fused multiply-add, so `fmaf` is computed in double precision with its
 rounding corrected.
+
+The page's side of the interface is `src/sdk/wvfx_preview.c`; `tools/wvfx_preview.mjs` is a small program that uses it.
+
+## Making one
+
+```
+python tools/wvfx.py pack my_block.c             -> out/fx/my_block.wvfx
+python tools/wvfx.py check my_block.wvfx         read whole, and its preview played against its module again
+```
+
+`pack` builds the module and the preview from the source, compares them, and writes the package only when all of it is
+good. What the block does not say itself is in a file beside the source, `my_block.wvfx.json`:
+
+```json
+{
+  "uid": "your-name.my-block",
+  "release": "1.0.0",
+  "author": "Your Name",
+  "license": "MIT",
+  "description": { "en": "What it does, in a sentence or two." },
+  "editor": "editor/dist"
+}
+```
+
+- **The fields** are the manifest's (`uid`, `release`, `author`, `license`, `description`, `homepage`, `source`), and
+  `editor`: the folder with the editor's `editor.json` and its file, from where this file is. The editor kit's `dist`
+  is such a folder. Its block and number of parameters must be this one's.
+- **Options:** `--release 1.0.1` and `--editor DIR` in the place of the file's, `--info FILE` for another file,
+  `--no-preview` for a package without one, and `build`'s `--desc` and `-D`.
+- **It needs** what `build` does (the Arm toolchain), and for the preview zig (`WAVEOD_HOST_CC`), Node and Python's
+  `unicorn`.
+- **The same contents give the same bytes,** so two packages can be compared by their checksum.
 
 ## Playing a preview on a page
 
@@ -315,13 +347,20 @@ field, still read the pack.
 |---|---|
 | modules, and the Studio installing an `.elf` | in use |
 | `web` editors and the data folder's `editors/` | in use |
-| the preview | a trial outside the tree: 207 of the tree's effects built and played on a local page |
-| `tools/wvfx.py pack`, the `.wvfx.release` section | not built |
+| `tools/wvfx.py pack` and `check`, the `.wvfx.release` section, the preview | built |
+| reading and writing the file (`studio/waveod_studio/wvfxpkg.py`) | built; no screen of the Studio uses it yet |
+| a page that plays previews | a trial outside the tree, with 207 of the tree's effects |
 | the Studio opening a `.wvfx`, `uid` and release shown, clashes told | not built |
 | `package` in a `.wvpack` | not built |
 | the community's library taking and serving `.wvfx` | not built; to be agreed with who runs it |
 
-What the trial measured:
+What was measured:
+
+- **All the tree's effects** (`tools/check_pack.py`): 208 packed, each preview the module's output bit for bit over the
+  generated signal. The other two, Clone's engines, need a capture and have no preview. A package has 13 KB on
+  average and 67 KB at most.
+
+And in the trial page:
 
 - **Equality:** the 207 gave the module's output bit for bit, with the changes of the check above, in Node and in an
   `AudioWorklet` (Edge on Windows). Its input was a recorded guitar, not the generated signal.

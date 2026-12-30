@@ -75,6 +75,7 @@ class Runner:
         m.place(uc)
         desc, = struct.unpack('<I', uc.mem_read(BASE['ER_IROM'] + 12, 4))
         d = uc.mem_read(desc, 48)
+        self.abi, = struct.unpack_from('<I', d, 4)
         self.nparams = d[13]
         params, self.state_size, self.buffer_size, self.init, self.process, self.poll = struct.unpack_from('<6I', d, 24)
         self.defaults = []
@@ -125,7 +126,7 @@ class Runner:
         if os.environ.get('WVFX_DATA'):                     # the item's data (a Clone capture, an IR): env.data
             data, at = open(os.environ['WVFX_DATA'], 'rb').read(), 0x81E00000     # past ER_SROM and the buffer
             uc.mem_write(at, data)
-        uc.mem_write(self.env, struct.pack('<IfHBBII', 1, 44100.0, FRAMES, 0, 0, at, len(data)))
+        uc.mem_write(self.env, struct.pack('<IfHBBII', self.abi, 44100.0, FRAMES, 0, 0, at, len(data)))
         uc.mem_write(self.ret, b'\0' * 0x200)
         _, r = self.call(self.init, STATE, self.buffer, self.env, self.knobs)
         return r

@@ -1,0 +1,206 @@
+"""Effect packages (waveod_studio/wvfxpkg.py, docs/wvfx_package.md): written, read back, and refused in the ways a file
+from anyone can be wrong. With the toolchains there (Arm, zig cc, Node, unicorn), tools/wvfx.py pack too, and a preview
+that is not the module's."""
+import importlib.util, io, json, os, shutil, struct, subprocess, sys, tempfile, zipfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.dirname(HERE))
+from waveod_studio import wvfxpkg as W, wvlib  # noqa: E402
+import test_pack  # noqa: E402
+
+failed = 0
+def check(cond, what):
+    global failed
+    print('%s  %s' % ('ok  ' if cond else 'FAIL', what))
+    failed += not cond
+
+def refused(what, call, says):
+    try:
+        call()
+    except W.PackageError as e:
+        check(says in str(e), '%s: %s' % (what, e))
+    except Exception as e:                      # anything else would reach the user as a crash
+        check(False, '%s: %s: %s' % (what, type(e).__name__, e))
+    else:
+        check(False, '%s: taken' % what)
+
+# ---------------------------------------------------------------- a preview's file, made by hand
+def leb(n):
+    out = bytearray()
+    while True:
+        out.append(n & 0x7f | (0x80 if n > 0x7f else 0)); n >>= 7
+        if not n:
+            return bytes(out)
+def wasm(exports=W.PREVIEW_EXPORTS + ('memory',), memory=b'\x01\x01\x02', imports=False):
+    sec = lambda i, body: bytes([i]) + leb(len(body)) + body
+    b = b'\0asm\1\0\0\0'
+    if imports:
+        b += sec(2, b'\x01' + b'\x03env' + b'\x01f' + b'\0\0')
+    b += sec(5, b'\x01' + memory)
+    return b + sec(7, leb(len(exports)) + b''.join(
+        leb(len(n)) + n.encode() + (b'\x02\0' if n == 'memory' else b'\0\0') for n in exports))
+
+INFO = dict(uid='someone.my-effect', release='1.2.0', author='Someone', license='MIT',
+            description={'en': 'It plays.', 'pt-BR': 'Ele toca, com acentuação.'}, homepage='https://example.org/x')
+WEB = dict(kind='web', abi=1, name={'en': 'Steps', 'pt-BR': 'Passos'}, data='export default { abi: 1 }; // é'.encode())
+
+def values():
+    for v, good in (('a.b', 1), ('some-one.my-effect-2', 1), ('A.b', 0), ('a/b', 0), ('a', 0), ('a.b.c', 0), ('-a.b', 0),
+                    ('a.b\n', 0), ('a' * 40 + '.' + 'b' * 24, 0), (5, 0)):
+        check(W.is_uid(v) == bool(good), 'uid %r %s' % (v, 'taken' if good else 'refused'))
+    for v, good in (('module.elf', 1), ('editors/studio.js', 1), ('../x', 0), ('/x', 0), ('a//b', 0), ('a\\b', 0),
+                    ('.x', 0), ('C:/x', 0), ('x' * 101, 0), ('', 0)):
+        check(W.is_path(v) == bool(good), 'path %r %s' % (v[:20], 'taken' if good else 'refused'))
+    check(W.release_key('1.10.0') > W.release_key('1.9.9'), '1.10.0 is later than 1.9.9')
+    for field, v in (('release', '1.0'), ('release', '01.0.0'), ('release', '1.0.0-beta'), ('uid', None),
+                     ('author', 'x' * 81), ('description', {'pt-BR': 'x'}), ('description', 'x' * 601),
+                     ('homepage', 'http://x'), ('source', 'javascript:x'), ('license', 3)):
+        refused('%s = %r' % (field, str(v)[:20]), lambda: W.check_info(dict(INFO, **{field: v})), field)
+    refused('a feature nobody knows', lambda: W.check_info(dict(INFO, requires=['later'])), 'later')
+
+def previews():
+    W.check_preview(wasm()); check(True, 'a preview with the interface')
+    refused('with an import', lambda: W.check_preview(wasm(imports=True)), 'imports')
+    refused('without fx_block', lambda: W.check_preview(
+        wasm([e for e in W.PREVIEW_EXPORTS if e != 'fx_block'] + ['memory'])), 'fx_block')
+    refused('without its memory', lambda: W.check_preview(wasm(W.PREVIEW_EXPORTS)), 'memory')
+    refused('memory with no maximum', lambda: W.check_preview(wasm(memory=b'\0\1')), 'maximum')
+    refused('65 MB', lambda: W.check_preview(wasm(memory=b'\1\1' + leb(1040))), 'maximum')
+    refused('shared memory', lambda: W.check_preview(wasm(memory=b'\3\1\2')), 'shared')
+    refused('not WebAssembly', lambda: W.check_preview(b'\x7fELF'), 'WebAssembly')
+    whole, taken = wasm(), []
+    for n in range(8, len(whole)):
+        try:
+            W.check_preview(whole[:n])
+            taken.append(n)
+        except W.PackageError:
+            pass
+    check(not taken, 'cut short anywhere: refused')
+
+def packages(elf, tmp):
+    m, path = wvlib.describe(elf), os.path.join(tmp, 'x.wvfx')
+    pk = W.write(path, INFO, elf, [WEB], wasm())
+    check((pk.uid, pk.release, pk.module.id, pk.module.params) == (INFO['uid'], '1.2.0', m.id, m.params),
+          'written and read back')
+    check(pk.editors[0]['data'] == WEB['data'] and pk.preview == wasm()
+          and pk.manifest['description'] == INFO['description'], 'its editor, preview and texts')
+    check(W.origin(elf) is None and W.origin(pk.elf) == (INFO['uid'], '1.2.0'), 'the module says where it is from')
+    lib = wvlib.Library(); lib.add(pk.elf)
+    check(W.origin(wvlib.Library.parse(lib.pack()).modules[0].elf) == (INFO['uid'], '1.2.0'),
+          "... and does in the pedal's library")
+    check(W.with_origin(pk.elf, INFO['uid'], '1.2.0') == pk.elf, 'said once')
+    refused('another origin over it', lambda: W.with_origin(pk.elf, 'x.y', '1.0.0'), 'already')
+    first = open(path, 'rb').read()
+    W.write(path, INFO, elf, [WEB], wasm())
+    check(open(path, 'rb').read() == first, 'the same contents, the same bytes')
+    refused('a field nobody knows', lambda: W.write(path, dict(INFO, name='x'), elf), 'name')
+    refused('a bad preview', lambda: W.write(path, INFO, elf, [], b'no'), 'WebAssembly')
+    check(open(path, 'rb').read() == first and 'x.wvfx.tmp' not in os.listdir(tmp),
+          'an error leaves the old file as it was')
+    check(not W.write(os.path.join(tmp, 'y.wvfx'), INFO, elf).editors, 'a module alone')
+
+    with zipfile.ZipFile(path) as z:
+        files = {i.filename: z.read(i) for i in z.infolist()}
+    man = json.loads(files['manifest.json'])
+    def made(change=None, manifest=None, raw=None, method=zipfile.ZIP_DEFLATED):
+        f = dict(files, **(change or {}))
+        f['manifest.json'] = raw if raw is not None else json.dumps(dict(man, **(manifest or {}))).encode()
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, 'w', method) as z:
+            for n, d in f.items():
+                if d is not None:
+                    z.writestr(n, d)
+        return b.getvalue()
+    rd = lambda b: (lambda: W.read(io.BytesIO(b)))
+    check(rd(made(manifest=dict(later={'x': 1}), change={'notes/x.txt': b'?'}))().uid == INFO['uid'],
+          'unknown fields and members: passed over')
+    refused('not a zip', rd(b'nothing'), 'zip')
+    refused('a preset pack', rd(made(manifest=dict(format='waveod-preset-pack'))), 'not an effect package')
+    refused('a later version', rd(made(manifest=dict(version=2))), 'newer')
+    refused('version true', rd(made(manifest=dict(version=True))), 'version')
+    refused('a manifest that is a list', rd(made(raw=b'[]')), 'not an effect package')
+    refused('a manifest of brackets', rd(made(raw=b'[' * 60000)), 'does not read')
+    refused('no module', rd(made({'module.elf': None})), 'module.elf')
+    refused('a path out of the package', rd(made(manifest=dict(module='../module.elf'))), 'path')
+    refused('a module that is none', rd(made({'module.elf': b'\x7fELF'})), 'module')
+    refused('a module without its origin', rd(made({'module.elf': elf})), 'origin')
+    refused("another release than the module's", rd(made(manifest=dict(release='1.3.0'))), '1.2.0')
+    refused('an editor of no kind', rd(made(manifest=dict(editors=[dict(man['editors'][0], kind='exe')]))), 'kind')
+    refused('two web editors', rd(made(manifest=dict(editors=man['editors'] * 2))), 'two')
+    refused('an editor that is not text', rd(made({'editors/studio.js': b'\xff\xfe'})), 'UTF-8')
+    refused('a manifest too big', rd(made(raw=b' ' * (W.MAX_MANIFEST + 1))), 'KB')
+    refused('an editor too big', rd(made({'editors/studio.js': b' ' * (W.MAX_EDITOR + 1)})), 'KB')
+    refused('too many members', rd(made({'n%d' % i: b'' for i in range(70)})), 'members')
+    refused('another compression', rd(made(method=zipfile.ZIP_BZIP2)), 'plain')
+    refused('one name twice', rd(made({'MODULE.elf': b''})), 'twice')
+    pk = rd(made(manifest=dict(preview=dict(man['preview'], abi=2)), change={'preview/effect.wasm': b'later'}))()
+    check(pk.preview_abi == 2 and pk.module.id == m.id, 'a later preview: the rest is still good')
+    big = bytearray(made({'editors/studio.js': b' ' * (W.MAX_EDITOR + 1)}))
+    struct.pack_into('<I', big, big.rindex(b'editors/studio.js') - 46 + 24, 10)      # the directory's word on its size
+    refused('a size that lies', rd(bytes(big)), 'studio.js')
+    crashes = 0
+    for n in range(0, len(first), 7):           # a byte changed anywhere: read as it was, or refused
+        b = bytearray(first); b[n] ^= 0x55
+        try:
+            W.read(io.BytesIO(bytes(b)))
+        except W.PackageError:
+            pass
+        except Exception as e:
+            crashes += 1; print('     byte %d: %s %s' % (n, type(e).__name__, e))
+    check(not crashes, 'a byte changed anywhere: never a crash')
+    cut = 0
+    for n in range(0, len(first), 50):
+        try:
+            W.read(io.BytesIO(first[:n])); cut += 1
+        except W.PackageError:
+            pass
+    check(not cut, 'cut anywhere: refused')
+
+def tool(tmp):
+    if not (shutil.which('node') and importlib.util.find_spec('unicorn') and os.environ.get('WAVEOD_HOST_CC')):
+        print('     (no Node, unicorn or WAVEOD_HOST_CC: tools/wvfx.py pack not tried)')
+        return
+    os.mkdir(os.path.join(tmp, 'b'))
+    src, src2 = os.path.join(tmp, 'my_effect.c'), os.path.join(tmp, 'b', 'my_effect.c')
+    info, out = os.path.join(tmp, 'my_effect.wvfx.json'), os.path.join(tmp, 'my_effect.wvfx')
+    other, bad = os.path.join(tmp, 'other.wvfx'), os.path.join(tmp, 'bad.wvfx')
+    def run(*a):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'wvfx.py')] + list(a), capture_output=True,
+                           text=True, encoding='utf-8', errors='replace')
+        return r.returncode, r.stdout + r.stderr
+    run('new', 'My Effect', '--menu', 'DRV', '-o', src)
+    rc, said = run('pack', src, '-o', out)
+    check(rc and '"uid"' in said and not os.path.exists(out), 'pack without the info file: says what goes in it')
+    with open(info, 'w', encoding='utf-8') as f:
+        json.dump(INFO, f)
+    rc, said = run('pack', src, '-o', out, '--release', '2.0.0')
+    check(rc == 0 and W.read(out).release == '2.0.0' and 'bit for bit' in said, 'pack: a block of `new`, --release')
+    check(run('check', out)[0] == 0, 'check: the package')
+    # the block changed a little, and its preview put beside the first one's module
+    text, pk = open(src, encoding='utf-8').read(), W.read(out)
+    for what, a, b, says in (
+            ('a gain off by one part in ten million', 'x[0] = gain * l;', 'x[0] = gain * l * 1.0000001f;',
+             'does not sound as the module'),
+            ('another range', '-24.0f, 12.0f, 0.5f', '-24.0f, 13.0f, 0.5f', 'Level')):
+        assert a in text
+        with open(src2, 'w', encoding='utf-8') as f:
+            f.write(text.replace(a, b))
+        rc, said = run('pack', src2, '-o', other, '--info', info, '--release', '2.0.0')
+        check(rc == 0, 'pack: the block with %s' % what)
+        W.write(bad, dict(INFO, release='2.0.0'), pk.elf, [], W.read(other).preview)
+        rc, said = run('check', bad)
+        check(rc and says in said, 'check: a preview with %s is found: %s' % (what, said.strip().splitlines()[-1]))
+    rc, said = run('pack', src, '-o', out, '--no-preview')
+    check(rc == 0 and W.read(out).preview is None, 'pack --no-preview')
+
+values()
+previews()
+with tempfile.TemporaryDirectory() as tmp:
+    elf = test_pack.module_elf(tmp)
+    if elf is None:
+        print('     (no Arm toolchain: the packages were not tried)')
+    else:
+        packages(elf, tmp)
+        tool(tmp)
+print('%d failed' % failed)
+sys.exit(bool(failed))

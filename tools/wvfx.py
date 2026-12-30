@@ -5,6 +5,9 @@ library for the flash, and show what a library holds.
     python tools/wvfx.py lib OUT.bin A.elf [B.elf ...] [--as A.elf=0x570F0101:NAME]
     python tools/wvfx.py show LIB.bin
     python tools/wvfx.py new "My Block" [--menu DRV] [--category NAME] [--id N] [-o my_block.c]
+    python tools/wvfx.py pack my_block.c [-o out/fx/my_block.wvfx] [--info my_block.wvfx.json] [--release 1.0.1]
+                              [--editor DIR] [--no-preview] [--desc NAME] [-D NAME=VALUE]
+    python tools/wvfx.py check FILE.wvfx
 
 build: the block's source with src/sdk/wvfx_module.c (the header, -DWVFX_DESC=<file name>_block unless --desc)
 and src/sdk/wvfx_rt.c, by the Arm Toolchain for Embedded's clang (tools/wvbuild.py) for the Cortex-M7 with its FPU
@@ -23,8 +26,16 @@ come from the module's descriptor. --as packs a module under another id and name
 
 new: a block's source to start from (a level and a tone, its descriptor named after the file, an id from the name
 in 0x8000..0xFFFF, how to measure it on the pedal: docs/bench.md).
+
+pack: the block as an effect package (.wvfx, docs/wvfx_package.md): its module, its editor for the Studio when there is
+one, and its preview for a web page (tools/wvfx_preview.py: needs zig cc, Node and unicorn). The preview is played
+against the module and one different bit stops the package. What the block does not say itself (whose it is, which
+release) comes from a JSON file beside the source.
+
+check: a package someone made: read whole, and its preview played against its module again.
 """
 import argparse
+import json
 import os
 import struct
 import subprocess
@@ -32,7 +43,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'studio'))
-from waveod_studio import wvlib                                     # noqa: E402
+from waveod_studio import editors, wvfxpkg, wvlib                  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wvbuild                                                      # noqa: E402
 SDK = os.path.join(ROOT, 'src', 'sdk')
@@ -197,8 +208,13 @@ def convert(raw):
 
 
 def build(a):
+    out = a.o or os.path.join(ROOT, 'out', 'fx', os.path.splitext(os.path.basename(a.source))[0] + '.elf')
+    make(a, out)
+
+
+def make(a, out):
+    """the module of a.source (a.desc, a.define) at `out`: (its bytes, its WVFX_ABI)"""
     stem = os.path.splitext(os.path.basename(a.source))[0]
-    out = a.o or os.path.join(ROOT, 'out', 'fx', stem + '.elf')
     tmp = os.path.join(os.path.dirname(os.path.abspath(out)), 'build', stem)
     os.makedirs(tmp, exist_ok=True)
 
@@ -227,6 +243,121 @@ def build(a):
     if abi > 1:
         print('abi %d (more than %d parameters or knob words): needs a waveod of editor protocol %d or later' % (
             abi, wvlib.ABI_KNOBS[abi - 1], wvlib.ABI_PROTOCOL[abi]))
+    return data, abi
+
+
+# ---------------------------------------------------------------- a package
+
+INFO_EXAMPLE = '''{
+  "uid": "your-name.%s",
+  "release": "1.0.0",
+  "author": "Your Name",
+  "license": "MIT",
+  "description": { "en": "What it does, in a sentence or two." }
+}'''
+
+
+def editor_of(folder, m):
+    """the editor in `folder` (editor.json and its file: the editor kit's dist/) as wvfxpkg.write takes it"""
+    where = os.path.join(folder, editors.MANIFEST)
+    try:
+        with open(where, encoding='utf-8') as f:
+            e = editors.manifest(json.load(f))
+        with open(os.path.join(folder, e['entry']), 'rb') as f:
+            data = f.read()
+    except (OSError, ValueError) as x:
+        sys.exit('%s: %s' % (where, x))
+    if m.id not in e['blocks'] or e['params'] != len(m.params):
+        sys.exit('%s: the editor is for block %s with %d parameters; this one is %#010x with %d' % (
+            where, ', '.join('%#010x' % b for b in e['blocks']), e['params'], m.id, len(m.params)))
+    return dict(kind=e['kind'], abi=e['abi'], name=e['name'], data=data)
+
+
+def pack(a):
+    import wvfx_preview as pv
+    stem = os.path.splitext(os.path.basename(a.source))[0]
+    where = a.info or os.path.splitext(a.source)[0] + '.wvfx.json'
+    try:
+        with open(where, encoding='utf-8') as f:
+            info = json.load(f)
+        if not isinstance(info, dict):
+            raise ValueError('not an object')
+    except FileNotFoundError:
+        sys.exit('%s is not there. It says whose the effect is and which release, for example:\n%s' % (
+            where, INFO_EXAMPLE % stem.replace('_', '-').lower()))
+    except (OSError, ValueError) as e:
+        sys.exit('%s: %s' % (where, e))
+    folder = info.pop('editor', None)
+    if folder is not None:
+        if not isinstance(folder, str):
+            sys.exit('%s: editor: the folder with the editor\'s two files' % where)
+        folder = os.path.join(os.path.dirname(os.path.abspath(where)), folder)
+    folder = a.editor or folder
+    if a.release:
+        info['release'] = a.release
+    try:
+        wvfxpkg.check_info(info)                # before anything slow
+    except wvfxpkg.PackageError as e:
+        sys.exit('%s: %s' % (where, e))
+    out = a.o or os.path.join(ROOT, 'out', 'fx', stem + wvfxpkg.EXT)
+    work = os.path.join(os.path.dirname(os.path.abspath(out)), 'build', stem)
+    os.makedirs(work, exist_ok=True)
+    elf, abi = make(a, os.path.join(work, 'module.elf'))
+    m = wvlib.describe(elf)
+    eds = [editor_of(folder, m)] if folder else []
+    wasm = None
+    if a.no_preview:
+        print('no preview: not asked for')
+    elif m.menu in pv.DATA_MENUS:
+        print('no preview: a %s block plays its item\'s data, which a page does not have' % wvlib.MENU_TAGS[m.menu])
+    else:
+        try:
+            with open(pv.build(a.source, os.path.join(work, 'effect.wasm'), a.desc, a.define or [], abi), 'rb') as f:
+                wasm = f.read()
+            told(pv.check(elf, wasm))
+        except (pv.PreviewError, wvfxpkg.PackageError) as e:
+            sys.exit('%s\nno package was written (--no-preview makes one without it)' % e)
+    try:
+        wvfxpkg.write(out, info, elf, eds, wasm)
+    except (wvfxpkg.PackageError, OSError) as e:
+        sys.exit('%s: %s\nno package was written' % (out, e))
+    show_package(out)
+
+
+def told(got):
+    print('preview: the same as the module, bit for bit, over %.1f s of sound' % got['seconds'])
+    if got['level'] < -90:
+        print('  but both are silent there: does it need something the check does not give it?')
+
+
+def show_package(path):
+    try:
+        pk = wvfxpkg.read(path)
+    except wvfxpkg.PackageError as e:
+        sys.exit('%s: %s' % (path, e))
+    m = pk.module
+    print('%s: %d bytes, %s %s' % (path, os.path.getsize(path), pk.uid, pk.release))
+    print('  module   %s, %s (%#010x), %d parameters, abi %d, %d bytes' % (
+        m.name, wvlib.MENU_TAGS[m.menu], m.id, len(m.params), m.abi, len(pk.elf)))
+    for e in pk.editors:
+        print('  editor   %s, "%s", interface %d, %d bytes' % (e['kind'], e['name']['en'], e['abi'], len(e['data'])))
+    if pk.preview is not None:
+        print('  preview  interface %d, %d bytes' % (pk.preview_abi, len(pk.preview)))
+    return pk
+
+
+def check(a):
+    import wvfx_preview as pv
+    pk = show_package(a.package)
+    if pk.preview is None:
+        print('no preview to play')
+    elif pk.preview_abi != wvfxpkg.PREVIEW_ABI:
+        sys.exit('the preview is of interface %d; this tool knows %d' % (pk.preview_abi, wvfxpkg.PREVIEW_ABI))
+    else:
+        try:
+            told(pv.check(pk.elf, pk.preview))
+        except (pv.PreviewError, wvfxpkg.PackageError) as e:
+            sys.exit(str(e))
 
 
 # ---------------------------------------------------------------- a new block's source
@@ -410,8 +541,19 @@ def main():
     nw.add_argument('--id', type=lambda v: int(v, 0), help='the id\'s low 16 bits (default from the name, 0x8000..)')
     nw.add_argument('-o', help='the source file (default: the name as a C identifier, .c)')
     nw.add_argument('--force', action='store_true')
+    p = sub.add_parser('pack', help='an effect package (.wvfx)')
+    p.add_argument('source')
+    p.add_argument('-o')
+    p.add_argument('--info', help='the package\'s fields (default: the source\'s name, .wvfx.json)')
+    p.add_argument('--release', help='in the place of the file\'s')
+    p.add_argument('--editor', help='the folder with the editor\'s editor.json and file')
+    p.add_argument('--no-preview', action='store_true')
+    p.add_argument('--desc')
+    p.add_argument('-D', dest='define', action='append', help='a define for the block\'s source, NAME=VALUE')
+    c = sub.add_parser('check', help='read a package and play its preview against its module')
+    c.add_argument('package')
     a = ap.parse_args()
-    {'build': build, 'lib': lib, 'show': show, 'new': new}[a.cmd](a)
+    {'build': build, 'lib': lib, 'show': show, 'new': new, 'pack': pack, 'check': check}[a.cmd](a)
 
 
 if __name__ == '__main__':

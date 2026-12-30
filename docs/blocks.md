@@ -207,6 +207,9 @@ python tools/wvfx.py show out/wvlib.bin
   already on the pedal that it cannot read (another ABI, a damaged one) is listed with the reason and can be removed;
   its library entry is written back byte for byte when other modules change. waveod Studio 0.6.0 and earlier know ABI 1
   only and refuse the whole library when it holds another.
+- **To give to others:** `python tools/wvfx.py pack my_block.c` makes an effect package (`.wvfx`): the module, its editor
+  for the Studio and a preview that a web page can play ([wvfx_package.md](wvfx_package.md#making-one)). The Studio
+  does not open one yet, so for now the `.elf` is what is installed.
 - **Emulator only:** `WAVEOD_EMU_WVLIB=LIB.bin python -m waveod_studio --emu FW.bin` starts the emulated pedal
   with a library in its flash.
 
@@ -802,8 +805,8 @@ itself shows a `web`-only block's knobs.
      files; `npm run build` does it first);
   3. the pedal's editors the Studio carries (`lib/editors.ts`).
 
-  An editor travels with its module in an effect package, a `.wvfx` file ([wvfx_package.md](wvfx_package.md), a
-  draft: nothing writes or reads one yet).
+  An editor travels with its module in an effect package, a `.wvfx` file ([wvfx_package.md](wvfx_package.md)). The
+  Studio does not open one yet.
 - **The interface** (`studio/ui/editor-kit/template/src/kit/waveod-editor.d.ts`), version 1. The module's default
   export is `{ abi: 1, mount(target, host) }`; `host` mirrors the pedal's table:
 
