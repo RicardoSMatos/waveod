@@ -240,6 +240,9 @@ effects in each category: Stereo Util (VOL › Utility), Gate SC and Comp SC (DY
 input), Auto Swell (DYN › Swell). FX Loop, SND and RTN run on waveod's own block in place of the original's modules (same knobs, gains
 ramped, Return Phase added). See [docs/blocks.md](docs/blocks.md).
 
+**Write your own:** [the tutorial](docs/tutorial_effect.md) goes from an empty C file to a package (`.wvfx`) others can
+install.
+
 **Community effect library:** [wvlib.vercel.app](https://wvlib.vercel.app/) is where waveod users share the effect
 blocks they build with the SDK; a block downloaded there installs from waveod Studio's Effects tab like any other
 module.

@@ -174,6 +174,9 @@ back to the menu's first effect like the original's:
 
 ## Making a module
 
+Making your first one? [The tutorial](tutorial_effect.md) goes from an empty file to a package others can install. This
+section is the reference.
+
 ```
 python tools/wvfx.py build src/blocks/stereo_util.c           -> out/fx/stereo_util.elf
 python tools/wvfx.py lib out/wvlib.bin out/fx/a.elf out/fx/b.elf

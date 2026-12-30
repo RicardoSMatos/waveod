@@ -292,6 +292,8 @@ The page's side of the interface is `src/sdk/wvfx_preview.c`; `tools/wvfx_previe
 
 ## Making one
 
+[The tutorial](tutorial_effect.md) goes through it step by step, from the effect's source on.
+
 ```
 python tools/wvfx.py pack my_block.c             -> out/fx/my_block.wvfx
 python tools/wvfx.py check my_block.wvfx         read whole, and its preview played against its module again
