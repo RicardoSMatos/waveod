@@ -160,7 +160,7 @@ export interface PackItem {
   release?: string;
   old?: { name: string; uid: string; release: string } | null;
   /** its editor for the Studio, when the pack has one (webapp.Api._pack_editors) */
-  editor?: { abi: number; runs: boolean; here: boolean; keep: boolean; error: string } | null;
+  editor?: { kinds: Partial<Record<'web' | 'wvui', number>>; runs: boolean; here: boolean; keep: boolean; error: string } | null;
 }
 export type PackChoice = number | 'skip' | 'install' | 'replace' | 'keep' | 'editor';
 export interface PackPlan {
@@ -229,7 +229,7 @@ export interface FxPackage {
   author: string;
   license: string;
   description: Record<string, string>;
-  editor: { name: Record<string, string>; abi: number; runs: boolean } | null;
+  editor: { kinds: Partial<Record<'web' | 'wvui', number>>; runs: boolean } | null;      // kind: the version it is for
 }
 
 /** an effect of the community's library (wvlib's /api/effects, waveod_studio/wvstore.py) */

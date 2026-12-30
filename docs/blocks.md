@@ -119,6 +119,8 @@ other firmware and the module loader pass over: the block sounds the same, bit f
   variable outside its state, and is for this block's id. Up to 32 KB with its constants, and 64 KB of state.
 - **Running it:** when its screen opens, `ui/editor_image.c` checks the editor (bounds, CRC) and copies it from the flash
   to 32 KB of the SDRAM kept for that (`EDITOR_CODE`, `engine/pools.h`), one at a time.
+- **In waveod Studio:** `pack` also builds it as WebAssembly, and the Studio that installs the package shows the same
+  screen ("Editors for the Studio", below). The module by itself, an `.elf`, does not bring that to the Studio.
 - **While the library is written** there are no modules, so the screen goes back to the edit screen's rows; it opens
   again after that. (A library of one sector is written before the next refresh: the screen stays.)
 - **Two for the same block:** the module's is shown, not the firmware's.
@@ -218,7 +220,7 @@ python tools/wvfx.py show out/wvlib.bin
   already on the pedal that it cannot read (another ABI, a damaged one) is listed with the reason and can be removed;
   its library entry is written back byte for byte when other modules change. waveod Studio 0.6.0 and earlier know ABI 1
   only and refuse the whole library when it holds another.
-- **To give to others:** `python tools/wvfx.py pack my_block.c` makes an effect package (`.wvfx`): the module, its editor
+- **To give to others:** `python tools/wvfx.py pack my_block.c` makes an effect package (`.wvfx`): the module, its editors
   for the Studio and a preview that a web page can play ([wvfx_package.md](wvfx_package.md#making-one)). The Effects
   tab installs it, and asks before it takes the place of another author's block with the same id. waveod Studio 0.6.0
   and earlier take only the `.elf`.
@@ -575,8 +577,8 @@ editor: the edit screen then has a pill for it.
   parameters by their place in the block's own list. Colours are roles of the theme, positions are pixels of the
   editor's area.
 - **An editor and a firmware built at different times** (the top of `sdk/wvui.h`; `tests/test_wvui.c` holds it in
-  place). Every editor is built with the firmware today, so nothing of this is tried by a real one yet; it is the
-  part that cannot be put right once an editor comes in a module:
+  place). An editor in a module (above) can be older or newer than the firmware that runs it, so this part cannot
+  be put right later. The table has not grown since the first ones, so no real pair of different ages was tried yet:
   - The table only grows, at its end: thirty functions today, none taken out, none moved. An editor says how much
     of the table it was built for and a firmware with a shorter one does not run it (`ui/editors/editors.h`'s
     `editor_runs`, for the firmware's own list and the one from outside the tree alike): the block is then edited
@@ -727,10 +729,11 @@ editor: the edit screen then has a pill for it.
     there the trace is the real one, from a WAV on the input (`wav=`), with no `status:` bytes given to it.
 ### An editor from outside the tree
 
-The tutorial makes one, [step by step](tutorial_effect.md#11-draw-a-screen-on-the-pedal-optional).
+The tutorial makes one, [step by step](tutorial_effect.md#11-draw-a-screen-on-the-pedal-optional), and puts it in the
+block's module, which needs no build of the firmware ("A module with its own editor", above).
 
-For a block that is not in this repository (a module of your own): its editor's source is given to the firmware's
-and the simulator's build, and is linked into them. The module itself still comes from the library.
+The same source can also be given to the firmware's and the simulator's build, which link it in. The simulator is the
+reason to: it runs no module. The module itself still comes from the library.
 
 ```
 cmake --preset fw -DWAVEOD_EDITORS="C:/my/block/my_editor.c"
@@ -762,7 +765,7 @@ python tools/wvui_wasm.py studio                                       those the
   the module; what the page calls (`wv_start`, `wv_create`, `wv_refresh`, `wv_input`, `wv_draw`, `wv_touch` ...) is
   at the end of `wvui_wasm.c`. `--entry` builds a source written as an editor from outside the tree (its
   `WVUI_ENTRY`): the module then says its block's id and its pill's word itself.
-- **The page** (`studio/ui/src/lib/wvui.ts`) is the table: the editor's things and drawings go to a canvas in the
+- **The page** (`studio/ui/src/lib/wvui.ts`, and `wvuiPage.ts` for its canvas) is the table: the editor's things and drawings go to a canvas in the
   pedal's pixels scaled to the canvas's width (lines and letters drawn at that size, not a picture stretched), a
   colour's role is the Studio's theme's, a finger is the mouse (a drag from 4 pixels of the pedal's, 8 with a
   finger). The dock's three cards are the page's own (`components/BlockEditorPedal.svelte`): the wheel or a drag
@@ -819,9 +822,9 @@ itself shows a `web`-only block's knobs.
      files; `npm run build` does it first);
   3. the pedal's editors the Studio carries (`lib/editors.ts`).
 
-  An editor travels with its module in an effect package, a `.wvfx` file ([wvfx_package.md](wvfx_package.md)). The
-  Studio keeps it in the data folder under the package's `uid`, without the **Local** mark, and removes it with the
-  module. To work on an editor, use a folder of your own: it comes before a package's.
+  Editors of both kinds travel with their module in an effect package, a `.wvfx` file
+  ([wvfx_package.md](wvfx_package.md)). The Studio keeps them in the data folder under the package's `uid`, without the
+  **Local** mark, and removes them with the module. To work on an editor, use a folder of your own: it comes before a package's.
 - **The interface** (`studio/ui/editor-kit/template/src/kit/waveod-editor.d.ts`), version 1. The module's default
   export is `{ abi: 1, mount(target, host) }`; `host` mirrors the pedal's table:
 
@@ -844,7 +847,7 @@ itself shows a `web`-only block's knobs.
   `src/kit/block.svelte.ts` is a small reactive client for Svelte (`useBlock()`, `useStatus(size)`, a `drag`
   action); the contract itself needs none of it.
 
-**What an editor's code can do.** It may be anyone's, so it never runs in the Studio's page:
+**What a `web` editor's code can do.** It may be anyone's, so it never runs in the Studio's page:
 
 - **A frame of its own** (`lib/webeditor/frame.html`): sandboxed to scripts only, so its origin is its own and it
   reaches no page, no storage, no window; a policy in the frame's document allows no network. The code arrives
@@ -871,7 +874,23 @@ itself shows a `web`-only block's knobs.
   and DNS look-ups as ways out, which a policy does not always close. An editor can still send sets as fast as
   it likes; the Studio coalesces them like a knob held.
 
-**Pattern Tremolo's** is the first (`studio/ui/editors/pattern-tremolo`): the three rows of a sequencer over the
+**What a `wvui` editor's code can do.** The ones the Studio carries are its own and run in the page. One from a package
+or from the data folder may be anyone's:
+
+- **It reaches the table and nothing else.** WebAssembly has no way out but its imports, and those are the functions of
+  `wvui.h`: draw, read and set the block's parameters, ask its status. The page checks every number.
+- **It runs in a worker** (`lib/wvuiApart.ts`, `lib/wvui.worker.ts`), because it could still never return. The worker
+  keeps the editor's things and draws them, and sends pictures and what the editor asked for, put together so that a
+  flood of calls is one message. The page asks after it every second. After three questions with no answer, about four
+  seconds, it ends the worker and says so; the block has its knobs. An editor that hangs while it opens has eight.
+- **Why a worker and not a frame:** in the packaged Studio's window on Linux (Qt WebEngine) a frame in an endless loop
+  stops the page as well. In WebView2 it does not. A worker stopped neither.
+- **Measured** with `studio/tests/check_screens.py`, in a real window on Windows and on Linux: thirteen editors that do
+  harm (`tests/screens/hostile.c`) never kept the page waiting more than 22 ms
+  (81 ms with other checks running, where one that does none waited 60), and the seven that the Studio carries
+  draw the same in the worker as in the page. macOS was not measured, and there an editor from a package is not run.
+
+**Pattern Tremolo's** is the first `web` editor (`studio/ui/editors/pattern-tremolo`): the three rows of a sequencer over the
 block's other knobs.
 
 - **Steps:** a click on a number sets how many are played; the others stay, dimmed.
@@ -940,6 +959,7 @@ the rig, the screens' state, the tuner and the preset store's work buffers. The 
     could ask pywebview for, none giving the key or the Api) and the editors' folder (manifests that do not
     read, a file outside the folder, a file too big);
   - `studio/tests/check_editor_frame.py`: an editor written to do harm, in a real window (see above);
+  - `studio/tests/check_screens.py`: the pedal's editors in a worker, in a real window (see above);
   - `node tests/webframe.mjs`: the page's end of the port against any message;
   - `tools/check_pattern_tremolo_web.py`: Pattern Tremolo's JavaScript against the block's header, 418 sets of
     knobs at 1024 points each, the parameters' places and a status byte by byte;

@@ -443,6 +443,7 @@
   "studio.blocked.menu_push": "Pulsar MENU",
   "studio.blocked.unsupported": "Este Studio no ejecuta este editor.",
   "studio.blocked.failed": "El editor se detuvo: {error}",
+  "studio.blocked.hung": "El editor dejó de responder y el Studio lo cerró. El bloque conserva sus knobs.",
   "studio.blocked.view_title": "El editor del Studio, o el del propio pedal",
   "studio.blocked.view_studio": "Studio",
   "studio.blocked.view_pedal": "Pedal",

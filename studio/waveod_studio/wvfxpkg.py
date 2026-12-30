@@ -33,6 +33,14 @@ SCREEN = '.wvui'                                # in the module: its screen on t
 PREVIEW_ABI = 1
 PREVIEW_EXPORTS = ('fx_abi', 'fx_block', 'fx_desc', 'fx_io', 'fx_knobs', 'fx_start', 'fx_status', 'fx_status_at')
 PREVIEW_PAGES = 1024                            # 64 MB
+# the block's screen on the pedal built for the Studio (an editor of kind "wvui": tools/wvui_wasm.py, src/sdk/wvui_wasm.c)
+SCREEN_ABI = 1                                  # one more when the table of src/sdk/wvui.h gets a function
+SCREEN_CALLS = ('param', 'set', 'nudge', 'title', 'changed', 'dock', 'dock_param', 'dock_param_as', 'box', 'label',
+                'text', 'font', 'colour', 'place', 'show', 'ring', 'on_draw', 'on_touch', 'redraw', 'text_width',
+                'line_height', 'disc', 'line', 'curve', 'word', 'fill', 'columns', 'status', 'tempo')
+SCREEN_EXPORTS = ('wv_start', 'wv_id', 'wv_name', 'wv_flags', 'wv_create', 'wv_open', 'wv_refresh', 'wv_input', 'wv_live',
+                  'wv_draw', 'wv_touch')
+SCREEN_PAGES = 64                               # 4 MB
 UID = re.compile(r'[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*')
 RESERVED = re.compile(r'(con|prn|aux|nul|com[0-9]|lpt[0-9])\.')      # not a folder's name on Windows (editors/<uid>/)
 RELEASE = re.compile(r'(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})')
@@ -163,7 +171,7 @@ def without_screen(elf):
     return bytes(out)
 
 
-# ---------------------------------------------------------------- a preview's file
+# ---------------------------------------------------------------- the WebAssembly files
 
 def _leb(b, at):
     v = shift = 0
@@ -178,49 +186,93 @@ def _leb(b, at):
             raise ValueError('a number too long')
 
 
-def check_preview(b):
-    """PackageError unless `b` is a WebAssembly module a page may start: no imports, the exports of the interface, a
-    memory of its own with a maximum. It is not compiled here."""
+def _wasm(b, what):
+    """a WebAssembly module read, not compiled: imports [(module, name, kind)], exports {name: kind}, memories
+    [(flags, most pages or None)]. kind: 0 a function, 2 a memory. PackageError when it does not read."""
     try:
         if b[:8] != b'\0asm\1\0\0\0':
-            raise PackageError('the preview is not a WebAssembly module')
-        exports, memories, at = {}, [], 8
+            raise PackageError('%s is not a WebAssembly module' % what)
+        imports, exports, memories, at = [], {}, [], 8
+
+        def text(at):
+            n, at = _leb(b, at)
+            if at + n > len(b):
+                raise ValueError('a name cut short')
+            return b[at:at + n].decode('utf-8'), at + n
+
+        def limits(at):
+            flags = b[at]
+            _, at = _leb(b, at + 1)
+            most = None
+            if flags & 1:
+                most, at = _leb(b, at)
+            return (flags, most), at
         while at < len(b):
             sec = b[at]
             size, at = _leb(b, at + 1)
             end = at + size
             if end > len(b):
-                raise PackageError('the preview is cut short')
-            if sec == 2 and _leb(b, at)[0]:
-                raise PackageError('the preview has imports')
+                raise PackageError('%s is cut short' % what)
+            if sec == 2:
+                n, at = _leb(b, at)
+                for _ in range(n):
+                    mod, at = text(at)
+                    name, at = text(at)
+                    kind = b[at]
+                    imports.append((mod, name, kind))
+                    if kind == 0:
+                        _, at = _leb(b, at + 1)
+                    elif kind in (1, 2):
+                        _, at = limits(at + (2 if kind == 1 else 1))
+                    else:                           # (a global; no later kind is one either check takes)
+                        at += 3
             if sec == 5:
                 n, at = _leb(b, at)
                 for _ in range(n):
-                    flags = b[at]
-                    _, at = _leb(b, at + 1)
-                    most = None
-                    if flags & 1:
-                        most, at = _leb(b, at)
-                    memories.append((flags, most))
+                    m, at = limits(at)
+                    memories.append(m)
             if sec == 7:
                 n, at = _leb(b, at)
                 for _ in range(n):
-                    ln, at = _leb(b, at)
-                    name, kind = b[at:at + ln].decode('utf-8'), b[at + ln]
-                    _, at = _leb(b, at + ln + 1)
-                    exports[name] = kind
+                    name, at = text(at)
+                    exports[name] = b[at]
+                    _, at = _leb(b, at + 1)
             at = end
     except (IndexError, ValueError) as e:
         if isinstance(e, PackageError):
             raise
-        raise PackageError('the preview does not read (%s)' % e) from None
-    missing = [n for n in PREVIEW_EXPORTS if exports.get(n) != 0] + ([] if exports.get('memory') == 2 else ['memory'])
+        raise PackageError('%s does not read (%s)' % (what, e)) from None
+    return imports, exports, memories
+
+
+def _gives(what, exports, memories, wanted, pages):
+    missing = [n for n in wanted if exports.get(n) != 0] + ([] if exports.get('memory') == 2 else ['memory'])
     if missing:
-        raise PackageError('the preview does not export %s' % ', '.join(missing))
+        raise PackageError('%s does not export %s' % (what, ', '.join(missing)))
     if len(memories) != 1 or memories[0][0] not in (0, 1):
-        raise PackageError('the preview needs one memory of its own, not shared')
-    if memories[0][1] is None or memories[0][1] > PREVIEW_PAGES:
-        raise PackageError('the preview\'s memory has no maximum of 64 MB or less')
+        raise PackageError('%s needs one memory of its own, not shared' % what)
+    if memories[0][1] is None or memories[0][1] > pages:
+        raise PackageError('%s: its memory has no maximum of %d MB or less' % (what, pages >> 4))
+
+
+def check_preview(b):
+    """PackageError unless `b` is a WebAssembly module a page may start: no imports, the exports of the interface, a
+    memory of its own with a maximum. It is not compiled here."""
+    imports, exports, memories = _wasm(b, 'the preview')
+    if imports:
+        raise PackageError('the preview has imports')
+    _gives('the preview', exports, memories, PREVIEW_EXPORTS, PREVIEW_PAGES)
+
+
+def check_screen(b):
+    """PackageError unless `b` is a block's screen the Studio may start: it calls the functions of src/sdk/wvui.h's
+    table and nothing else, gives what the Studio calls, and has a memory of its own with a maximum"""
+    imports, exports, memories = _wasm(b, 'the pedal editor')
+    other = ['%s.%s' % (mod, name) for mod, name, kind in imports if mod != 'wvui' or kind or name not in SCREEN_CALLS]
+    if other:
+        raise PackageError('the pedal editor calls what interface %d does not have: %s' % (
+            SCREEN_ABI, ', '.join(other[:5])))
+    _gives('the pedal editor', exports, memories, SCREEN_EXPORTS, SCREEN_PAGES)
 
 
 # ---------------------------------------------------------------- the manifest
@@ -376,6 +428,8 @@ def read(file):
                 e['data'].decode('utf-8')
             except UnicodeDecodeError:
                 raise PackageError('the web editor is not UTF-8 text') from None
+        elif e['abi'] <= SCREEN_ABI:                # (a later one is not this reader's to judge)
+            check_screen(e['data'])
     if pv and pv['abi'] == PREVIEW_ABI:             # (a later one is not this reader's to judge)
         check_preview(preview)
     return Package(manifest=man, uid=man['uid'], release=man['release'], module=m, elf=elf, editors=eds,

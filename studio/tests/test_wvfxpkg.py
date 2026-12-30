@@ -1,7 +1,7 @@
 """Effect packages (waveod_studio/wvfxpkg.py, docs/wvfx_package.md): written, read back, and refused in the ways a file
 from anyone can be wrong. With the toolchains there (Arm, zig cc, Node, unicorn), tools/wvfx.py pack too, and a preview
 that is not the module's."""
-import importlib.util, io, json, os, shutil, struct, subprocess, sys, tempfile, zipfile
+import importlib.util, io, json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -76,6 +76,35 @@ def previews():
         except W.PackageError:
             pass
     check(not taken, 'cut short anywhere: refused')
+
+def screens():
+    """the pedal's screen built for the Studio (an editor of kind "wvui")"""
+    S = test_pack.screen_wasm
+    W.check_screen(S()); check(True, 'a screen with the interface')
+    W.check_screen(S(calls=('param', 'box'))); check(True, '... that calls less of it')
+    refused('a call this interface does not have', lambda: W.check_screen(S(calls=W.SCREEN_CALLS + ('later',))), 'wvui.later')
+    refused('a call of another module', lambda: W.check_screen(S(mod='env')), 'env.param')
+    refused("a memory that is the page's", lambda: W.check_screen(S(calls=('param',), kind=2)), 'wvui.param')
+    refused('a global import', lambda: W.check_screen(S(calls=('param',), kind=3)), 'wvui.param')
+    refused('without wv_draw', lambda: W.check_screen(S(exports=[e for e in W.SCREEN_EXPORTS if e != 'wv_draw'])), 'wv_draw')
+    refused('memory with no maximum', lambda: W.check_screen(S(memory=b'\0\1')), 'maximum of 4 MB')
+    refused('5 MB', lambda: W.check_screen(S(memory=b'\1\1' + leb(80))), 'maximum of 4 MB')
+    refused('a preview in its place', lambda: W.check_screen(wasm()), 'export')
+    whole, taken = S(), []
+    for n in range(8, len(whole)):
+        try:
+            W.check_screen(whole[:n]); taken.append(n)
+        except W.PackageError:
+            pass
+    check(not taken, 'cut short anywhere: refused')
+    # the names are the table's: one more function there is another interface (SCREEN_ABI)
+    src = open(os.path.join(ROOT, 'src', 'sdk', 'wvui_wasm.c'), encoding='utf-8').read()
+    ts = open(os.path.join(ROOT, 'studio', 'ui', 'src', 'lib', 'wvui.ts'), encoding='utf-8').read()
+    ts = ts[ts.index('const TABLE = ['):]
+    check(tuple(re.findall(r'^PAGE\((\w+)\)', src, re.M)) == W.SCREEN_CALLS == tuple(re.findall(r"'(\w+)'", ts[:ts.index(']', 15)])),
+          "the calls: the pedal's table, the Studio's and the package reader's agree")
+    ed = open(os.path.join(ROOT, 'studio', 'ui', 'src', 'lib', 'editors.ts'), encoding='utf-8').read()
+    check('const SCREEN_ABI = %d;' % W.SCREEN_ABI in ed, '... and the version')
 
 def with_screen(elf, noted):
     """the module's screen on the pedal (src/sdk/wvui_image.h) is a section nothing else minds"""
@@ -158,6 +187,11 @@ def packages(elf, tmp):
     refused('a module that is none', rd(made({'module.elf': b'\x7fELF'})), 'module')
     refused('a module without its origin', rd(made({'module.elf': elf})), 'origin')
     refused("another release than the module's", rd(made(manifest=dict(release='1.3.0'))), '1.2.0')
+    both = W.read(io.BytesIO(W.build(INFO, elf, [WEB, dict(kind='wvui', abi=1, name={'en': 'Curve'}, data=test_pack.screen_wasm())])))
+    check([e['kind'] for e in both.editors] == ['web', 'wvui'], "the Studio's editor and the pedal's in one package")
+    refused("a pedal's screen that is none", lambda: W.build(INFO, elf, [dict(kind='wvui', abi=1, name={'en': 'C'}, data=b'no')]), 'WebAssembly')
+    check(W.read(io.BytesIO(W.build(INFO, elf, [dict(kind='wvui', abi=2, name={'en': 'C'}, data=b'later')]))).editors[0]['abi'] == 2,
+          'one of a later interface: not judged, the rest is good')
     refused('an editor of no kind', rd(made(manifest=dict(editors=[dict(man['editors'][0], kind='exe')]))), 'kind')
     refused('two web editors', rd(made(manifest=dict(editors=man['editors'] * 2))), 'two')
     refused('an editor that is not text', rd(made({'editors/studio.js': b'\xff\xfe'})), 'UTF-8')
@@ -225,9 +259,57 @@ def tool(tmp):
         check(rc and says in said, 'check: a preview with %s is found: %s' % (what, said.strip().splitlines()[-1]))
     rc, said = run('pack', src, '-o', out, '--no-preview')
     check(rc == 0 and W.read(out).preview is None, 'pack --no-preview')
+    everything(tmp, run)
+
+def everything(tmp, run):
+    """one command: the module with its screen, that screen for the Studio, the web editor built, the preview"""
+    ui = os.path.join(ROOT, 'studio', 'ui')
+    screen, info, out = (os.path.join(tmp, n) for n in ('screen.c', 'all.json', 'all.wvfx'))
+    text = '#include "ui/editors/pattern_tremolo_editor.c"\n%sconst struct wvui_entry WVUI_ENTRY = { %s, "Steps", &%s };\n'
+    block = os.path.join(ROOT, 'src', 'blocks', 'pattern_tremolo.c')
+    def pack(source, **more):
+        with open(screen, 'w', encoding='utf-8') as f:
+            f.write(source)
+        with open(info, 'w', encoding='utf-8') as f:
+            json.dump(dict(INFO, pedal_editor='screen.c', **more), f)
+        return run('pack', block, '-o', out, '--info', info)
+    good = text % ('', '0x57080007', 'pattern_tremolo_editor')
+    built = os.path.isfile(os.path.join(ui, 'node_modules', 'vite', 'bin', 'vite.js'))
+    rc, said = pack(good, **(dict(editor=os.path.join(ui, 'editors', 'pattern-tremolo')) if built else {}))
+    pk = W.read(out) if rc == 0 else None
+    check(pk and [e['kind'] for e in pk.editors] == ['web'] * built + ['wvui'] and pk.preview and
+          W.SCREEN in wvlib._elf_sections(pk.elf)[0], 'pack: everything in one command%s' % ('' if built else ' (no web editor: npm ci in studio/ui)'))
+    check(run('check', out)[0] == 0, 'check: the preview played, the screen opened')
+    was = open(out, 'rb').read()
+    rc, said = pack(text % ('', '0x57080008', 'pattern_tremolo_editor'))
+    check(rc and 'is for block' in said, "pack: another block's screen: %s" % said.strip().splitlines()[-1])
+    trap = ('static void bad(void *s, const struct wvui *ui) { (void)s; (void)ui; %s }\n'
+            'static const struct wvui_editor e = { WVUI_EDITOR, .state_size = 600, .create = create, .refresh = bad, .input = input };\n')
+    for what, body, says in (('stops', '__builtin_trap();', 'stops: '), ('never comes back', 'for (;;) __asm__ volatile("");', 'did not come back'),
+                             ('sets what is no number', 'ui->set(0, __builtin_nanf(""));', 'NaN')):
+        rc, said = pack(text % (trap % body, '0x57080007', 'e'))
+        check(rc and says in said and 'no package' in said, 'pack: a screen that %s: %s' % (what, said.strip().splitlines()[-2]))
+    project = os.path.join(tmp, 'project')
+    os.mkdir(project)
+    with open(os.path.join(project, 'package.json'), 'w') as f:
+        f.write('{ "scripts": { "build": "node -e \\"process.exit(3)\\"" } }')
+    rc, said = pack(good, editor='project')
+    check(rc and 'npm install' in said, 'pack: a project without its packages: %s' % said.strip().splitlines()[-1])
+    os.mkdir(os.path.join(project, 'node_modules'))
+    rc, said = pack(good, editor='project')
+    check(rc and 'was not built' in said, 'pack: a project that does not build: %s' % said.strip().splitlines()[-1])
+    with open(os.path.join(project, 'package.json'), 'w') as f:
+        f.write('{ "scripts": { "build": "node make.cjs" } }')
+    with open(os.path.join(project, 'make.cjs'), 'w') as f:
+        f.write("const fs = require('fs'); fs.mkdirSync('dist'); fs.writeFileSync('dist/editor.js', 'export default { abi: 1 }');"
+                "fs.writeFileSync('dist/editor.json', JSON.stringify({ 'waveod-editor': 1, kind: 'web', abi: 1, block: 0x57080007, params: 27, name: 'Mine' }));")
+    check(open(out, 'rb').read() == was, 'what failed left the package as it was')
+    rc, said = pack(good, editor='project')
+    check(rc == 0 and W.read(out).editors[0]['name'] == {'en': 'Mine'}, 'pack: a project built with its own `npm run build`')
 
 values()
 previews()
+screens()
 with tempfile.TemporaryDirectory() as tmp:
     elf = test_pack.module_elf(tmp)
     if elf is None:

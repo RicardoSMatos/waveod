@@ -892,12 +892,12 @@ class Api:
 
     @staticmethod
     def _editor_of(uid, release, block, params):
-        """a module's editor that came in its package, for a pack to take along (pack.export)"""
+        """a module's editors that came in its package, for a pack to take along (pack.export)"""
         return ED.packaged(os.path.join(LOG_DIR, 'editors'), uid, release, block, params)
 
     def _pack_editors(self, pk, items, choices):
         """the items of a plan with what becomes of each module's editor, `editor`: None (the pack has none for this
-        Studio), else dict(abi, runs (not on macOS), here (this computer has one of that uid), keep, error). It goes
+        Studio), else dict(kinds {kind: abi}, runs (not on macOS), here (this computer has one of that uid), keep, error). It goes
         with a module that is installed. For one the pedal has already, only when asked, and never over the one that
         is here: whoever made the pack need not be who made the effect."""
         errors = {m['id']: m.get('package_error') for m in pk.manifest['modules']}
@@ -905,15 +905,15 @@ class Api:
             if it['type'] != 'module':
                 continue
             p = pk.packages.get(it['src'])
-            web = self._web(p) if p else None
+            kinds = self._kinds(p) if p else {}
             it['editor'] = None
-            if web:
-                here = ED.state(os.path.join(LOG_DIR, 'editors'), p.uid) != 'free'
+            if kinds:
+                here = any(ED.state(os.path.join(LOG_DIR, 'editors'), p.uid, k) != 'free' for k in ED.KINDS)
                 keep = it['action'] in ('install', 'replace') or \
                     it['action'] == 'installed' and not here and choices.get(it['key']) == 'editor'
-                it['editor'] = dict(abi=web['abi'], runs=package_editors(), here=here, keep=keep and package_editors(), error='')
+                it['editor'] = dict(kinds=kinds, runs=package_editors(), here=here, keep=keep and package_editors(), error='')
             elif errors.get(it['src']):
-                it['editor'] = dict(abi=0, runs=False, here=False, keep=False, error=errors[it['src']])
+                it['editor'] = dict(kinds={}, runs=False, here=False, keep=False, error=errors[it['src']])
         return items
 
     def pack_plan(self, index, path, choices=None, fresh=False):
@@ -1296,18 +1296,17 @@ class Api:
         return pk.elf, pk
 
     def _package_view(self, pk):
-        """what a package says of itself, as the confirmation shows it. editor: {name {language: word}, abi, runs (not
-        on macOS)} of its editor for the Studio, or None"""
-        man, web = pk.manifest, self._web(pk)
+        """what a package says of itself, as the confirmation shows it. editor: {kinds {kind: abi}, runs (not on
+        macOS)} of its editors for the Studio, or None"""
+        man, kinds = pk.manifest, self._kinds(pk)
         d = man.get('description') or {}
         return dict(author=man.get('author', ''), license=man.get('license', ''),
                     description=d if isinstance(d, dict) else {'en': d},
-                    editor=dict(name=web['name'], abi=web['abi'], runs=package_editors()) if web else None)
+                    editor=dict(kinds=kinds, runs=package_editors()) if kinds else None)
 
     @staticmethod
-    def _web(pk):
-        # (one of the pedal's kind, "wvui", would run in the Studio's own page: left in the package)
-        return next((e for e in pk.editors if e['kind'] == 'web'), None)
+    def _kinds(pk):
+        return {e['kind']: e['abi'] for e in pk.editors}
 
     def _fate(self, m):
         """what installing module `m` does, against the library last read; '' when there is none"""
@@ -1328,18 +1327,18 @@ class Api:
         return dict(lib, notes=[n for n in (self._keep_editor(pk) for _, pk in files if pk) if n])
 
     def _keep_editor(self, pk):
-        """the editor of a package just installed, on this computer; the one an earlier release left goes when this
-        one has none. A text when it was not kept: the module is on the pedal all the same."""
-        root, web = os.path.join(LOG_DIR, 'editors'), self._web(pk)
+        """the editors of a package just installed, on this computer; one an earlier release left goes when this one
+        has none of its kind. A text when one was not kept: the module is on the pedal all the same."""
+        root, note = os.path.join(LOG_DIR, 'editors'), ''
+        info = {k: pk.manifest[k] for k in FXP.INFO if k in pk.manifest}
         try:
-            if web is None:
-                ED.remove(root, pk.uid)
-            elif package_editors() and not ED.install(root, pk.uid, pk.release, pk.module.id, len(pk.module.params), web,
-                                                      {k: pk.manifest[k] for k in FXP.INFO if k in pk.manifest}):
-                return tr('py.fx_editor_own', name=pk.module.name, folder=os.path.join(root, pk.uid))
+            ED.remove(root, pk.uid, [k for k in ED.KINDS if k not in self._kinds(pk)])
+            for e in pk.editors if package_editors() else ():
+                if not ED.install(root, pk.uid, pk.release, pk.module.id, len(pk.module.params), e, info):
+                    note = tr('py.fx_editor_own', name=pk.module.name, folder=ED.place(root, pk.uid, e['kind']))
         except (OSError, ED.EditorError) as e:
             return tr('py.fx_editor_lost', name=pk.module.name, error=str(e))
-        return ''
+        return note
 
     def _drop_editors(self, uids):
         """the editors packages left for modules that are not on the pedal any more"""

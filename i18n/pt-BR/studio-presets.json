@@ -443,6 +443,7 @@
   "studio.blocked.menu_push": "Apertar MENU",
   "studio.blocked.unsupported": "Este Studio não roda este editor.",
   "studio.blocked.failed": "O editor parou: {error}",
+  "studio.blocked.hung": "O editor parou de responder e o Studio o fechou. O bloco continua com os knobs.",
   "studio.blocked.view_title": "O editor do Studio, ou o do próprio pedal",
   "studio.blocked.view_studio": "Studio",
   "studio.blocked.view_pedal": "Pedal",

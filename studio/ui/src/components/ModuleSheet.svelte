@@ -9,7 +9,7 @@
   import { menuInfo } from '../lib/menus';
   import { effects, kb } from '../lib/fx.svelte';
   import { i18n, t } from '../lib/i18n.svelte';
-  import { HOST_ABI } from '../lib/webeditor/host';
+  import { runsOne } from '../lib/editors';
   import type { ModulePick } from '../lib/types';
 
   let { picks, title, hint, hintError = '', note = '', installLabel, onInstall, onCancel }: {
@@ -49,7 +49,7 @@
     if (text) out.push(text);
     const who = k.author && k.license ? t('fx.by_licence', { author: k.author, license: k.license }) : k.author || k.license;
     if (who) out.push(who);
-    if (k.editor) out.push(!k.editor.runs ? t('fx.editor_macos') : k.editor.abi > HOST_ABI ? t('fx.editor_newer') : t('fx.with_editor'));
+    if (k.editor) out.push(!k.editor.runs ? t('fx.editor_macos') : runsOne(k.editor.kinds) ? t('fx.with_editor') : t('fx.editor_newer'));
     return out;
   }
   function take(node: HTMLElement) {

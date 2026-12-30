@@ -5,6 +5,10 @@
  * canvas, in the pedal's pixels scaled to the canvas's width (lines and letters drawn at that size, not a picture
  * stretched); what the dock shows is handed to the page, which draws it its own way.
  *
+ * Nothing here is the page's: the same class runs in the page (lib/wvuiPage.ts: the editors the Studio carries) and in
+ * a worker of its own (lib/wvuiApart.ts: anyone else's, which may stop answering). An editor's code reaches what it
+ * imports, this table, and no more; how much it may ask for is bounded here.
+ *
  * The block as it runs (the table's `status`) is what the page last read from the pedal (Host.status; protocol 32):
  * the editor asks for it at every `live`, twenty times a second, as on the pedal, and the page answers with the
  * bytes it has. What is not here: what moves a parameter (a pedal, a scene) on the dock's cards.
@@ -29,8 +33,8 @@ export interface Host {
   /** what the block shows of itself as it runs, as last read from the pedal: up to `size` bytes are wanted; null =
    *  none (a block without one, no pedal, nothing read yet). Called at every `live` of an editor that draws it. */
   status(size: number): Uint8Array | null;
-  /** the block's colour and its dim one (CSS colours) */
-  block(): [string, string];
+  /** a colour of the theme by its role (sdk/wvui.h; 12 and 13: the block's two), as a canvas takes it */
+  colour(role: number): string;
   /** a finger came down on the editor, or left it: while it is there the page does not read the block again */
   held(on: boolean): void;
   /** the dock changed */
@@ -39,6 +43,25 @@ export interface Host {
   title(title: string, note: string | null): void;
   /** the editor stopped (its code trapped): the page goes back to the knobs */
   failed(why: string): void;
+  /** the canvas was drawn */
+  painted?(): void;
+}
+
+/** an editor on the page, wherever its code runs (PageEditor, ApartEditor) */
+export interface EditorView {
+  /** the editor's area, in the pedal's pixels */
+  readonly height: number;
+  /** something of the block changed (a parameter, the tempo) */
+  refresh(): void;
+  /** the theme's colours, or the block's, changed */
+  recolour(): void;
+  /** a knob of the dock, MENU or EFX turned by `delta` detents */
+  turn(control: Control, delta: number): void;
+  /** MENU or EFX pressed */
+  pressed(control: Control): void;
+  /** a parameter set from the dock */
+  set(i: number, value: number): void;
+  destroy(): void;
 }
 
 /** a card of the dock, as the editor asked for it */
@@ -69,9 +92,14 @@ const CENTER = -32768, KEEP = -32767;
 const LOOK_OPTIONS = 1;
 const OPTIONS_MAX = 5;
 const HOLD_MS = 400;            // the pedal's long press
-const SLOP_TOUCH = 8;           // the pedal's: pixels of its screen before a press is a drag
-const SLOP_MOUSE = 4;
+export const SLOP_TOUCH = 8;    // the pedal's: pixels of its screen before a press is a drag
+export const SLOP_MOUSE = 4;
 const LIVE_MS = 50;
+// what an editor may ask for: more than any has
+const THINGS_MAX = 512;
+const POINTS_MAX = 4096;        // of a curve, of columns
+const TEXT_MAX = 512;           // bytes
+const STATUS_MAX = 4096;
 
 /** the pedal's fonts (src/ui/fonts): the weight and size, the line's height and its baseline from the bottom */
 const FONTS = [
@@ -80,11 +108,13 @@ const FONTS = [
   { css: '500 16px', line: 18, base: 3 },
 ];
 const FAMILY = "'Barlow Semi Condensed', 'Segoe UI', sans-serif";
+/** the faces the letters are drawn in, for who loads them */
+export const FACES = FONTS.map((f) => `${f.css} ${FAMILY}`);
 const fontOf = (f: number) => FONTS[f] ?? FONTS[2];
 const RADIUS = [0, 8, 12];
 
 /** a colour's role -> the theme's variable (app.css has the pedal's roles) */
-const ROLES: Record<number, string> = {
+export const ROLES: Record<number, string> = {
   1: '--bg', 2: '--surface', 3: '--sunk', 4: '--raised', 5: '--primary', 6: '--second', 7: '--quiet', 8: '--accent',
   9: '--edge', 10: '--picked', 11: '--deep', 14: '--mid', 15: '--faint', 16: '--ok',
 };
@@ -113,6 +143,7 @@ interface Thing {
 interface Exports {
   memory: WebAssembly.Memory;
   wv_start(): number;
+  wv_id?(): number;
   wv_flags(): number;
   wv_create(w: number, h: number): void;
   wv_open(param: number): void;
@@ -135,25 +166,26 @@ export class Editor {
   private things: Thing[] = [];
   private cells: DockCell[] = [];
   private scale = 1;            // canvas pixels a pedal pixel
+  private sized = false;
   private gx = 0;               // the box being drawn, in the area
   private gy = 0;
-  private colours = new Map<string, string>();
+  private colours = new Map<number, string>();
   private stale = false;
   private dirty = false;
   private dead = false;
-  private live = 0;
-  private watch: ResizeObserver | null = null;
-  private press: { thing: number; x: number; y: number; dragging: boolean; held: boolean; timer: number; slop: number; id: number } | null = null;
+  private live: ReturnType<typeof setInterval> | undefined;
+  private press: { thing: number; x: number; y: number; dragging: boolean; held: boolean; timer: ReturnType<typeof setTimeout>; slop: number; id: number } | null = null;
 
-  private constructor(private canvas: HTMLCanvasElement, private host: Host, x: Exports) {
+  private constructor(private canvas: HTMLCanvasElement | OffscreenCanvas, private host: Host, x: Exports) {
     this.x = x;
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
     this.pills = (x.wv_flags() & FLAG_PILLS) !== 0;
     this.height = H - (this.pills ? PILLS_H : 0);
   }
 
-  /** the editor of a module, on a canvas; null = this Studio does not run it (an editor of a later table) */
-  static async load(bytes: BufferSource, canvas: HTMLCanvasElement, host: Host, param = -1): Promise<Editor | null> {
+  /** the editor of a module, on a canvas (its letters' faces loaded already); null = this Studio does not run it: an
+   *  editor of a later table, or of a block that is not one of `ids` */
+  static async load(bytes: BufferSource, canvas: HTMLCanvasElement | OffscreenCanvas, host: Host, ids: number[], param = -1): Promise<Editor | null> {
     let ed: Editor | null = null;
     const page: Record<string, (...a: number[]) => number | void> = {};
     for (const name of TABLE)
@@ -161,10 +193,12 @@ export class Editor {
         if (!ed) throw new Error(`wvui: ${name} before the editor is there`);
         return (ed as unknown as Record<string, (...a: number[]) => number | void>)[`t_${name}`](...a);
       };
-    await Promise.all(FONTS.map((f) => document.fonts.load(`${f.css} ${FAMILY}`)));
-    const { instance } = await WebAssembly.instantiate(bytes, { wvui: page });
-    const x = instance.exports as unknown as Exports;
-    if (!x.wv_start()) return null;
+    const module = await WebAssembly.compile(bytes);
+    if (WebAssembly.Module.imports(module).some((i) => i.module === 'wvui' && !(i.name in page))) return null;
+    const { exports } = await WebAssembly.instantiate(module, { wvui: page });
+    const x = exports as unknown as Exports;
+    const id = (x.wv_id?.() ?? 0) >>> 0;                  // (0: it does not say)
+    if ((id && !ids.some((b) => b >>> 0 === id)) || !x.wv_start()) return null;
     ed = new Editor(canvas, host, x);
     ed.start(param);
     return ed;
@@ -179,36 +213,19 @@ export class Editor {
       this.x.wv_refresh();
     });
     this.host.docked(this.cells.map((c) => ({ ...c })));
-    this.canvas.style.touchAction = 'none';
-    this.canvas.addEventListener('pointerdown', this.down);
-    this.canvas.addEventListener('pointermove', this.move);
-    this.canvas.addEventListener('pointerup', this.up);
-    this.canvas.addEventListener('pointercancel', this.up);
-    this.watch = new ResizeObserver(() => this.fit());
-    this.watch.observe(this.canvas);
-    this.fit();
-    this.live = window.setInterval(() => {
-      if (this.dead || !this.call(() => this.x.wv_live())) {
-        clearInterval(this.live);
-        this.live = 0;
-      } else if (this.dirty) {
-        this.paint();
-      }
+    this.live = setInterval(() => {
+      if (this.dead || !this.call(() => this.x.wv_live())) clearInterval(this.live);
+      else if (this.dirty) this.paint();
     }, LIVE_MS);
   }
 
   destroy() {
     this.dead = true;
-    if (this.live) clearInterval(this.live);
+    clearInterval(this.live);
     if (this.press) {
       clearTimeout(this.press.timer);
       this.host.held(false);
     }
-    this.watch?.disconnect();
-    this.canvas.removeEventListener('pointerdown', this.down);
-    this.canvas.removeEventListener('pointermove', this.move);
-    this.canvas.removeEventListener('pointerup', this.up);
-    this.canvas.removeEventListener('pointercancel', this.up);
   }
 
   /** something of the block changed (a parameter, the tempo, the theme): the editor shows it */
@@ -257,8 +274,9 @@ export class Editor {
   private text(at: number): string {
     if (!at) return '';
     const m = new Uint8Array(this.x.memory.buffer);
+    const most = Math.min(m.length, at + TEXT_MAX);
     let end = at;
-    while (m[end]) end++;
+    while (end < most && m[end]) end++;
     return new TextDecoder().decode(m.subarray(at, end));
   }
 
@@ -286,7 +304,7 @@ export class Editor {
   }
 
   t_set(i: number, value: number) {
-    if (!this.host.param(i)) return;
+    if (!this.host.param(i) || !Number.isFinite(value)) return;
     this.host.set(i, value);
     this.refresh();
   }
@@ -350,6 +368,7 @@ export class Editor {
   private add(t: Thing): number {
     const id = this.things.length;
     if (!this.things[t.parent]) throw new Error(`wvui: a thing on ${t.parent}, which is not one`);
+    if (id >= THINGS_MAX) throw new Error(`wvui: more than ${THINGS_MAX} things`);
     this.things.push(t);
     this.things[t.parent].kids.push(id);
     this.dirty = true;
@@ -451,7 +470,7 @@ export class Editor {
 
   t_status(out: number, size: number): number {
     if (size <= 0) return 0;
-    const s = this.host.status(size);
+    const s = this.host.status(Math.min(size, STATUS_MAX));
     if (!s || !s.length) return 0;
     const n = Math.min(size, s.length);
     new Uint8Array(this.x.memory.buffer, out, n).set(s.subarray(0, n));
@@ -494,6 +513,7 @@ export class Editor {
 
   t_curve(_g: number, x: number, y: number, n: number, width: number, w: number, colour: number) {
     if (n < 2) return;
+    if (n > POINTS_MAX) throw new Error(`wvui: a curve of ${n} points`);
     const c = this.ctx, ys = new Int16Array(this.x.memory.buffer.slice(y, y + 2 * n));
     c.strokeStyle = this.colour(colour);
     c.lineWidth = w;
@@ -517,6 +537,7 @@ export class Editor {
 
   /** a trace: one outline for the whole of it, so that columns side by side leave no seam between them */
   t_columns(_g: number, x: number, y: number, v: number, n: number, w: number, down: number, colour: number) {
+    if (n > POINTS_MAX) throw new Error(`wvui: ${n} columns`);
     const c = this.ctx, m = new Uint8Array(this.x.memory.buffer, v, n);
     const x0 = this.gx + x, y0 = this.gy + y, dir = down ? 1 : -1;
     c.fillStyle = this.colour(colour);
@@ -543,19 +564,8 @@ export class Editor {
     c >>>= 0;
     if (!(c & ROLE)) return `#${c.toString(16).padStart(6, '0')}`;
     const role = c & 0xffff;
-    if (role === 12 || role === 13) return this.css(this.host.block()[role - 12]);
-    return this.css(`var(${ROLES[role] ?? '--bg'})`);
-  }
-
-  /** a CSS colour the canvas takes: a variable's value */
-  private css(colour: string): string {
-    const m = /^var\((--[\w-]+)\)$/.exec(colour.trim());
-    if (!m) return colour;
-    let v = this.colours.get(m[1]);
-    if (v === undefined) {
-      v = getComputedStyle(this.canvas).getPropertyValue(m[1]).trim() || '#000';
-      this.colours.set(m[1], v);
-    }
+    let v = this.colours.get(role);
+    if (v === undefined) this.colours.set(role, (v = this.host.colour(role)));
     return v;
   }
 
@@ -594,17 +604,16 @@ export class Editor {
     c.restore();
   }
 
-  /** the canvas as large as the page shows it, in the screen's own pixels */
-  private fit() {
-    const cw = this.canvas.clientWidth;
-    if (!cw) return;
-    const k = (cw / W) * (window.devicePixelRatio || 1);
-    const w = Math.round(W * k), h = Math.round(this.height * k);
+  /** the canvas this many pixels wide, as the page shows it */
+  size(width: number) {
+    if (!(width >= 1)) return;
+    const w = Math.round(width), h = Math.round((this.height * width) / W);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
     }
     this.scale = w / W;
+    this.sized = true;
     this.paint();
   }
 
@@ -615,7 +624,7 @@ export class Editor {
 
   private paint() {
     this.dirty = false;
-    if (this.dead || !this.canvas.width) return;
+    if (this.dead || !this.sized) return;
     const c = this.ctx;
     this.colours.clear();
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -624,6 +633,7 @@ export class Editor {
     this.call(() => {
       for (const id of this.things[0].kids) this.paintThing(id, 0, 0, W, this.height);
     });
+    if (!this.dead) this.host.painted?.();
   }
 
   /** a label's text as it shows, and how wide: one line of its width is cut with dots */
@@ -690,11 +700,6 @@ export class Editor {
     return t.touch ? [id, x, y] : null;
   }
 
-  private at(e: PointerEvent): [number, number] {
-    const r = this.canvas.getBoundingClientRect(), k = r.width / W;
-    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
-  }
-
   private touch(kind: number, first: boolean, e: { x: number; y: number }) {
     const p = this.press;
     if (!p) return;
@@ -718,16 +723,14 @@ export class Editor {
     return [x, y];
   }
 
-  private down = (e: PointerEvent) => {
-    if (this.dead || this.press || e.button > 0) return;
-    const [x, y] = this.at(e);
+  /** a finger (`id`) down at (x, y) of the area: whether something there takes it */
+  down(id: number, x: number, y: number, slop: number): boolean {
+    if (this.dead || this.press) return false;
     const h = this.hit(0, 0, 0, W, this.height, x, y);
-    if (!h) return;
-    e.preventDefault();
-    this.canvas.setPointerCapture(e.pointerId);
+    if (!h) return false;
     const press = {
-      thing: h[0], x, y, dragging: false, held: false, id: e.pointerId, slop: e.pointerType === 'mouse' ? SLOP_MOUSE : SLOP_TOUCH,
-      timer: window.setTimeout(() => {
+      thing: h[0], x, y, dragging: false, held: false, id, slop,
+      timer: setTimeout(() => {
         if (this.press !== press || press.dragging) return;
         press.held = true;
         this.touch(HOLD, false, press);
@@ -735,31 +738,31 @@ export class Editor {
     };
     this.press = press;
     this.host.held(true);
-  };
+    return true;
+  }
 
-  private move = (e: PointerEvent) => {
-    const p = this.press, [x, y] = this.at(e);
-    if (!p) {
-      this.canvas.style.cursor = !this.dead && this.hit(0, 0, 0, W, this.height, x, y) ? 'pointer' : '';
-      return;
-    }
-    if (e.pointerId !== p.id) return;
+  /** ... moved: whether something takes one there */
+  move(id: number, x: number, y: number): boolean {
+    const p = this.press;
+    if (!p) return !this.dead && !!this.hit(0, 0, 0, W, this.height, x, y);
+    if (id !== p.id) return true;
     const first = !p.dragging;
-    if (first && (p.held || (Math.abs(x - p.x) <= p.slop && Math.abs(y - p.y) <= p.slop))) return;
+    if (first && (p.held || (Math.abs(x - p.x) <= p.slop && Math.abs(y - p.y) <= p.slop))) return true;
     p.dragging = true;
     this.touch(DRAG, first, { x, y });
-  };
+    return true;
+  }
 
-  private up = (e: PointerEvent) => {
+  /** ... lifted (`tap` false: taken away by the system) */
+  up(id: number, x: number, y: number, tap: boolean) {
     const p = this.press;
-    if (!p || e.pointerId !== p.id) return;
+    if (!p || id !== p.id) return;
     clearTimeout(p.timer);
-    const [x, y] = this.at(e);
     if (p.dragging) this.touch(DRAG_END, false, { x, y });
-    else if (!p.held && e.type === 'pointerup') this.touch(TAP, false, { x, y });
+    else if (!p.held && tap) this.touch(TAP, false, { x, y });
     this.press = null;
     this.host.held(false);
-  };
+  }
 }
 
 const fracOf = (p: HostParam) => (p.max > p.min ? Math.min(1, Math.max(0, (p.value - p.min) / (p.max - p.min))) : 0);

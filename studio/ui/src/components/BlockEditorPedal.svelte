@@ -1,6 +1,7 @@
 <!--
   A block's own editor as the pedal shows it, in the block editor's sheet (BlockEditor.svelte): the pedal's editor
-  code (a WebAssembly module, lib/editors.ts) drawn on a canvas by lib/wvui.ts, at the sheet's width. Under it the
+  code (a WebAssembly module, lib/editors.ts) drawn on a canvas by lib/wvui.ts, at the sheet's width: here in the
+  page when the Studio carries it (lib/wvuiPage.ts), in a worker when it is anyone's (lib/wvuiApart.ts). Under it the
   dock: the three cards the editor put on the pedal's knobs, turned here with the wheel or a drag; MENU's turn (the
   editor's next three, its next view) is the two arrows, its press the word between them. An editor that draws its
   block as it runs (Studio Comp's and Gate SC's traces) gets that from the pedal (lib/status.ts).
@@ -15,7 +16,9 @@
   import { menuInfo } from '../lib/menus';
   import { look } from '../lib/theme.svelte';
   import type { PedalEditor } from '../lib/editors';
-  import { Control, Editor, H, KNOBS, W, type DockCell, type Host } from '../lib/wvui';
+  import { Control, H, KNOBS, W, type DockCell, type EditorView } from '../lib/wvui';
+  import { PageEditor, type PageHost } from '../lib/wvuiPage';
+  import { ApartEditor, HUNG } from '../lib/wvuiApart';
   import { BlockStatusReader } from '../lib/status';
 
   let { editor, small = false, ontitle }: {
@@ -29,7 +32,7 @@
   const m = $derived(blk ? menuInfo(blk.menu) : null);
   const ready = $derived(!!blk && studio.params.length >= editor.params);
   let canvas = $state<HTMLCanvasElement>();
-  let ed = $state.raw<Editor | null>(null);
+  let ed = $state.raw<EditorView | null>(null);
   let cells = $state<DockCell[]>([]);
   let height = $state(H);
   let problem = $state('');
@@ -42,7 +45,8 @@
     return () => status.stop();
   });
 
-  const host: Host = {
+  const said = (why: string) => (why === HUNG ? t('blocked.hung') : t('blocked.failed', { error: why }));
+  const host: PageHost = {
     param,
     set: (i, v) => studio.setParam(i, v),
     tempo: () => studio.rig?.tempo ?? 120,
@@ -51,23 +55,25 @@
     held: (on) => (studio.dragging = on),
     docked: (c) => (cells = c),
     title: (word, note) => ontitle([word, note]),
-    failed: (why) => (problem = t('blocked.failed', { error: why })),
+    failed: (why) => (problem = said(why)),
   };
 
   // the editor, once the block's parameters are here and the canvas is
   $effect(() => {
     if (!ready || !canvas) return;
     const c = canvas;
-    let mine: Editor | null = null, gone = false;
+    let mine: EditorView | null = null, gone = false;
     editor.bytes()
-      .then((bytes) => Editor.load(bytes, c, host))
+      .then((bytes): Promise<EditorView | null> => (editor.apart ? ApartEditor : PageEditor).load(bytes, c, host, editor.ids))
       .then((e) => {
         if (gone) return e?.destroy();
         if (!e) return void (problem = t('blocked.unsupported'));
         mine = ed = e;
         height = e.height;
       })
-      .catch((e) => (problem = t('blocked.failed', { error: e instanceof Error ? e.message : String(e) })));
+      .catch((e) => {
+        if (!gone) problem = said(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       gone = true;
       mine?.destroy();
@@ -109,7 +115,7 @@
     const c = cells[drag.cell], dx = e.clientX - drag.x;
     const p = c?.kind === 'param' ? param(c.param) : null;
     if (p) {
-      ed.t_set(c.param, drag.from + ((p.max - p.min) * dx) / DRAG_PX);
+      ed.set(c.param, drag.from + ((p.max - p.min) * dx) / DRAG_PX);
     } else {                                             // the editor's own: a detent every few pixels
       const to = Math.trunc(dx / 14);
       ed.turn(drag.cell as Control, to - drag.turned);
@@ -123,7 +129,7 @@
   }
   function choose(c: DockCell, i: number) {
     const p = param(c.param);
-    if (ed && p && !c.dead) ed.t_set(c.param, p.min + i * (p.step > 0 ? p.step : 1));
+    if (ed && p && !c.dead) ed.set(c.param, p.min + i * (p.step > 0 ? p.step : 1));
   }
 
   /** MENU's turn, for the sheet's arrow keys */

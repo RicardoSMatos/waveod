@@ -8,6 +8,7 @@ The effect module comes from tools/wvfx.py (new + build: needs the Arm Toolchain
 module cases are left out.
 """
 import argparse
+import io
 import json
 import os
 import shutil
@@ -472,6 +473,34 @@ def test_web(tmp):
               'web import: the library cache is what was written')
 
 
+def screen_wasm(calls=None, exports=None, mod='wvui', memory=b'\x01\x01\x02', kind=0):
+    """a WebAssembly file with the imports and exports of a block's screen on the pedal built for the Studio, and no code"""
+    from waveod_studio import wvfxpkg as W
+    calls = W.SCREEN_CALLS if calls is None else calls
+    exports = W.SCREEN_EXPORTS if exports is None else exports
+    text = lambda s: bytes([len(s)]) + s.encode()                                   # noqa: E731
+
+    def sec(i, body):
+        n = len(body)
+        return bytes([i, n & 0x7f | 0x80, n >> 7]) + body
+    limits = {0: b'\0', 2: b'\1\1\1', 3: b'\x7f\0'}[kind]
+    return (b'\0asm\1\0\0\0' + sec(2, bytes([len(calls)]) + b''.join(text(mod) + text(c) + bytes([kind]) + limits for c in calls)) +
+            sec(5, b'\1' + memory) +
+            sec(7, bytes([len(exports) + 1]) + b''.join(text(e) + b'\0\0' for e in exports) + text('memory') + b'\2\0'))
+
+
+def giver_of(api, id_, preset, tmp):
+    """the kinds of editors a pack made by `api` takes for the module `id_`"""
+    from waveod_studio import wvfxpkg
+    src, out = api._pedal, os.path.join(tmp, 'kinds.wvpack')
+    src.clone[11], src.ir[3], src.ir[5] = ('Lead', nam_capture(1)), ('V30', ir_bytes(1)), ('Greenback', ir_bytes(2))
+    src.store[0] = preset
+    api._ask_path = lambda *a, **k: out
+    api.export_preset(0)
+    with zipfile.ZipFile(out) as z:
+        return [e['kind'] for e in wvfxpkg.read(io.BytesIO(z.read('modules/%08x.wvfx' % id_))).editors]
+
+
 def test_editors(tmp):
     """the modules' editors for the Studio: along in the pack (an effect package beside the .elf), and kept on the
     computer that imports it only with a module that is installed or when asked"""
@@ -562,7 +591,7 @@ def test_editors(tmp):
         return by(api.pack_plan(9, p, choices, True)['items'], key)
     api, kept = there(1)
     it = item(api, {})
-    check(it['action'] == 'skip' and it['editor'] == dict(abi=1, runs=True, here=False, keep=False, error=''),
+    check(it['action'] == 'skip' and it['editor'] == dict(kinds={'web': 1}, runs=True, here=False, keep=False, error=''),
           'plan: not installed, its editor stays in the pack')
     api.import_pack(9, path, {})
     check(not os.path.exists(kept), 'import without the module: no editor')
@@ -616,7 +645,8 @@ def test_editors(tmp):
 
     # ---- all the way: a .wvfx installed here, a pack given on, and given on again from there
     full = os.path.join(tmp, 'full.wvfx')
-    wvfxpkg.write(full, dict(info, homepage='https://example.org/fx'), elf, [editor])
+    screen = dict(kind='wvui', abi=1, name={'en': 'Curve'}, data=screen_wasm())
+    wvfxpkg.write(full, dict(info, homepage='https://example.org/fx'), elf, [editor, screen])
     first, kept1 = there(7)
     first.install_modules([full])
     packs = []
@@ -635,6 +665,12 @@ def test_editors(tmp):
         check(packs == [1, 1] and f.read() == js and
               [d['package'].get(k) for k in ('author', 'license', 'homepage')] == ['Me', 'MIT', 'https://example.org/fx'],
               'from a .wvfx, over two packs: the same editor, author and licence')
+    with open(os.path.join(kept2 + '.pedal', 'editor.wasm'), 'rb') as f:
+        check(f.read() == screen['data'], "... and the pedal's screen")
+    webapp.LOG_DIR = os.path.join(tmp, 'there9')
+    shutil.rmtree(kept2)
+    check(giver_of(second, mod.id, preset_bytes(mod.id, builtin_id, 0x57080999), tmp) == ['wvui'],
+          "a computer with the pedal's screen alone gives that one on")
 
     # a uid claimed for another block does not take that block's editor
     folder = os.path.join(tmp, 'claim')

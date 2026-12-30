@@ -192,7 +192,7 @@ def test_folder():
         for name, what in (('latin', 'code that is not UTF-8'), ('big', 'a file too big'), ('broken', 'a manifest that does not read'),
                            ('nofile', 'a missing file'), ('nomanifest', 'a folder without a manifest'), ('none', 'no such editor'),
                            ('..', 'the folder above'), ('../tremolo', 'a path'), ('tremolo/editor.js', 'a path into a folder'),
-                           ('C:\\Windows', 'a path elsewhere'), ('', 'an empty name'), (None, 'null'), (5, 'a number'), (['tremolo'], 'a list')):
+                           ('C:\\Windows', 'a path elsewhere'), ('', 'an empty name'), ('x' * 71, 'a name too long'), (None, 'null'), (5, 'a number'), (['tremolo'], 'a list')):
             refused(lambda: ED.read(root, name), ED.EditorError, 'refused: %s' % what)
 
         # the manifest names a file outside the folder: nothing outside is read

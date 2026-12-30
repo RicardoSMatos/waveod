@@ -443,6 +443,7 @@
   "studio.blocked.menu_push": "MENU drücken",
   "studio.blocked.unsupported": "Dieses Studio kann diesen Editor nicht ausführen.",
   "studio.blocked.failed": "Der Editor wurde angehalten: {error}",
+  "studio.blocked.hung": "Der Editor hat nicht mehr geantwortet, deshalb hat das Studio ihn geschlossen. Der Block hat weiterhin seine Regler.",
   "studio.blocked.view_title": "Der Editor des Studios oder der des Pedals",
   "studio.blocked.view_studio": "Studio",
   "studio.blocked.view_pedal": "Pedal",

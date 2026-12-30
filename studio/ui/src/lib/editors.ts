@@ -3,7 +3,8 @@
  * kinds, and a block may have both:
  *
  *   "wvui"   the pedal's editor (src/ui/editors, sdk/wvui.h) built as a WebAssembly module (python
- *            tools/wvui_wasm.py studio) and run by lib/wvui.ts: the pedal's screen, in the Studio
+ *            tools/wvui_wasm.py studio, or tools/wvfx.py pack) and run by lib/wvui.ts: the pedal's screen, in the
+ *            Studio. The ones the Studio carries run in its page, any other in a worker (lib/wvuiApart.ts)
  *   "web"    a page's code made for the Studio (editor-kit/), run in a frame of its own by lib/webeditor/host.ts
  *
  * A block has an editor by its id and its number of parameters, as on the pedal (src/ui/block_ui.c). Where they come
@@ -39,7 +40,12 @@ interface Common {
   /** the package it came in */
   uid?: string;
 }
-export interface PedalEditor extends Common { kind: 'wvui'; bytes(): Promise<ArrayBuffer> }
+export interface PedalEditor extends Common {
+  kind: 'wvui';
+  /** not one of the Studio's own: it runs apart from the page */
+  apart: boolean;
+  bytes(): Promise<ArrayBuffer>;
+}
 export interface WebEditor extends Common { kind: 'web'; abi: number; code(): Promise<string> }
 export type OwnEditor = PedalEditor | WebEditor;
 /** a block's editors: the Studio's own view and the pedal's */
@@ -62,6 +68,11 @@ export type EditorFile = { kind: 'web'; text: string } | { kind: 'wvui'; data: s
 
 const id = (menu: number, n: number) => (0x57000000 | (menu << 16) | n) >>> 0;     // src/sdk/wvfx.h WVFX_ID
 const DYN = 0, FX = 1, EQ = 7, MOD = 8, DLY = 9, RVB = 10;
+/** the version of the pedal's table lib/wvui.ts has (waveod_studio/wvfxpkg.py SCREEN_ABI) */
+const SCREEN_ABI = 1;
+/** whether this Studio runs one of a package's editors: `kinds` is {kind: the version it was made for} */
+export const runsOne = (kinds: Partial<Record<'web' | 'wvui', number>>) =>
+  (kinds.web ?? Infinity) <= HOST_ABI || (kinds.wvui ?? Infinity) <= SCREEN_ABI;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** kept: the same bytes for every block of its kind (a failed read is tried again) */
@@ -81,7 +92,7 @@ async function got(url: string): Promise<Response> {
   return r;
 }
 const carried = (ids: number[], params: number, name: MsgKey, url: string): PedalEditor =>
-  ({ kind: 'wvui', ids, params, name, local: false, bytes: once(async () => (await got(url)).arrayBuffer()) });
+  ({ kind: 'wvui', ids, params, name, local: false, apart: false, bytes: once(async () => (await got(url)).arrayBuffer()) });
 
 const PEDAL: PedalEditor[] = [
   carried([id(DLY, 1)], 10, 'blocked.echoes', delay),
@@ -116,7 +127,11 @@ function fromInfo(m: EditorInfo, local: boolean, read: () => Promise<EditorFile>
     }) };
   }
   if (m.kind === 'wvui') {
-    return { ...common, kind: 'wvui', bytes: once(async () => {
+    if (m.abi > SCREEN_ABI) {
+      console.warn(`[block editor] ${m.dir}: made for the pedal's table ${m.abi}, this Studio has ${SCREEN_ABI}`);
+      return null;
+    }
+    return { ...common, kind: 'wvui', apart: true, bytes: once(async () => {
       const f = await read();
       if (f.kind !== 'wvui') throw new Error('not a wvui editor');
       const s = atob(f.data), b = new Uint8Array(s.length);

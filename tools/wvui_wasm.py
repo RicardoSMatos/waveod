@@ -15,7 +15,9 @@ WAVEOD_HOST_CC), which must know wasm32 and link it: zig cc does.
 show: what a module imports and exports, and its size.
 """
 import argparse
+import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -29,9 +31,11 @@ SRC = os.path.join(ROOT, 'src')
 SHIM = os.path.join(SRC, 'sdk', 'wvui_wasm.c')
 RT = os.path.join(SRC, 'sdk', 'wvfx_rt.c')
 LIBM = os.path.join(SRC, 'board', 'qme200', 'libm.c')
-LIBM_FLAGS = ['-fno-math-errno', '-fno-strict-aliasing']
+LIBM_FLAGS = ['-fno-math-errno', '-fno-strict-aliasing', '-Dfmaf=arm_fmaf']       # (sdk/wasm_fmaf.h)
 CFLAGS = ['--target=wasm32-freestanding', '-O2', '-g0', '-ffreestanding', '-fno-builtin', '-ffp-contract=off',
           '-nostdlib', '-Wall', '-Wextra', '-I' + SRC]
+RUNNER = os.path.join(ROOT, 'tools', 'wvui_screen.mjs')
+NODE_SECONDS = 20
 LDFLAGS = ['-Wl,--no-entry', '-Wl,--gc-sections', '-Wl,--strip-all', '-Wl,-z,stack-size=65536']
 
 # the editors waveod Studio carries: (source, the editor's name, the file in studio/ui/src/assets/editors)
@@ -48,13 +52,17 @@ CARRIED = [
 
 
 def run(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    except OSError as e:
+        sys.exit('%s: %s' % (cmd[0], e))
     if r.returncode:
         sys.exit('%s\n%s%s' % (' '.join(cmd), r.stdout, r.stderr))
     return r.stdout + r.stderr
 
 
-def build(source, out, editor=None, include=(), define=(), entry=False):
+def build(source, out, editor=None, include=(), define=(), entry=False, most=0):
+    """`most`: the most memory it may ask for, in bytes (0: what the page gives)"""
     editor = editor or os.path.splitext(os.path.basename(source))[0]
     extra = ['-I' + d for d in include] + ['-D' + d for d in define]
     which = '-DWVUI_WASM_EDITOR=' + editor
@@ -71,8 +79,33 @@ def build(source, out, editor=None, include=(), define=(), entry=False):
             if warn.strip():
                 sys.stderr.write(warn)
             objs.append(o)
-        run([cc, '-o', out] + CFLAGS + LDFLAGS + objs)
+        run([cc, '-o', out] + CFLAGS + LDFLAGS + (['-Wl,--max-memory=%d' % most] if most else []) + objs)
     return out
+
+
+def check(wasm, m):
+    """the editor of module `m` (wvlib.Module) opened in Node, its parameters at their defaults and at their ends, its
+    knobs turned and its boxes touched: how many things it has. ValueError when it is another block's or stops."""
+    node = shutil.which('node')
+    if not node:
+        raise ValueError('Node is needed to open the pedal editor (https://nodejs.org)')
+    given = [dict(value=p['default'], min=p['min'], max=p['max'], step=p['step']) for p in m.params]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'screen.wasm')
+        with open(path, 'wb') as f:
+            f.write(wasm)
+        try:
+            r = subprocess.run([node, RUNNER, path, json.dumps(given)], capture_output=True, text=True, encoding='utf-8',
+                               errors='replace', timeout=NODE_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise ValueError('the pedal editor did not come back in %d seconds' % NODE_SECONDS) from None
+    if r.returncode:
+        lines = [s.strip() for s in r.stderr.splitlines() if s.strip()]
+        raise ValueError('the pedal editor stops: %s' % next((s for s in lines if 'Error: ' in s), lines[0] if lines else '?'))
+    said = json.loads(r.stdout)
+    if said['id'] != m.id:
+        raise ValueError('the pedal editor is for block %#010x; this one is %#010x' % (said['id'], m.id))
+    return said['things']
 
 
 def leb(b, at):

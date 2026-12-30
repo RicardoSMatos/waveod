@@ -3,8 +3,7 @@
 You will write a small overdrive in C, hear it on your computer, try it on the pedal, and pack it into one file that
 others can install. It has four knobs (Drive, Tone, Level, Shape) and about 100 lines.
 
-You need to know a little C: functions, structs, pointers. You do not need to build the firmware,
-except for the last step, which is optional.
+You need to know a little C: functions, structs, pointers. You do not need to build the firmware.
 
 1. [Set up](#1-set-up)
 2. [Start the block](#2-start-the-block)
@@ -30,13 +29,13 @@ Linux.
 | this repository | the SDK and the tools | `git clone https://github.com/zxmarcos/waveod` |
 | Python 3.10 or later | the tools | [python.org](https://www.python.org) |
 | Arm Toolchain for Embedded 23.1.0 | building for the pedal | [its releases](https://github.com/arm/arm-toolchain/releases), the file `ATfE-23.1.0-...` for your system |
-| Zig | building the preview for web pages | [ziglang.org](https://ziglang.org/download/) (tried with 0.14.0-dev.1722) |
-| Node | playing that preview when it is checked | [nodejs.org](https://nodejs.org) (tried with 24) |
+| Zig | building the preview for web pages, and a screen (step 11) for the Studio | [ziglang.org](https://ziglang.org/download/) (tried with 0.14.0-dev.1722) |
+| Node | running those two when they are checked, and building an editor (step 10) | [nodejs.org](https://nodejs.org) (tried with 24) |
 | `unicorn` | an ARM emulator, to run your effect on the computer | `pip install unicorn` |
 | ffmpeg | converting sound files, in step 6 only | [ffmpeg.org](https://ffmpeg.org/download.html) |
 
-The first three are enough to build an effect. Zig and Node are only for the package's preview; `unicorn` is for that
-and for listening on the computer.
+The first three are enough to build an effect. Zig and Node are for the package (step 8); `unicorn` is for that and for
+listening on the computer.
 
 Unzip the toolchain and Zig anywhere, then tell the tools where they are.
 
@@ -331,8 +330,8 @@ version and its description first.
 
 An `.elf` from `build` does not say whose it is. So when the code has changed between the two, the Studio asks before
 one takes the other's place: the package over the `.elf` of step 7, or a new `.elf` over the package while you work on
-the next version. Choose **Install anyway**. An `.elf` put over the package also takes the package's editor (step 10)
-away.
+the next version. Choose **Install anyway**. An `.elf` put over the package also takes the package's editors (steps 10
+and 11) away from the Studio.
 
 waveod Studio 0.6.0 and earlier open only the `.elf`. For someone with one of those, send
 `out/fx/first_drive.elf` as well.
@@ -364,21 +363,21 @@ about a screen on the pedal itself.)
      "name": { "en": "Editor" } }
    ```
 
-3. In that folder, run `npm install` and then `npm run build`. The editor is now in its `dist` folder. As it comes, the
-   template shows every parameter as a slider or a list.
+3. In that folder, run `npm install`, once.
 4. Add the folder to `first_drive.wvfx.json`, with a comma after the line before it:
 
    ```json
-   "editor": "first-drive-editor/dist"
+   "editor": "first-drive-editor"
    ```
 
-5. Run `pack` again. It now lists one more line:
+5. Run `pack` again. It builds the editor too, and lists one more line:
 
    ```
      editor   web, "Editor", interface 1, 68771 bytes
    ```
 
-waveod Studio does not show editors that come in a package on macOS yet.
+As it comes, the template shows every parameter as a slider or a list. waveod Studio does not show editors that come in a
+package on macOS yet.
 
 The [template's README](../studio/ui/editor-kit/template/README.md) explains how to write the page and how to try it in
 the Studio before packing.
@@ -390,9 +389,8 @@ the Studio before packing.
 A block can also have a screen of its own on the pedal, opened from a button on the edit screen. It is written in C, like
 the effect.
 
-**This screen cannot travel in the `.wvfx` yet.** It is built into the firmware, so it shows only on a pedal that runs a
-firmware you built with it. Everyone else gets your effect with its knobs, as before. waveod Studio can show it too, and
-that is the quickest way to work on it.
+It travels in the `.wvfx`, inside the module, and waveod Studio shows the same screen. The pedal and the Studio must both
+be later than 0.6.0. On an older pedal your effect plays the same and has its knobs.
 
 ### Write it
 
@@ -420,7 +418,7 @@ struct my_ui {
     int16_t y[POINTS];
 };
 
-/* every text has a name: one written where it is used goes to the pedal's fast memory, which is almost full */
+/* the words on the screen, and the one on its button */
 static const char W_SOFT[] = "Soft";
 static const char W_HARD[] = "Hard";
 static const char W_PILL[] = "Curve";
@@ -514,9 +512,46 @@ const struct wvui_entry WVUI_ENTRY = { WVFX_ID(WVFX_DRV, 0xEC42), W_PILL, &edito
   if you change one, change the other.
 - The rules for variables are the block's: what changes lives in the state.
 
-### See it in the Studio
+### Pack it with the effect
 
-This needs the Zig of step 1 and a waveod Studio later than 0.6.0. Build the editor for the Studio:
+Add the file to `first_drive.wvfx.json`, with a comma after the line before it:
+
+```json
+"pedal_editor": "first_drive_editor.c"
+```
+
+Then run the same command as in step 8:
+
+```powershell
+python tools/wvfx.py pack ../my-effects/first_drive.c
+```
+
+```
+out/fx/build/first_drive/module.elf: 3356 bytes, ER_IROM 1124, ER_SROM 251, 14 relocations; First Drive (0x5703ec42, menu 3, 4 parameters, state 28, buffer 0)
+its own screen on the pedal ("Curve"): 1240 bytes, state 152; shown by a waveod of editor protocol 33 or later
+pedal editor: opens as WebAssembly, for waveod Studio
+preview: the same as the module, bit for bit, over 1.5 s of sound
+out/fx/first_drive.wvfx: 5781 bytes, your-name.first-drive 1.0.0
+  module   First Drive, DRV (0x5703ec42), 4 parameters, abi 1, 3508 bytes
+  editor   wvui, "Curve", interface 1, 4212 bytes
+  preview  interface 1, 2485 bytes
+```
+
+`pack` builds the screen twice from your file: for the pedal, into the module, and for the Studio. It then opens the
+Studio's once, turns its knobs and touches it, and writes no package if it stops.
+
+Install the package from the **Effects** tab, as in step 9, and select First Drive in the chain:
+
+- **On the pedal,** open the block's edit screen and tap **Curve**. EXIT goes back to the knobs.
+- **In the Studio,** the block's panel has a **Curve** button. The mouse is the finger. If you also made the editor of
+  step 10, a **Studio / Pedal** switch changes between the two.
+
+If your screen stops the pedal, it starts again, says whose screen failed and leaves that screen off. Correct it and
+install the package again: that turns it on.
+
+### Work on it without the pedal
+
+To see a change without writing to the pedal each time, build the screen alone into the Studio's folder for editors:
 
 ```powershell
 python tools/wvui_wasm.py build ../my-effects/first_drive_editor.c --entry -o "$env:APPDATA/waveodStudio/editors/first-drive/editor.wasm"
@@ -529,41 +564,7 @@ Beside that `editor.wasm`, save this as `editor.json`:
   "name": { "en": "Curve" } }
 ```
 
-Start the Studio again and select First Drive in the chain. Its panel has a **Curve** button, which opens the screen. The
-mouse is the finger. After a change, build it and start the Studio again.
-
-Use this folder only to try the screen. Do not name it in `first_drive.wvfx.json`: `pack` accepts it, but the Studio
-does not use a `wvui` editor that comes in a package.
-
-### Put it on the pedal
-
-Now you do build the firmware. You also need [CMake](https://cmake.org) 3.25 or later and
-[Ninja](https://ninja-build.org), both on the `PATH` (Visual Studio 2022 brings them), two Python packages and the
-graphics library:
-
-```powershell
-pip install unicorn numpy
-git submodule update --init third_party/lvgl
-```
-
-Then build the firmware with your editor in it, and make the update file:
-
-```powershell
-cmake --preset fw "-DWAVEOD_EDITORS=../my-effects/first_drive_editor.c"
-cmake --build --preset fw
-python tools/portfw.py blobs/QME-200_FW_USB_V1.2.2.bin out/my_waveod.bin
-```
-
-Keep the quotes: without them PowerShell cuts the first command in two. For more than one editor, separate the files
-with `;`.
-
-To install it, open **Pedal** in the Studio, make a backup, and under **Update the firmware** choose
-`out/my_waveod.bin`. The effect itself still comes from **Effects** (step 7 or 9). On the edit screen of First Drive, tap
-**Curve**. EXIT goes back to the knobs.
-
-- After a change to the editor, run the last two commands and install again.
-- CMake remembers the editor. To build without it, run `cmake --preset fw "-DWAVEOD_EDITORS="` first.
-- A waveod release installed later replaces your firmware, and the screen goes with it. The effect stays.
+Start the Studio again after each build. This folder comes before the package's screen, so delete it when you are done.
 
 [blocks.md](blocks.md#a-blocks-own-editor-srcsdkwvuih) describes the editors waveod has, which are good ones to read:
 `src/ui/editors/graphic_eq_editor.c` is a short one. An editor can also show the block as it runs, such as a meter:
@@ -579,7 +580,8 @@ see `status` and `live` there.
 | `undefined symbol: renamed_block` | The descriptor must be called like the file: `renamed.c` needs `renamed_block` |
 | `...clang.exe não encontrado: defina ATFE_ROOT` | The Arm toolchain was not found. Set `ATFE_ROOT` (step 1) |
 | `clang não encontrado: ... defina WAVEOD_HOST_CC` | The compiler for the preview was not found. Set `WAVEOD_HOST_CC` (step 1) |
-| `File not found:` ... `CMakePresets.json` | The quotes around `-DWAVEOD_EDITORS=...` are missing (step 11) |
+| `the editor in ... has no packages yet` | Run `npm install` in the editor's folder, once (step 10) |
+| `the pedal editor is for block ...` | The id in `WVUI_ENTRY` is not the block's (step 11) |
 | `No module named 'unicorn'` | `pip install unicorn`, or pack with `--no-preview` |
 | `first_drive.wvfx.json is not there` | Write that file (step 8). The message shows an example to copy |
 | `the preview does not sound as the module` | The two compilers did a sum differently. One cause: a `float` too large for the `int` it is converted to |

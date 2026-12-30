@@ -1,8 +1,8 @@
 # Effect packages (.wvfx)
 
 **Draft of version 1.** A `.wvfx` file carries one effect block and what comes with it: the module the pedal runs,
-its editor for waveod Studio, and a preview, the same effect built for a web page so that it can be tried without a
-pedal. Only the module is required.
+its editors for waveod Studio, and a preview, the same effect built for a web page so that it can be tried without a
+pedal. Only the module is required. One command, [`tools/wvfx.py pack`](#making-one), builds all of it.
 
 This page is for who writes effects and for who writes a program that reads them (waveod Studio, the community's
 library, another site). [What is built](#what-is-built) says how much of it exists, and
@@ -10,8 +10,9 @@ library, another site). [What is built](#what-is-built) says how much of it exis
 
 | Part | Runs on | Required |
 |---|---|---|
-| module (`module.elf`) | the pedal | yes |
-| editor (`editors/studio.js`) | the computer, in waveod Studio; it is never stored in the pedal | no |
+| module (`module.elf`), with the block's own screen in it when it has one | the pedal | yes |
+| that screen as WebAssembly (`editors/pedal.wasm`) | the computer, in waveod Studio | no |
+| editor made for the Studio (`editors/studio.js`) | the computer, in waveod Studio; it is never stored in the pedal | no |
 | preview (`preview/effect.wasm`) | a web page | no |
 
 ## The file
@@ -23,6 +24,7 @@ pattern-tremolo.wvfx
 ├─ manifest.json
 ├─ module.elf
 ├─ editors/studio.js
+├─ editors/pedal.wasm
 └─ preview/effect.wasm
 ```
 
@@ -60,7 +62,9 @@ UTF-8 JSON:
   "module": "module.elf",
   "editors": [
     { "kind": "web", "abi": 1, "entry": "editors/studio.js",
-      "name": { "en": "Steps", "pt-BR": "Passos" } }
+      "name": { "en": "Steps", "pt-BR": "Passos" } },
+    { "kind": "wvui", "abi": 1, "entry": "editors/pedal.wasm",
+      "name": { "en": "Steps" } }
   ],
   "preview": { "abi": 1, "entry": "preview/effect.wasm" }
 }
@@ -95,7 +99,7 @@ Each part changes on its own:
 |---|---|---|
 | the package, 1 | `version` | any reader |
 | the module's interface, 1 or 2 | the module (`WVFX_ABI`) | the firmware, and the Studio before it installs |
-| the editor's interface, 1 | `editors[].abi` | the Studio |
+| each editor's interface, 1 | `editors[].abi`, counted apart for each `kind` | the Studio |
 | the preview's interface, 1 | `preview.abi` | the page that plays it |
 
 A package may hold a module of either ABI. An editor for the Studio, or a preview, does not make a module ABI 2:
@@ -162,10 +166,11 @@ What `tools/wvfx.py build` makes ([blocks.md](blocks.md#making-a-module)), with 
 The module out of a package is an ordinary `.elf`, which any Studio that takes its ABI can install. A library that
 receives a `.wvfx` can keep serving that `.elf` to the Studios that do not know packages.
 
-An editor for the pedal's own screen, when a module can carry one, will be inside the module and not beside it,
-because the pedal is what runs it.
+The block's own screen on the pedal is inside the module and not beside it, because the pedal is what runs it
+([blocks.md](blocks.md#a-module-with-its-own-editor)). It needs a firmware of editor protocol 33; an older one plays
+the block and shows its knobs.
 
-## The editor
+## The editors
 
 An entry of `editors` has the fields of an `editor.json`
 ([blocks.md](blocks.md#editors-for-the-studio)), except the block and its number of parameters, which come from the
@@ -173,28 +178,45 @@ module:
 
 | Field | |
 |---|---|
-| `kind` | `web`: one ES module made with the editor kit. `wvui`: the pedal's own editor as WebAssembly |
+| `kind` | `web`: one ES module made with the editor kit. `wvui`: the block's own screen on the pedal, as WebAssembly |
 | `abi` | the version of the editor's interface |
 | `entry` | its path in the package |
 | `name` | the word on its button: a text, or one per language with `en` among them |
 
-- **Installed**, it goes to the Studio's data folder as `editors/<uid>/`, with an `editor.json` made from the entry
+- **Installed**, it goes to the Studio's data folder, as `editors/<uid>/` for `web` and `editors/<uid>.pedal/` for
+  `wvui`, with an `editor.json` made from the entry
   plus `block`, `params`, `uid` and `release`. The Studio of today finds an editor there already.
-  The `editor.json` also has the `crc` of `editor.js`, and in `package` the fields of the manifest that say whose it is
+  The `editor.json` also has the `crc` of the editor's file, and in `package` the fields of the manifest that say whose it is
   (author, licence, description), so that a preset pack can give the editor on with them. The Studio writes over that folder, or removes it, only while the
   file is still the one a package brought, and only for the same block. An editor somebody wrote or changed there stays, and the Studio says so.
 - **It goes with its module:** removing the module, installing over it one of another `uid` or of none, or a release
-  that has no editor removes it from this computer.
+  that has no editor of that kind removes it from this computer.
+- **A package with both** opens the `web` one, and the sheet's **Studio / Pedal** switch shows the other.
 - **It is offered** for a block with that id and number of parameters, unless the module in the pedal names another
   `uid`. The Studio knows the module's `uid` once it has read the pedal's library (the Effects tab does); before
   that, it offers the editor. An editor put in the data folder by hand comes first, then a package's, then the one the
   Studio carries for that block.
 - **On another computer** the block has its knobs. The Studio can say that an editor exists, by the `uid` in the
   module, and offer to get it.
-- **`web`** runs in the sandboxed frame. That frame was measured on Windows and Linux and not on macOS, so until it
-  is, a Studio on macOS does not run an editor that came in a package.
-- **`wvui`** runs in the Studio's own page today, where an endless loop would stop the Studio. Until it has a place of
-  its own, a reader ignores a `wvui` editor that came in a package.
+- **`web`** runs in a sandboxed frame, **`wvui`** in a worker that the page ends when it stops answering
+  ([blocks.md](blocks.md#editors-for-the-studio)). Both were measured on Windows and Linux and not on macOS, so until
+  they are, a Studio on macOS does not run an editor that came in a package.
+
+### The pedal's screen as WebAssembly
+
+It is the same C source as the screen in the module. `pack` builds both, so the author writes nothing for it. A reader
+checks the file before it runs any of it:
+
+- it imports functions of `wvui` only, by the names of `src/sdk/wvui.h`'s table, and nothing else;
+- it exports what the Studio calls (the end of `src/sdk/wvui_wasm.c`) and a memory of its own, which declares a maximum
+  of 4 MB or less.
+
+Once started, it must say the package's block id, or the Studio does not show it.
+
+`abi` is 1. It goes up when `wvui.h`'s table gets a function, because a Studio from before then does not have it.
+
+`check` says so when only one of the two has the screen: the module, or the package for the Studio. It cannot tell
+whether they are the same screen. The two are different builds, and nothing compares their drawings.
 
 ## The preview
 
@@ -299,8 +321,14 @@ python tools/wvfx.py pack my_block.c             -> out/fx/my_block.wvfx
 python tools/wvfx.py check my_block.wvfx         read whole, and its preview played against its module again
 ```
 
-`pack` builds the module and the preview from the source, compares them, and writes the package only when all of it is
-good. What the block does not say itself is in a file beside the source, `my_block.wvfx.json`:
+`pack` builds everything and writes the package only when all of it is good:
+
+1. the module, with the block's screen in it when it has one;
+2. the editor for the Studio, when it is given as a project (`npm run build`);
+3. the screen again, as WebAssembly, which it opens, turns and touches once;
+4. the preview, which it compares with the module.
+
+What the block does not say itself is in a file beside the source, `my_block.wvfx.json`:
 
 ```json
 {
@@ -309,17 +337,22 @@ good. What the block does not say itself is in a file beside the source, `my_blo
   "author": "Your Name",
   "license": "MIT",
   "description": { "en": "What it does, in a sentence or two." },
-  "editor": "editor/dist"
+  "pedal_editor": "my_block_editor.c",
+  "editor": "editor"
 }
 ```
 
-- **The fields** are the manifest's (`uid`, `release`, `author`, `license`, `description`, `homepage`, `source`), and
-  `editor`: the folder with the editor's `editor.json` and its file, from where this file is. The editor kit's `dist`
-  is such a folder. Its block and number of parameters must be this one's.
-- **Options:** `--release 1.0.1` and `--editor DIR` in the place of the file's, `--info FILE` for another file,
-  `--no-preview` for a package without one, and `build`'s `--desc` and `-D`.
-- **It needs** what `build` does (the Arm toolchain), and for the preview zig (`WAVEOD_HOST_CC`), Node and Python's
-  `unicorn`.
+- **The fields** are the manifest's (`uid`, `release`, `author`, `license`, `description`, `homepage`, `source`) and
+  two paths, from where this file is, both optional:
+  - `pedal_editor`: the C source of the block's screen on the pedal
+    ([blocks.md](blocks.md#a-module-with-its-own-editor)).
+  - `editor`: the folder of the editor for the Studio. A project of the editor kit (it has a `package.json`) is built
+    here, and its `dist` is taken; run `npm install` in it once before. Any other folder must have the built
+    `editor.json` and its file. The editor's block and number of parameters must be this one's.
+- **Options:** `--release 1.0.1`, `--pedal-editor FILE` and `--editor DIR` in the place of the file's, `--info FILE` for
+  another file, `--no-preview` for a package without one, and `build`'s `--desc` and `-D`.
+- **It needs** what `build` does (the Arm toolchain); zig (`WAVEOD_HOST_CC`) and Node for the block's screen and for the
+  preview; Python's `unicorn` for the preview; Node and npm for an editor's project.
 - **The same contents give the same bytes,** so two packages can be compared by their checksum.
 
 ## Playing a preview on a page
@@ -347,7 +380,7 @@ A library that takes uploads should run each preview before it publishes it, wit
 
 - **The module is native code,** with the whole pedal in its hands. A package does not make it safer. The Studio
   installs one only when the user asks, as it does with an `.elf`.
-- **The editor** has what its frame gives it: one block's parameters and status.
+- **An editor** has what its frame or worker gives it: one block's parameters and status.
 - **The preview** has its own memory and nothing else.
 - **Nothing is signed** in version 1. The zip's CRC finds a damaged file, not a changed one.
 
@@ -364,6 +397,7 @@ field, still read the pack.
 |---|---|
 | modules, and the Studio installing an `.elf` | in use |
 | `web` editors and the data folder's `editors/` | in use |
+| the block's screen in the module, and as WebAssembly in the package | built; the module's was tried on the pedal, the Studio's on the emulated one |
 | `tools/wvfx.py pack` and `check`, the `.wvfx.release` section, the preview | built |
 | reading and writing the file (`studio/waveod_studio/wvfxpkg.py`) | built |
 | a page that plays previews | a trial outside the tree, with 207 of the tree's effects |
@@ -390,7 +424,7 @@ And in the trial page:
 
 Decided:
 
-1. The Studio's editor stays on the computer, not in the pedal.
+1. The Studio's editors stay on the computer, not in the pedal. The pedal's own screen is in the module.
 2. The package is for any module, not only for those of ABI 2.
 3. A `uid` is `author.effect`, and the module carries it and its release, in `.wvfx.release`.
 4. A clash of ids is told and asked about, never solved by changing the id.

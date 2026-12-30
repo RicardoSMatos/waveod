@@ -1529,6 +1529,7 @@ export type MsgKey =
   | 'blocked.menu_push'
   | 'blocked.unsupported'
   | 'blocked.failed'
+  | 'blocked.hung'
   | 'blocked.view_title'
   | 'blocked.view_studio'
   | 'blocked.view_pedal'
@@ -3570,6 +3571,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "blocked.menu_push": "Push MENU",
     "blocked.unsupported": "This Studio does not run this editor.",
     "blocked.failed": "The editor stopped: {error}",
+    "blocked.hung": "The editor stopped answering, so the Studio closed it. The block still has its knobs.",
     "blocked.view_title": "The Studio's editor, or the pedal's own",
     "blocked.view_studio": "Studio",
     "blocked.view_pedal": "Pedal",
@@ -5610,6 +5612,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "blocked.menu_push": "Apertar MENU",
     "blocked.unsupported": "Este Studio não roda este editor.",
     "blocked.failed": "O editor parou: {error}",
+    "blocked.hung": "O editor parou de responder e o Studio o fechou. O bloco continua com os knobs.",
     "blocked.view_title": "O editor do Studio, ou o do próprio pedal",
     "blocked.view_studio": "Studio",
     "blocked.view_pedal": "Pedal",
@@ -7650,6 +7653,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "blocked.menu_push": "Pulsar MENU",
     "blocked.unsupported": "Este Studio no ejecuta este editor.",
     "blocked.failed": "El editor se detuvo: {error}",
+    "blocked.hung": "El editor dejó de responder y el Studio lo cerró. El bloque conserva sus knobs.",
     "blocked.view_title": "El editor del Studio, o el del propio pedal",
     "blocked.view_studio": "Studio",
     "blocked.view_pedal": "Pedal",
@@ -9690,6 +9694,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "blocked.menu_push": "MENU drücken",
     "blocked.unsupported": "Dieses Studio kann diesen Editor nicht ausführen.",
     "blocked.failed": "Der Editor wurde angehalten: {error}",
+    "blocked.hung": "Der Editor hat nicht mehr geantwortet, deshalb hat das Studio ihn geschlossen. Der Block hat weiterhin seine Regler.",
     "blocked.view_title": "Der Editor des Studios oder der des Pedals",
     "blocked.view_studio": "Studio",
     "blocked.view_pedal": "Pedal",
@@ -11730,6 +11735,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "blocked.menu_push": "Premi MENU",
     "blocked.unsupported": "Questo Studio non esegue questo editor.",
     "blocked.failed": "L'editor si è fermato: {error}",
+    "blocked.hung": "L'editor non rispondeva più e lo Studio lo ha chiuso. Il blocco ha ancora le sue manopole.",
     "blocked.view_title": "L'editor dello Studio, o quello del pedale",
     "blocked.view_studio": "Studio",
     "blocked.view_pedal": "Pedale",

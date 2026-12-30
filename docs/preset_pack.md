@@ -26,7 +26,7 @@ A zip:
 | `clone/NN.bin` | a Clone slot's bytes: a NAM capture (`src/nam/capture.h`, 7620 bytes) or the original's capture (8192 bytes) |
 | `ir/NN.bin` | a user IR slot's 4096 bytes |
 | `modules/XXXXXXXX.elf` | a module of waveod's library (`tools/wvfx.py build`), named by its id |
-| `modules/XXXXXXXX.wvfx` | the same module as an [effect package](wvfx_package.md) with its editor for waveod Studio, when there is one |
+| `modules/XXXXXXXX.wvfx` | the same module as an [effect package](wvfx_package.md) with its editors for waveod Studio, when there are any |
 
 Each entry has its slot (or id), name, kind, the preset slots that use it, and the file's size and CRC-32. Factory
 Clone captures, empty slots and effects the firmware has (`kind` `factory`, `empty`, `firmware`) are named, never
@@ -37,11 +37,12 @@ are read.
 
 ## The modules' editors
 
-The pedal does not keep a module's editor for waveod Studio, so the pack takes it from the computer that writes it:
+The pedal does not keep a module's editors for waveod Studio (the one made for the Studio, and the pedal's own screen as
+WebAssembly), so the pack takes them from the computer that writes it:
 
-- **Written:** when the module says its `uid` and release, and the data folder has the editor that came in that same
-  package (`editors/<uid>/`), unchanged. The module's entry then has `package`, the path of a `.wvfx` made of the module
-  and that editor, with the author, licence and description the package had, and without its preview. An editor
+- **Written:** when the module says its `uid` and release, and the data folder has an editor that came in that same
+  package (`editors/<uid>/`, `editors/<uid>.pedal/`), unchanged. The module's entry then has `package`, the path of a
+  `.wvfx` made of the module and those editors, with the author, licence and description the package had, and without its preview. An editor
   somebody wrote or changed in the folder is not taken.
 - **The `.elf` stays** beside it, and the pack's version is still 1: waveod Studio 0.6.0 ignores the field and reads the
   pack as before.

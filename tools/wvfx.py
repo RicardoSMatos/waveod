@@ -34,16 +34,22 @@ come from the module's descriptor. --as packs a module under another id and name
 new: a block's source to start from (a level and a tone, its descriptor named after the file, an id from the name
 in 0x8000..0xFFFF, how to measure it on the pedal: docs/bench.md).
 
-pack: the block as an effect package (.wvfx, docs/wvfx_package.md): its module, its editor for the Studio when there is
-one, and its preview for a web page (tools/wvfx_preview.py: needs zig cc, Node and unicorn). The preview is played
-against the module and one different bit stops the package. What the block does not say itself (whose it is, which
-release) comes from a JSON file beside the source.
+pack: the block as an effect package (.wvfx, docs/wvfx_package.md), everything in it built by this one command from what
+the JSON file beside the source names (whose it is and which release are there too):
+  the module, with the block's screen on the pedal inside ("pedal_editor", a C source);
+  that screen again as WebAssembly, for the Studio (tools/wvui_wasm.py), opened once in Node;
+  the editor for the Studio ("editor"): the folder of a project made from the editor kit, built with its own
+  `npm run build` (or, without a package.json, with the Studio's packages), or a folder that has editor.json and its
+  file already;
+  the preview for a web page (tools/wvfx_preview.py), played against the module: one different bit stops the package.
+The two WebAssembly files need zig cc and Node, the preview the package unicorn too.
 
-check: a package someone made: read whole, and its preview played against its module again.
+check: a package someone made: read whole, its preview played against its module and its screen opened again.
 """
 import argparse
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -282,7 +288,8 @@ def build(a):
 
 
 def make(a, out):
-    """the module of a.source (a.desc, a.define) at `out`: (its bytes, its WVFX_ABI)"""
+    """the module of a.source (a.desc, a.define) at `out`: (its bytes, its WVFX_ABI, its screen on the pedal: None or
+    (the source, the word on its button))"""
     stem = os.path.splitext(os.path.basename(a.source))[0]
     tmp = os.path.join(os.path.dirname(os.path.abspath(out)), 'build', stem)
     os.makedirs(tmp, exist_ok=True)
@@ -329,7 +336,7 @@ def make(a, out):
     if ui:
         print('its own screen on the pedal ("%s"): %d bytes, state %d; shown by a waveod of editor protocol %d or later' % (
             word, len(image), state, UI_PROTOCOL))
-    return data, abi
+    return data, abi, ui and (ui, word)
 
 
 # ---------------------------------------------------------------- a package
@@ -353,14 +360,45 @@ def editor_of(folder, m):
             data = f.read()
     except (OSError, ValueError) as x:
         sys.exit('%s: %s' % (where, x))
+    if e['kind'] != 'web':
+        sys.exit('%s: kind "web", an editor for the Studio; the pedal\'s own is "pedal_editor", a C source' % where)
     if m.id not in e['blocks'] or e['params'] != len(m.params):
         sys.exit('%s: the editor is for block %s with %d parameters; this one is %#010x with %d' % (
             where, ', '.join('%#010x' % b for b in e['blocks']), e['params'], m.id, len(m.params)))
     return dict(kind=e['kind'], abi=e['abi'], name=e['name'], data=data)
 
 
+def built_editor(folder, work):
+    """the folder with the built files of the editor in `folder`: a project of the editor kit is built here, a folder
+    that is not one has them"""
+    def done(cmd, where):
+        print('editor: %s' % ' '.join(os.path.basename(c) if os.path.isabs(c) else c for c in cmd), flush=True)
+        r = subprocess.run(cmd, cwd=where, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if r.returncode:
+            sys.exit('%s\n%s%s\nthe editor in %s was not built' % (' '.join(cmd), r.stdout, r.stderr, folder))
+
+    def there(program):
+        return shutil.which(program) or sys.exit('building the editor in %s needs Node (https://nodejs.org)' % folder)
+    folder = os.path.abspath(folder)
+    if os.path.isfile(os.path.join(folder, 'package.json')):
+        if not os.path.isdir(os.path.join(folder, 'node_modules')):
+            sys.exit('the editor in %s has no packages yet: run `npm install` there, once' % folder)
+        done([there('npm'), 'run', 'build'], folder)
+        return os.path.join(folder, 'dist')
+    if os.path.isfile(os.path.join(folder, 'vite.config.js')):      # like studio/ui/editors/*: the Studio's packages
+        ui = os.path.join(ROOT, 'studio', 'ui')
+        vite = os.path.join(ui, 'node_modules', 'vite', 'bin', 'vite.js')
+        if not os.path.isfile(vite):
+            sys.exit('the editor in %s uses the packages of %s: run `npm ci` there, once' % (folder, ui))
+        out = os.path.abspath(os.path.join(work, 'editor'))
+        done([there('node'), vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], folder)
+        return out
+    return folder
+
+
 def pack(a):
     import wvfx_preview as pv
+    import wvui_wasm
     stem = os.path.splitext(os.path.basename(a.source))[0]
     where = a.info or os.path.splitext(a.source)[0] + '.wvfx.json'
     try:
@@ -377,7 +415,7 @@ def pack(a):
     folder = info.pop('editor', None)
     if folder is not None:
         if not isinstance(folder, str):
-            sys.exit('%s: editor: the folder with the editor\'s two files' % where)
+            sys.exit('%s: editor: the folder of the editor for the Studio' % where)
         folder = os.path.join(os.path.dirname(os.path.abspath(where)), folder)
     folder = a.editor or folder
     if a.release:
@@ -389,9 +427,14 @@ def pack(a):
     out = a.o or os.path.join(ROOT, 'out', 'fx', stem + wvfxpkg.EXT)
     work = os.path.join(os.path.dirname(os.path.abspath(out)), 'build', stem)
     os.makedirs(work, exist_ok=True)
-    elf, abi = make(a, os.path.join(work, 'module.elf'))
+    elf, abi, screen = make(a, os.path.join(work, 'module.elf'))
     m = wvlib.describe(elf)
-    eds = [editor_of(folder, m)] if folder else []
+    eds = [editor_of(built_editor(folder, work), m)] if folder else []
+    if screen:
+        with open(wvui_wasm.build(screen[0], os.path.join(work, 'pedal.wasm'), entry=True, most=wvfxpkg.SCREEN_PAGES << 16,
+                                  define=['WVFX_MODULE=1'] + (a.define or [])), 'rb') as f:
+            eds.append(dict(kind='wvui', abi=wvfxpkg.SCREEN_ABI, name={'en': screen[1]}, data=f.read()))
+        opened(wvui_wasm, eds[-1]['data'], m, 'no package was written')
     wasm = None
     if a.no_preview:
         print('no preview: not asked for')
@@ -409,6 +452,15 @@ def pack(a):
     except (wvfxpkg.PackageError, OSError) as e:
         sys.exit('%s: %s\nno package was written' % (out, e))
     show_package(out)
+
+
+def opened(wvui_wasm, wasm, m, then=''):
+    try:
+        wvfxpkg.check_screen(wasm)
+        wvui_wasm.check(wasm, m)
+        print('pedal editor: opens as WebAssembly, for waveod Studio')
+    except ValueError as e:
+        sys.exit('%s%s' % (e, then and '\n' + then))
 
 
 def told(got):
@@ -435,7 +487,15 @@ def show_package(path):
 
 def check(a):
     import wvfx_preview as pv
+    import wvui_wasm
     pk = show_package(a.package)
+    has = wvfxpkg.SCREEN in wvlib._elf_sections(pk.elf)[0]
+    screen = next((e for e in pk.editors if e['kind'] == 'wvui'), None)
+    if has != bool(screen):
+        print('  the pedal has a screen for this block, waveod Studio does not get it' if has else
+              '  a screen for waveod Studio that the module does not have on the pedal')
+    if screen and screen['abi'] <= wvfxpkg.SCREEN_ABI:
+        opened(wvui_wasm, screen['data'], pk.module)
     if pk.preview is None:
         print('no preview to play')
     elif pk.preview_abi != wvfxpkg.PREVIEW_ABI:
@@ -635,7 +695,7 @@ def main():
     p.add_argument('-o')
     p.add_argument('--info', help='the package\'s fields (default: the source\'s name, .wvfx.json)')
     p.add_argument('--release', help='in the place of the file\'s')
-    p.add_argument('--editor', help='the folder with the editor\'s editor.json and file')
+    p.add_argument('--editor', help='the folder of the editor for the Studio')
     p.add_argument('--pedal-editor', help='the source of the block\'s screen on the pedal (WVUI_ENTRY)')
     p.add_argument('--no-preview', action='store_true')
     p.add_argument('--desc')

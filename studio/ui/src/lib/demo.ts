@@ -729,7 +729,7 @@ export class DemoBackend implements Backend {
         file: 'tremolo.wvfx', uid: 'waveod.tremolo', release: '1.2.0', fate: this.lib.modules.some((m) => m.id === first.id) ? 'same' : 'new',
         package: {
           author: 'waveod', license: 'MIT', description: { en: 'The classic volume pulse, in five shapes.', 'pt-BR': 'O pulso de volume clássico, em cinco formas.' },
-          editor: { name: { en: 'Tremolo' }, abi: 1, runs: true },
+          editor: { kinds: { web: 1 }, runs: true },
         },
       } satisfies Partial<ModulePick>);
     }

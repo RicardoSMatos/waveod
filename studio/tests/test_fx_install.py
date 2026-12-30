@@ -1,7 +1,7 @@
 """Effect packages (.wvfx) installed by the Studio (docs/wvfx_package.md, "Installing over another block"): what each
 file would do to the pedal's module of the same id, what is written, and the editor kept in the data folder. The pedal is
 a Python one and the data folder a temporary one."""
-import json, os, shutil, sys, tempfile
+import base64, json, os, shutil, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from waveod_studio import editors, i18n, webapp, wvfxpkg as fx, wvlib  # noqa: E402
 import test_pack  # noqa: E402
@@ -105,7 +105,7 @@ def main():
     check(r['error'] == '' and r['uid'] == 'me.fx' and r['release'] == '1.0.0' and r['fate'] == 'new' and r['state'] == m.state,
           'a package is read: uid, release, new; the memory of the module is still there')
     check(r['package'] == dict(author='Me', license='MIT', description={'en': 'A test'},
-                               editor=dict(name={'en': 'Steps', 'pt-BR': 'Passos'}, abi=1, runs=webapp.package_editors())),
+                               editor=dict(kinds={'web': 1}, runs=webapp.package_editors())),
           'what it says of itself')
     check(p.writes == 0 and not os.path.exists(data), 'picking writes nothing, on the pedal or here')
     runs, webapp.package_editors = webapp.package_editors, lambda: True
@@ -198,8 +198,37 @@ def main():
     api.install_modules([one])
     check(r['package']['editor']['runs'] is False and p.writes == 1 and not os.path.exists(folder()), 'macOS: no editor is kept')
     webapp.package_editors = lambda: True
-    wvui = package('wvui.wvfx', 'me.fx', '2.0.0', eds=[dict(web(b'\0asm'), kind='wvui')])
-    check(pick(wvui)[0]['package']['editor'] is None, 'an editor of the pedal\'s kind is left in the package')
+
+    # the pedal's screen, beside the web editor and alone
+    shutil.rmtree(data, ignore_errors=True)
+    p, pedals = pedal(), folder() + '.pedal'
+    screen = dict(kind='wvui', abi=1, name={'en': 'Curve'}, data=test_pack.screen_wasm())
+    both, drawn = package('both.wvfx', 'me.fx', '2.0.0', eds=[web(), screen]), package('drawn.wvfx', 'me.fx', '2.1.0', eds=[screen])
+    check(pick(both)[0]['package']['editor'] == dict(kinds={'web': 1, 'wvui': 1}, runs=True), 'a package with both')
+    r = api.install_modules([both])
+    e = {x['dir']: x for x in api.editors()['list']}
+    check(r['notes'] == [] and sorted(e) == ['me.fx', 'me.fx.pedal'] and all(x['uid'] == 'me.fx' and not x['problem'] for x in e.values())
+          and e['me.fx.pedal']['kind'] == 'wvui' and e['me.fx.pedal']['name'] == {'en': 'Curve'}, 'both are kept, each in its folder')
+    check(base64.b64decode(api.editor_file('me.fx.pedal')['data']) == screen['data'], "the pedal's reads")
+    api.install_modules([drawn])
+    check(not os.path.exists(folder()) and os.path.isdir(pedals), "a release with the pedal's screen alone: that one kept, the other gone")
+    api.install_modules([package('later.wvfx', 'me.fx', '2.2.0', eds=[web()])])
+    check(os.path.isdir(folder()) and not os.path.exists(pedals), '... and the other way round')
+    api.install_modules([both])
+    with open(os.path.join(pedals, 'editor.wasm'), 'ab') as f:
+        f.write(b'mine')
+    r = api.install_modules([drawn])
+    check(len(r['notes']) == 1 and pedals in r['notes'][0] and not os.path.exists(folder()), 'one changed by hand stays, and is told: %s' % r['notes'])
+    shutil.rmtree(pedals)
+    api.install_modules([both])
+    api.remove_modules([m.id])
+    check(not os.path.exists(folder()) and not os.path.exists(pedals), 'removed: both go')
+    long = 'a' * 40 + '.' + 'b' * 23
+    api.install_modules([package('long.wvfx', long, '1.0.0', eds=[web(), screen])])
+    check(sorted(x['dir'] for x in api.editors()['list']) == [long, long + '.pedal'] and
+          api.editor_file(long + '.pedal')['kind'] == 'wvui', 'the longest uid: both listed and read')
+    later = package('abi2.wvfx', 'me.fx', '3.0.0', eds=[dict(screen, abi=2, data=b'later')])
+    check(pick(later)[0]['error'] == '' and pick(later)[0]['package']['editor']['kinds'] == {'wvui': 2}, 'one for a later table: the module installs')
 
     # files that are not to be installed
     bad = os.path.join(tmp, 'bad.wvfx')

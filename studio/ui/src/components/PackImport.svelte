@@ -6,7 +6,7 @@
   import Icon from './Icon.svelte';
   import { presetLabel, studio, isVacant } from '../lib/store.svelte';
   import { t, tn } from '../lib/i18n.svelte';
-  import { HOST_ABI } from '../lib/webeditor/host';
+  import { runsOne } from '../lib/editors';
   import type { PackItem, PackChoice } from '../lib/types';
 
   const pk = $derived(studio.pack!);
@@ -45,7 +45,7 @@
     if (e.error) return t('pack.editor_bad', { error: e.error });
     if (!e.runs) return t('fx.editor_macos');
     if (it.action === 'installed') return e.here ? '' : t('fx.with_editor');
-    return e.abi > HOST_ABI ? t('fx.editor_newer') : t('fx.with_editor');
+    return runsOne(e.kinds) ? t('fx.with_editor') : t('fx.editor_newer');
   }
 
   function status(it: PackItem): { text: string; tone: 'ok' | 'warn' | 'lost' | 'muted' } {

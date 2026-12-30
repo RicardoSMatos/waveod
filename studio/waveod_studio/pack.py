@@ -142,17 +142,17 @@ def _clone_data(pedal, wanted, state=None):
 
 # ---------------------------------------------------------------------- export
 def _with_editor(m, editor_of):
-    """module `m` as an effect package with its editor for the Studio, or None: it does not say its origin, or its
-    package's editor is not here. The pack is made all the same."""
+    """module `m` as an effect package with its editors for the Studio, or None: it does not say its origin, or its
+    package's editors are not here. The pack is made all the same."""
     origin = wvfxpkg.origin(m.elf)
     got = origin and editor_of and editor_of(origin[0], origin[1], m.id, len(m.params))
     if not got:
         return None
-    info, editor = got
+    info, eds = got
     info = {k: v for k, v in info.items() if k in wvfxpkg.INFO}
     for about in (info, {}):                            # (what it said of itself, unless somebody spoiled that)
         try:
-            return wvfxpkg.build(dict(about, uid=origin[0], release=origin[1]), bytes(m.elf), [editor])
+            return wvfxpkg.build(dict(about, uid=origin[0], release=origin[1]), bytes(m.elf), eds)
         except wvfxpkg.PackageError:
             continue
     return None
@@ -161,7 +161,7 @@ def _with_editor(m, editor_of):
 def export(pedal, index, path, progress=None, library=None, editor_of=None):
     """Stored preset `index` and what it uses into a pack at `path`; the manifest. progress(done, total) counts the
     things read; library() gives the pedal's effect library (default pedal.library: a cached copy saves reading it);
-    editor_of(uid, release, id, params) gives a module's editor kept on this computer (editors.packaged)."""
+    editor_of(uid, release, id, params) gives a module's editors kept on this computer (editors.packaged)."""
     info = pedal.info()
     _origin, data = pedal.get(index)
     pr = WP.Preset.decode(data)

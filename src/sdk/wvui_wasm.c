@@ -12,6 +12,7 @@
  */
 #include "sdk/wvui.h"
 #include "ui/editors/editors.h"
+#include "sdk/wasm_fmaf.h"
 #include <stdarg.h>
 #include <stddef.h>
 
