@@ -9,6 +9,9 @@ import type { FxFate, FxLibrary, FxModule, ModulePick } from './types';
 /** what is installed only after the user says so (waveod_studio/wvfxpkg.py: ASKS) */
 const ASKS: FxFate[] = ['rebuilt', 'back', 'other', 'unknown', 'unnamed'];
 
+/** the first editor protocol whose firmware shows the screen a module carries (docs/blocks.md) */
+const SCREEN_PROTOCOL = 33;
+
 class Effects {
   lib = $state<FxLibrary | null>(null);
   picked = $state<number | null>(null);         // module id
@@ -65,6 +68,11 @@ class Effects {
   }
   asks(p: ModulePick) {
     return !p.error && ASKS.includes(this.fate(p));
+  }
+
+  /** the module has a screen for the pedal that this pedal's firmware is too old to show */
+  hidesScreen(m: { screen?: boolean }) {
+    return !!m.screen && (studio.hello?.protocol ?? SCREEN_PROTOCOL) < SCREEN_PROTOCOL;
   }
 
   /** whose the pedal's module `id` is: its uid, '' when it does not say, undefined when the library of this

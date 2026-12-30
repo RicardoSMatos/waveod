@@ -776,6 +776,7 @@ export type MsgKey =
   | 'fx.with_editor'
   | 'fx.editor_newer'
   | 'fx.editor_macos'
+  | 'fx.screen_old'
   | 'fx.origin'
   | 'fx.hint'
   | 'fx.hint_errors'
@@ -2818,6 +2819,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "fx.with_editor": "Comes with an editor for waveod Studio.",
     "fx.editor_newer": "Its editor needs a newer waveod Studio.",
     "fx.editor_macos": "Its editor does not run on macOS yet: the block has its knobs.",
+    "fx.screen_old": "Brings its own screen for the pedal, but the pedal's firmware is too old to show it. The effect plays all the same: update waveod on the pedal to have the screen.",
     "fx.origin": "From {uid}, release {release}",
     "fx.hint": "Writes to the pedal's flash; the sound drops out for a moment while it writes. A module with the same id replaces the installed one.",
     "fx.hint_errors": "The files with errors are left out.",
@@ -4859,6 +4861,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "fx.with_editor": "Vem com um editor para o waveod Studio.",
     "fx.editor_newer": "O editor dele precisa de um waveod Studio mais novo.",
     "fx.editor_macos": "O editor dele ainda não roda no macOS: o bloco fica com os knobs.",
+    "fx.screen_old": "Traz uma tela própria para o pedal, mas o firmware dele é antigo demais para mostrá-la. O efeito toca do mesmo jeito: atualize o waveod no pedal para ter a tela.",
     "fx.origin": "De {uid}, versão {release}",
     "fx.hint": "Grava na flash do pedal; o som some por instantes enquanto grava. Um módulo com o mesmo id substitui o instalado.",
     "fx.hint_errors": "Os arquivos com erro ficam de fora.",
@@ -6900,6 +6903,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "fx.with_editor": "Viene con un editor para waveod Studio.",
     "fx.editor_newer": "Su editor necesita un waveod Studio más nuevo.",
     "fx.editor_macos": "Su editor aún no funciona en macOS: el bloque tiene sus knobs.",
+    "fx.screen_old": "Trae una pantalla propia para el pedal, pero el firmware del pedal es demasiado antiguo para mostrarla. El efecto suena igual: actualiza waveod en el pedal para tener la pantalla.",
     "fx.origin": "De {uid}, versión {release}",
     "fx.hint": "Escribe en la flash del pedal; el sonido se corta un momento mientras escribe. Un módulo con el mismo id reemplaza al instalado.",
     "fx.hint_errors": "Los archivos con errores quedan fuera.",
@@ -8941,6 +8945,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "fx.with_editor": "Enthält einen Editor für waveod Studio.",
     "fx.editor_newer": "Der Editor braucht ein neueres waveod Studio.",
     "fx.editor_macos": "Der Editor läuft noch nicht unter macOS: Der Block hat seine Regler.",
+    "fx.screen_old": "Bringt eine eigene Ansicht für das Pedal mit, aber dessen Firmware ist zu alt, um sie zu zeigen. Der Effekt klingt genauso: waveod auf dem Pedal aktualisieren, um die Ansicht zu bekommen.",
     "fx.origin": "Von {uid}, Version {release}",
     "fx.hint": "Schreibt in den Flash des Pedals; der Ton setzt während des Schreibens kurz aus. Ein Modul mit derselben Id ersetzt das installierte.",
     "fx.hint_errors": "Dateien mit Fehlern werden ausgelassen.",
@@ -10982,6 +10987,7 @@ export const STRINGS: Record<Lang, Record<MsgKey, string>> = {
     "fx.with_editor": "Ha un editor per waveod Studio.",
     "fx.editor_newer": "Il suo editor richiede un waveod Studio più recente.",
     "fx.editor_macos": "Il suo editor non funziona ancora su macOS: il blocco ha le sue manopole.",
+    "fx.screen_old": "Ha una schermata propria per il pedale, ma il firmware del pedale è troppo vecchio per mostrarla. L'effetto suona allo stesso modo: aggiorna waveod sul pedale per avere la schermata.",
     "fx.origin": "Da {uid}, versione {release}",
     "fx.hint": "Scrive nella flash del pedale; il suono si interrompe per un attimo durante la scrittura. Un modulo con lo stesso id sostituisce quello installato.",
     "fx.hint_errors": "I file con errori vengono esclusi.",

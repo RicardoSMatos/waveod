@@ -39,6 +39,7 @@
   "studio.fx.with_editor": "Ha un editor per waveod Studio.",
   "studio.fx.editor_newer": "Il suo editor richiede un waveod Studio più recente.",
   "studio.fx.editor_macos": "Il suo editor non funziona ancora su macOS: il blocco ha le sue manopole.",
+  "studio.fx.screen_old": "Ha una schermata propria per il pedale, ma il firmware del pedale è troppo vecchio per mostrarla. L'effetto suona allo stesso modo: aggiorna waveod sul pedale per avere la schermata.",
   "studio.fx.origin": "Da {uid}, versione {release}",
   "studio.fx.hint": "Scrive nella flash del pedale; il suono si interrompe per un attimo durante la scrittura. Un modulo con lo stesso id sostituisce quello installato.",
   "studio.fx.hint_errors": "I file con errori vengono esclusi.",

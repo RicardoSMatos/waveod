@@ -230,6 +230,13 @@ def main():
     later = package('abi2.wvfx', 'me.fx', '3.0.0', eds=[dict(screen, abi=2, data=b'later')])
     check(pick(later)[0]['error'] == '' and pick(later)[0]['package']['editor']['kinds'] == {'wvui': 2}, 'one for a later table: the module installs')
 
+    # the module's screen on the pedal, which the page tells an older firmware's user about
+    own = package('own.wvfx', 'me.fx', '4.0.0', fx.with_section(elf, fx.SCREEN, bytes(64), 4))
+    check(pick(own)[0]['screen'] is True and pick(both)[0]['screen'] is False, 'a module that carries its screen is told apart')
+    pedal(proto=32)
+    api.install_modules([own])
+    check(api.library()['modules'][0]['screen'] is True, '... and it installs on a firmware from before that')
+
     # files that are not to be installed
     bad = os.path.join(tmp, 'bad.wvfx')
     with open(two, 'rb') as f, open(bad, 'wb') as g:

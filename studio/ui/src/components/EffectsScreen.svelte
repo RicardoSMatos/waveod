@@ -108,6 +108,7 @@
             <button class="danger" onclick={() => effects.remove(m)}><Icon name="trash" size={16} stroke={2} /> {t('common.remove')}</button>
           </div>
           {#if m.problem}<p class="problem">{problemOf(m)}</p>{/if}
+          {#if effects.hidesScreen(m)}<p class="old">{t('fx.screen_old')}</p>{/if}
           <dl class="facts">
             <div><dt>{t('fx.fact_id')}</dt><dd>{m.hex}</dd></div>
             <div><dt>{t('fx.fact_module')}</dt><dd>{kb(m.size)}</dd></div>
@@ -226,6 +227,7 @@
   .facts dd { margin: 2px 0 0; font: 600 17px var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .warn { display: grid; flex: none; color: var(--error); }
   .problem { margin: 0 0 18px; padding: 12px 16px; border-radius: 12px; background: var(--error-bg); font-size: 15px; line-height: 1.45; }
+  .old { margin: 0 0 18px; padding: 12px 16px; border-radius: 12px; background: var(--problem-bg); font-size: 15px; line-height: 1.45; }
   .where { margin: 0 0 18px; font-size: 15px; color: var(--second); }
   .table { padding: 4px 20px 8px; border-radius: 12px; background: var(--surface); }
   table { width: 100%; border-collapse: collapse; }

@@ -39,6 +39,7 @@
   "studio.fx.with_editor": "Comes with an editor for waveod Studio.",
   "studio.fx.editor_newer": "Its editor needs a newer waveod Studio.",
   "studio.fx.editor_macos": "Its editor does not run on macOS yet: the block has its knobs.",
+  "studio.fx.screen_old": "Brings its own screen for the pedal, but the pedal's firmware is too old to show it. The effect plays all the same: update waveod on the pedal to have the screen.",
   "studio.fx.origin": "From {uid}, release {release}",
   "studio.fx.hint": "Writes to the pedal's flash; the sound drops out for a moment while it writes. A module with the same id replaces the installed one.",
   "studio.fx.hint_errors": "The files with errors are left out.",

@@ -19,9 +19,9 @@ waveod's versions (semantic versioning, see [docs/releasing.md](docs/releasing.m
 
 - An effect module can bring its own screen for the pedal, opened from a button on the edit screen, as some of waveod's
   effects have. waveod Studio shows the same screen when the effect came in a `.wvfx`; if the effect also has an editor
-  made for the Studio, a **Studio / Pedal** switch chooses. An older firmware plays such an effect with its knobs. If a
-  screen stops the pedal, it starts again on the same preset, says whose screen failed and turns that screen off. See
-  [A module with its own editor](docs/blocks.md#a-module-with-its-own-editor).
+  made for the Studio, a **Studio / Pedal** switch chooses. An older firmware plays such an effect with its knobs, and
+  the Studio says so before installing it. If a screen stops the pedal, it starts again on the same preset, says whose
+  screen failed and turns that screen off. See [A module with its own editor](docs/blocks.md#a-module-with-its-own-editor).
 
 - waveod Studio, preset packs (`.wvpack`): an effect that came in an effect package takes its editor along. Whoever
   imports the pack gets it with the effect, or with `Keep its editor here` when the pedal has the effect already. An

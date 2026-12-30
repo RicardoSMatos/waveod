@@ -127,6 +127,8 @@ def with_screen(elf, noted):
         check(same and say(bare) == say(elf) and len(bare) <= len(e) - len(screen) and screen[:64] not in bare,
               'the screen taken out (%s): the rest as it was' % what)
     check(W.without_screen(elf) == elf, 'none to take out')
+    check(W.has_screen(drawn) and not W.has_screen(elf) and not W.has_screen(W.without_screen(drawn)) and
+          not W.has_screen(b'\x7fELF' + bytes(20)) and not W.has_screen(b''), 'whether a module has one, broken ones too')
 
     sent = []
     class Pedal:

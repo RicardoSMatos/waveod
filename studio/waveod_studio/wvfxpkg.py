@@ -148,6 +148,16 @@ def with_section(elf, name, data, align=1):
 
 
 
+def has_screen(elf):
+    """whether the module carries its block's screen on the pedal (a firmware from before editor protocol 33 passes over
+    it)"""
+    try:
+        names, secs = wvlib._elf_sections(bytes(elf))
+        return secs[names.index(SCREEN)][5] > 0
+    except (ValueError, struct.error, IndexError):
+        return False
+
+
 def without_screen(elf):
     """the module without its screen on the pedal: what plays is the same"""
     names, secs = wvlib._elf_sections(elf)

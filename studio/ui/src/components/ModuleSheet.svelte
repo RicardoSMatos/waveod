@@ -80,6 +80,7 @@
                                                           knobs: p.params?.length ?? 0, size: kb(p.size ?? 0), file: p.file })}</small>
           {#if p.uid}<small class="uid">{t('fx.origin', { uid: p.uid, release: p.release ?? '' })}</small>{/if}
           {#each about(p) as line, n (n)}<p class="about">{line}</p>{/each}
+          {#if !p.error && effects.hidesScreen(p)}<p class="about warn">{t('fx.screen_old')}</p>{/if}
           {#if effects.asks(p)}
             <div class="ask">
               <p>{question(p)}</p>
@@ -115,6 +116,7 @@
   .txt small { font-size: 13px; color: var(--second); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bad .txt small { color: var(--error); white-space: normal; }
   .about { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--second); overflow-wrap: anywhere; }
+  .about.warn { color: var(--problem); }
   .ask { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--problem-bg); font-size: 14px; line-height: 1.45; }
   .ask p { margin: 0 0 8px; overflow-wrap: anywhere; }
   .ask label { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--f-display); cursor: pointer; }

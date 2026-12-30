@@ -168,7 +168,8 @@ receives a `.wvfx` can keep serving that `.elf` to the Studios that do not know 
 
 The block's own screen on the pedal is inside the module and not beside it, because the pedal is what runs it
 ([blocks.md](blocks.md#a-module-with-its-own-editor)). It needs a firmware of editor protocol 33; an older one plays
-the block and shows its knobs.
+the block and shows its knobs. The Studio installs it there all the same and says that the firmware is too old for the
+screen: before installing, in the import of a preset pack and on the effect's page.
 
 ## The editors
 

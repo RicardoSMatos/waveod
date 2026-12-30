@@ -643,6 +643,12 @@ def test_editors(tmp):
     check(it['editor']['runs'] is False and not it['editor']['keep'] and not os.path.exists(kept), 'macOS: the module alone')
     webapp.package_editors = lambda: True
 
+    # ---- the module's screen on the pedal, which the page tells an older firmware's user about
+    own = wvfxpkg.with_origin(wvfxpkg.with_section(elf, wvfxpkg.SCREEN, bytes(64), 4), 'me.fx', '1.2.0')
+    drawn, _ = pack_of(pedal(own), 'drawn.wvpack')
+    api, kept = there(6)
+    check(item(api, {}, drawn)['screen'] is True and item(api, {})['screen'] is False, 'plan: a module that carries its screen is told apart')
+
     # ---- all the way: a .wvfx installed here, a pack given on, and given on again from there
     full = os.path.join(tmp, 'full.wvfx')
     screen = dict(kind='wvui', abi=1, name={'en': 'Curve'}, data=screen_wasm())

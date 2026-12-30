@@ -39,6 +39,7 @@
   "studio.fx.with_editor": "Enthält einen Editor für waveod Studio.",
   "studio.fx.editor_newer": "Der Editor braucht ein neueres waveod Studio.",
   "studio.fx.editor_macos": "Der Editor läuft noch nicht unter macOS: Der Block hat seine Regler.",
+  "studio.fx.screen_old": "Bringt eine eigene Ansicht für das Pedal mit, aber dessen Firmware ist zu alt, um sie zu zeigen. Der Effekt klingt genauso: waveod auf dem Pedal aktualisieren, um die Ansicht zu bekommen.",
   "studio.fx.origin": "Von {uid}, Version {release}",
   "studio.fx.hint": "Schreibt in den Flash des Pedals; der Ton setzt während des Schreibens kurz aus. Ein Modul mit derselben Id ersetzt das installierte.",
   "studio.fx.hint_errors": "Dateien mit Fehlern werden ausgelassen.",

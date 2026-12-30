@@ -159,6 +159,7 @@ export interface PackItem {
   uid?: string;
   release?: string;
   old?: { name: string; uid: string; release: string } | null;
+  screen?: boolean;                     // the module in the pack carries its block's screen on the pedal
   /** its editor for the Studio, when the pack has one (webapp.Api._pack_editors) */
   editor?: { kinds: Partial<Record<'web' | 'wvui', number>>; runs: boolean; here: boolean; keep: boolean; error: string } | null;
 }
@@ -212,6 +213,7 @@ export interface FxModule {
   abi?: number | null;  // its version of the module interface, null when that could not be read
   uid?: string;         // whose block it is (author.effect) and its release: '' when the module does not say them
   release?: string;
+  screen?: boolean;     // it carries its block's screen on the pedal
   params: FxParam[];
 }
 export interface FxLibrary { capacity: number; used: number; modules: FxModule[] }

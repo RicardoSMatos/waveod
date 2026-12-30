@@ -488,11 +488,13 @@ def plan(pk, t, choices=None):
     for m in man['modules']:
         key = 'module:%08x' % m['id']
         it = dict(key=key, type='module', src=m['id'], name=m.get('name', ''), kind=m['kind'], menu=m['menu'],
-                  size=m.get('size', 0), dst=None, category=m.get('category', ''), fate='', uid='', release='', old=None)
+                  size=m.get('size', 0), dst=None, category=m.get('category', ''), fate='', uid='', release='', old=None,
+                  screen=False)
         have = t['modules'].get((m['menu'], m['id']))
         if have == 'missing':
             have = None
         elf = pk.data(m)
+        it['screen'] = elf is not None and wvfxpkg.has_screen(elf)
         pick = choices.get(key)
         old = lib.find(m['id']) if lib is not None else None
         if have is not None and have != 'module':

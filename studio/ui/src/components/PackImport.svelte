@@ -7,6 +7,7 @@
   import { presetLabel, studio, isVacant } from '../lib/store.svelte';
   import { t, tn } from '../lib/i18n.svelte';
   import { runsOne } from '../lib/editors';
+  import { effects } from '../lib/fx.svelte';
   import type { PackItem, PackChoice } from '../lib/types';
 
   const pk = $derived(studio.pack!);
@@ -47,6 +48,10 @@
     if (it.action === 'installed') return e.here ? '' : t('fx.with_editor');
     return runsOne(e.kinds) ? t('fx.with_editor') : t('fx.editor_newer');
   }
+
+  /** the module this pack puts (or could put) on the pedal, or the same one there, has a screen the firmware does not show */
+  const screenOld = (it: PackItem) =>
+    ['install', 'skip', 'replace', 'installed'].includes(it.action) && effects.hidesScreen(it);
 
   function status(it: PackItem): { text: string; tone: 'ok' | 'warn' | 'lost' | 'muted' } {
     const n = it.dst === null ? 0 : it.dst + 1;
@@ -145,7 +150,7 @@
           <li>
             <span class="kind">{t('pack.type_module')}</span>
             <span class="name" title={it.category ? `${it.category} › ${it.name}` : it.name}>{it.name || `0x${it.src.toString(16).padStart(8, '0')}`}</span>
-            <span class="state {s.tone}">{s.text}{#if editorLine(it)}<small>{editorLine(it)}</small>{/if}</span>
+            <span class="state {s.tone}">{s.text}{#if editorLine(it)}<small>{editorLine(it)}</small>{/if}{#if screenOld(it)}<small class="warn">{t('fx.screen_old')}</small>{/if}</span>
             {#if it.action === 'install' || (it.action === 'skip' && it.kind === 'module')}
               <label class="tick">
                 <input type="checkbox" checked={it.action === 'install'} disabled={pk.busy}
@@ -242,6 +247,7 @@
   .name { font: 600 15.5px var(--f-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .state { font-size: 13.5px; line-height: 1.35; }
   .state small { display: block; margin-top: 2px; font-size: 13px; color: var(--label); overflow-wrap: anywhere; }
+  .state small.warn { color: var(--problem); }
   .state.ok { color: var(--text); }
   .state.muted { color: var(--label); }
   .state.warn { color: var(--problem); }

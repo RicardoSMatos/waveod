@@ -106,7 +106,8 @@ The parameters alone decide it:
 | more than 15 parameters | 2 | the edit screen, with more pages |
 
 - **Not a reason for 2:** a status (`WVFX_STATUS`), an editor in the firmware (`ui/editors/`, below), or an editor in the
-  module itself (below). An older firmware plays such a module, without its editor.
+  module itself (below). An older firmware plays such a module, without its editor, and waveod Studio says so when it
+  installs one there.
 
 ## A module with its own editor
 
